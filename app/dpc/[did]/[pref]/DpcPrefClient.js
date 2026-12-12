@@ -10,7 +10,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
   // 元データの列をそのまま使う（順位・都道府県・病院名のあとに、件数と在院日数の各列）
   const groups = columns.filter((c) => Array.isArray(c.columns));
   const kpiItems = [
-    { label: `治療実績（${ken}・合計）`, value: fmtNum(kpi.total), unit: '件', note: `全国の${kpi.share}%・${nat.prefs}都道府県中${kpi.rankTotal}位` },
+    { label: `治療実績（${ken}・合計）`, value: fmtNum(kpi.total), unit: '件', note: `全国の${kpi.share}%・${kpi.rankTotal}位` },
     kpi.per != null && { label: '人口10万人あたり', value: kpi.per.toFixed(1), unit: '件', note: `全国 ${nat.per.toFixed(1)}件・${kpi.rankPer}位` },
     { label: '掲載病院数', value: fmtNum(kpi.hospitals), unit: '病院', note: `${year}年度` },
     kpi.stay != null && { label: '平均在院日数', value: kpi.stay.toFixed(1), unit: '日', note: `全国 ${Number(nat.stay).toFixed(1)}日` },

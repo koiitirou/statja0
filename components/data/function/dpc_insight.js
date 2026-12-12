@@ -16,6 +16,9 @@ const b = (t) => `**${t}**`;
 const hospLink = (r) => `[[${cleanName(r.hkj[0])}|${r.hkj[1]}]]`;
 const hosp = (r) => `${hospLink(r)}（${r.pre}）`;
 const RANK = ['1位', '2位', '3位'];
+// 同数のときは同じ順位にする（299件が2病院なら 1位・1位・3位）
+const tieRanks = (ns) => ns.map((n, i) => ns.findIndex((m) => m === n) + 1);
+const rankLabels = (ranks) => ranks.map((r, i) => (i > 0 && ranks[i - 1] === r ? `同じく${r}位` : `${r}位`));
 
 // 記法を外した素の文（meta description・構造化データ用）
 export function plainText(t) {
@@ -244,7 +247,8 @@ export function buildDpcInsight(ssg1, all, opts = {}) {
   }
   const ranked = rows.slice(0, 3).filter((r) => num(r.kll));
   if (ranked.length) {
-    let s = `治療実績の${ranked.map((r, i) => `${RANK[i]}は${hosp(r)}の${b(f(num(r.kll)) + '件')}`).join('、')}でした。`;
+    const lab = rankLabels(tieRanks(ranked.map((r) => num(r.kll))));
+    let s = `治療実績の${ranked.map((r, i) => `${lab[i]}は${hosp(r)}の${b(f(num(r.kll)) + '件')}`).join('、')}でした。`;
     s += `1位の病院は全国の${pct(num(ranked[0].kll), now.total)}%にあたります。`;
     if (rows.length >= 30) {
       const top10 = rows.slice(0, 10).reduce((a, r) => a + (num(r.kll) || 0), 0);
@@ -262,7 +266,7 @@ export function buildDpcInsight(ssg1, all, opts = {}) {
     if (ops.length === 3) {
       lead.push(
         `手術ありの件数に限ると、${ops
-          .map((x, i) => `${RANK[i]}は${hosp(x.r)}の${b(f(x.n) + '件')}（その病院の${pct(x.n, x.all, 0)}%）`)
+          .map((x, i, arr) => `${rankLabels(tieRanks(arr.map((y) => y.n)))[i]}は${hosp(x.r)}の${b(f(x.n) + '件')}（その病院の${pct(x.n, x.all, 0)}%）`)
           .join('、')}です。`,
       );
     }
@@ -457,9 +461,11 @@ export function buildDpcPrefInsight(ssg1, all, pop, sq) {
         : `全国（${f1(natPer)}件）とほぼ同じで、`;
     lead.push(`人口10万人あたりでは${b(f1(per) + '件')}で、${cmp}${perList.length}都道府県のうち${rankPer}位です。`);
   }
+  const prefRanks = tieRanks(rows.map((r) => num(r.kll)));
   const top3 = rows.slice(0, 3);
+  const lab3 = rankLabels(prefRanks.slice(0, 3));
   lead.push(
-    `${ken}内の${top3.map((r, i) => `${RANK[i]}は${hospLink(r)}の${b(f(num(r.kll)) + '件')}（全国${r.ran}位）`).join('、')}でした。`,
+    `${ken}内の${top3.map((r, i) => `${lab3[i]}は${hospLink(r)}の${b(f(num(r.kll)) + '件')}（全国${r.ran}位）`).join('、')}でした。`,
   );
   if (stay != null && nat.stay != null) {
     const d = Math.round((stay - nat.stay) * 10) / 10;
@@ -488,7 +494,7 @@ export function buildDpcPrefInsight(ssg1, all, pop, sq) {
     year,
     lead,
     trend,
-    rows: rows.map((r, i) => ({ ...r, prefRank: i + 1 })),
+    rows: rows.map((r, i) => ({ ...r, prefRank: prefRanks[i] })),
     kpi: { hospitals: rows.length, total, share: pct(total, listed), rankTotal, per, rankPer, stay },
     nat: { total: nat.total, listed, per: natPer, stay: nat.stay, prefs: agg.length },
   };

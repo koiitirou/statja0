@@ -15,7 +15,7 @@ export default function CategoryClient({ res, sec, breadcrumbItems }) {
         <Box sx={{ [theme.breakpoints.up('md')]: { width: '67%', margin: 'auto' } }}>
           {breadcrumbItems && <Breadcrumb items={breadcrumbItems} />}
           <Windowed />
-          <Typography variant='h1' sx={{ background: 'lightgrey', padding: '8px' }}>
+          <Typography variant='h1' sx={{ background: '#eef1fd', padding: '8px 12px', borderRadius: '10px' }}>
             {sec}の算定回数ランキング・推移
           </Typography>
           <CategoryView res={res} sec={sec} />

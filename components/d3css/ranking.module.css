@@ -44,7 +44,7 @@
 
 .retable .world1 tbody tr:nth-of-type(even),
 tbody .tr1:nth-of-type(even) {
-  background-color: #f2f2f2;
+  background-color: #f6f7fb;
 }
 .retable .tr1:nth-last-of-type(1) {
   font-weight: bold;

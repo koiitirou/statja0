@@ -6,8 +6,8 @@ import Breadcrumb from '@/components/Breadcrumb';
 
 export default function DpcAltDetailClient({ breadcrumbItems, ...props }) {
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
+    <Layout bare>
+      <Box className='st-page'>
         {breadcrumbItems && <Breadcrumb items={breadcrumbItems} />}
         <Retable {...props} />
       </Box>

@@ -81,10 +81,10 @@ const SearchDpcInner = () => {
   return (
     <>
       <Box
-        border='solid 1px lightgrey'
+        border='solid 1px #e4e8ef'
         p={1}
         borderRadius={2}
-        sx={{ backgroundColor: '#f2f2f2' }}
+        sx={{ backgroundColor: '#f8f9fc' }}
         marginTop='10px'
       >
         <Typography variant='h1' component='h2'>
@@ -134,7 +134,7 @@ const SearchDpcInner = () => {
                     fontSize: '34px',
                     height: '38px',
                     width: '38px',
-                    background: '#2196f3',
+                    background: '#3451d1',
                     color: '#fff',
                   }}
                   onClick={() => {
@@ -190,7 +190,7 @@ const SearchDpcInner = () => {
                     fontSize: '34px',
                     height: '38px',
                     width: '38px',
-                    background: '#2196f3',
+                    background: '#3451d1',
                     color: '#fff',
                     verticalAlign: 'text-bottom',
                   }}

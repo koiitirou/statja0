@@ -1,139 +1,48 @@
 'use client';
-import Box from '@mui/material/Box';
-import Container from '@mui/material/Container';
 import * as React from 'react';
+import Box from '@mui/material/Box';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import IconButton from '@mui/material/IconButton';
-import Typography from '@mui/material/Typography';
 import Menu from '@mui/material/Menu';
-import MenuIcon from '@mui/icons-material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import MuiLink from '@mui/material/Link';
-import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
+import Drawer from '@mui/material/Drawer';
+import Button from '@mui/material/Button';
 import Slide from '@mui/material/Slide';
 import useScrollTrigger from '@mui/material/useScrollTrigger';
-import Button from '@mui/material/Button';
+import MenuIcon from '@mui/icons-material/Menu';
+import CloseIcon from '@mui/icons-material/Close';
+import SearchIcon from '@mui/icons-material/Search';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import Accordion from '@mui/material/Accordion';
-import AccordionSummary from '@mui/material/AccordionSummary';
-import AccordionDetails from '@mui/material/AccordionDetails';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
+import GlobalSearch from '@/components/GlobalSearch';
+import { tokens } from '@/theme';
 
-const footerLink = [
-  { title: '人口ピラミッド', href: '/pyramid/JP' },
-  { title: '世界ランキング', href: '/world' },
-  { title: '都道府県ランキング', href: '/prefecture' },
-  { title: '市区町村ランキング', href: '/city' },
-  { title: '処方薬ランキング', href: '/ndb' },
-  { title: '医科診療行為データ', href: '/medical' },
-  { title: '特定健診データ', href: '/ndb/checkup' },
-  { title: '病院ランキング', href: '/hospital' },
-  { title: 'プライバシーポリシー', href: '/post/privacypolicy' },
-];
-
-function HideOnScroll(props) {
-  const { children } = props;
-  const trigger = useScrollTrigger();
-  return (
-    <Slide appear={false} direction='down' in={!trigger}>
-      {children}
-    </Slide>
-  );
-}
-
-const ResponsiveAppBar = (props) => {
-  const [anchorElNav, setAnchorElNav] = React.useState(null);
-
-  const handleOpenNavMenu = (event) => {
-    setAnchorElNav(event.currentTarget);
-  };
-
-  const handleCloseNavMenu = () => {
-    setAnchorElNav(null);
-  };
-
-  const Title_text = () => {
-    return (
-      <>
-        <AnalyticsRoundedIcon
-          sx={{ transform: 'translateY(5%)', verticalAlign: 'text-bottom', fill: '#007FFF' }}
-          fontSize='large'
-        />
-        <Typography display='inline' sx={{ fontSize: '28px' }}>
-          統計リアル
-        </Typography>
-      </>
-    );
-  };
-
-  const BasicMenu = () => {
-    return (
-      <div>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/pyramid/JP'} sx={{ color: 'black' }}>
-              人口ピラミッド
-            </MuiLink>
-          </Typography>
-        </Button>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/world/'} sx={{ color: 'black' }}>
-              世界
-            </MuiLink>
-          </Typography>
-        </Button>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/prefecture/'} sx={{ color: 'black' }}>
-              都道府県
-            </MuiLink>
-          </Typography>
-        </Button>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/city/'} sx={{ color: 'black' }}>
-              市区町村
-            </MuiLink>
-          </Typography>
-        </Button>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/ndb/'} sx={{ color: 'black' }}>
-              処方薬
-            </MuiLink>
-          </Typography>
-        </Button>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/medical/'} sx={{ color: 'black' }}>
-              医科診療
-            </MuiLink>
-          </Typography>
-        </Button>
-        <Button style={{ color: 'black' }}>
-          <Typography textAlign='center'>
-            <MuiLink href={'/ndb/checkup/'} sx={{ color: 'black' }}>
-              特定健診
-            </MuiLink>
-          </Typography>
-        </Button>
-      </div>
-    );
-  };
-
-  const DpcMenu = () => {
-    const [anchorEl, setAnchorEl] = React.useState(null);
-    const open = Boolean(anchorEl);
-    const handleClick = (event) => {
-      setAnchorEl(event.currentTarget);
-    };
-    const handleClose = () => {
-      setAnchorEl(null);
-    };
-
-    const dpcLinks = [
+// ナビは3グループ。リンク先と項目数は改修前と同じ（並べ方だけ変えている）。
+export const navGroups = [
+  {
+    key: 'region',
+    label: '地域の統計',
+    links: [
+      { href: '/pyramid/JP', label: '人口ピラミッド' },
+      { href: '/world/', label: '世界ランキング' },
+      { href: '/prefecture/', label: '都道府県ランキング' },
+      { href: '/city/', label: '市区町村ランキング' },
+    ],
+  },
+  {
+    key: 'medical',
+    label: '医療の統計',
+    links: [
+      { href: '/ndb/', label: '処方薬ランキング' },
+      { href: '/medical/', label: '医科診療行為データ' },
+      { href: '/ndb/checkup/', label: '特定健診データ' },
+    ],
+  },
+  {
+    key: 'hospital',
+    label: '病院をさがす',
+    links: [
       { href: '/hospital', label: '病院一覧' },
       { href: '/dpc', label: 'DPC病名一覧' },
       { href: '/dpc/alternative', label: '病気名一覧' },
@@ -147,249 +56,306 @@ const ResponsiveAppBar = (props) => {
       { href: '/bed/route', label: '入院経路の割合' },
       { href: '/bed/discharge', label: '退院先の割合' },
       { href: '/bed/readmission', label: '再入院の状況' },
-    ];
+    ],
+  },
+];
 
-    return (
-      <div>
-        <Button
-          id='basic-button'
-          aria-controls={open ? 'basic-menu' : undefined}
-          aria-haspopup='true'
-          aria-expanded={open ? 'true' : undefined}
-          onClick={handleClick}
-          style={{ color: 'black' }}
-          endIcon={<KeyboardArrowDownIcon style={{ marginLeft: '-4px' }} />}
-        >
-          <Typography textAlign='center'>病院</Typography>
-        </Button>
-        <Menu
-          id='basic-menu'
-          anchorEl={anchorEl}
-          open={open}
-          onClose={handleClose}
-          MenuListProps={{
-            'aria-labelledby': 'basic-button',
-          }}
-        >
-          {dpcLinks.map((item, i) => (
-            <MenuItem
-              key={i}
-              onClick={handleCloseNavMenu}
-              sx={{ padding: '2px 8px', borderColor: 'lightgrey' }}
-            >
-              <Typography textAlign='center'>
-                <MuiLink href={item.href} sx={{ color: 'black' }}>
-                  {item.label}
-                </MuiLink>
-              </Typography>
-            </MenuItem>
-          ))}
-        </Menu>
-      </div>
-    );
-  };
+// 今いるページがどのグループか（ナビの強調に使う）
+function groupOf(pathname) {
+  if (!pathname) return null;
+  if (/^\/(pyramid|world|country|prefecture|city)(\/|$)/.test(pathname)) return 'region';
+  if (/^\/(ndb|medical)(\/|$)/.test(pathname)) return 'medical';
+  if (/^\/(hospital|dpc|patient|zaiin|bed)(\/|$)/.test(pathname)) return 'hospital';
+  return null;
+}
 
-  const [expanded, setExpanded] = React.useState('panel2');
-
-  const handleChange = (panel) => (event, newExpanded) => {
-    setExpanded(newExpanded ? panel : false);
-  };
-
-  const mobileMenuLinks = [
-    { href: '/pyramid/JP', label: '人口ピラミッド' },
-    { href: '/world/', label: '世界ランキング' },
-    { href: '/prefecture/', label: '都道府県ランキング' },
-    { href: '/city/', label: '市区町村ランキング' },
-    { href: '/ndb/', label: '処方薬ランキング' },
-    { href: '/medical/', label: '医科診療行為データ' },
-    { href: '/ndb/checkup/', label: '特定健診データ' },
-  ];
-
-  const dpcMobileLinks = [
-    { href: '/hospital', label: '病院一覧' },
-    { href: '/dpc', label: 'DPC病名一覧' },
-    { href: '/dpc/alternative', label: '病気名一覧' },
-    { href: '/patient/m05', label: '【診療科別】患者数ランキング' },
-    { href: '/zaiin/m05', label: '【診療科別】在院日数ランキング' },
-    { href: '/bed', label: '病床数ランキング' },
-    { href: '/bed/ambulance', label: '救急車搬送ランキング' },
-    { href: '/bed/emergent', label: '予定外・救急医療ランキング' },
-    { href: '/bed/referrel', label: '他院紹介入院ランキング' },
-    { href: '/bed/outcome', label: '退院時転帰の割合' },
-    { href: '/bed/route', label: '入院経路の割合' },
-    { href: '/bed/discharge', label: '退院先の割合' },
-    { href: '/bed/readmission', label: '再入院の状況' },
-  ];
-
+function HideOnScroll({ children }) {
+  const trigger = useScrollTrigger();
   return (
-    <HideOnScroll {...props}>
-      <AppBar
+    <Slide appear={false} direction='down' in={!trigger}>
+      {children}
+    </Slide>
+  );
+}
+
+const Logo = () => (
+  <Box
+    component='a'
+    href='/'
+    sx={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '8px',
+      color: tokens.text,
+      textDecoration: 'none',
+      fontWeight: 700,
+      fontSize: { xs: 19, md: 20 },
+      whiteSpace: 'nowrap',
+    }}
+  >
+    <Box
+      sx={{
+        width: 30,
+        height: 30,
+        borderRadius: '8px',
+        bgcolor: tokens.primary,
+        color: '#fff',
+        display: 'grid',
+        placeItems: 'center',
+      }}
+    >
+      <AnalyticsRoundedIcon sx={{ fontSize: 22 }} />
+    </Box>
+    統計リアル
+  </Box>
+);
+
+function NavGroup({ group, active }) {
+  const [anchorEl, setAnchorEl] = React.useState(null);
+  const open = Boolean(anchorEl);
+  const id = `nav-${group.key}`;
+  return (
+    <>
+      <Button
+        id={`${id}-button`}
+        aria-controls={open ? `${id}-menu` : undefined}
+        aria-haspopup='true'
+        aria-expanded={open ? 'true' : undefined}
+        onClick={(e) => setAnchorEl(e.currentTarget)}
+        endIcon={<KeyboardArrowDownIcon sx={{ ml: '-6px', color: active ? tokens.primary : tokens.muted }} />}
         sx={{
-          zIndex: (theme) => theme.zIndex.drawer + 1,
-          backgroundColor: '#fcfcfc',
-          width: { md: `calc(100% )` },
+          color: active ? tokens.primary : tokens.body,
+          bgcolor: active ? tokens.primarySoft : 'transparent',
+          fontWeight: 500,
+          fontSize: 14,
+          px: 1.4,
+          borderRadius: '8px',
+          whiteSpace: 'nowrap',
+          '&:hover': { bgcolor: active ? tokens.primarySoft : tokens.bg },
         }}
       >
-        <Container maxWidth='xl'>
-          <Toolbar disableGutters sx={{ p: '0' }}>
-            <Typography
-              fontWeight='bold'
-              variant='h6'
-              noWrap
-              component='div'
-              sx={{ mr: 2, display: { xs: 'none', md: 'flex' } }}
-            >
-              <MuiLink href='/' underline='none' color='black'>
-                {Title_text()}
-              </MuiLink>
-            </Typography>
-            <Box sx={{ flexGrow: 1, display: { xs: 'flex', md: 'none' } }}>
-              <IconButton
-                size='large'
-                aria-label='メニュー'
-                aria-controls='menu-appbar'
-                aria-haspopup='true'
-                onClick={handleOpenNavMenu}
-                color='inherit'
-              >
-                <MenuIcon />
-              </IconButton>
-              <Menu
-                id='menu-appbar'
-                anchorEl={anchorElNav}
-                anchorOrigin={{
-                  vertical: 'bottom',
-                  horizontal: 'left',
-                }}
-                keepMounted
-                transformOrigin={{
-                  vertical: 'top',
-                  horizontal: 'left',
-                }}
-                open={Boolean(anchorElNav)}
-                onClose={handleCloseNavMenu}
-                sx={{
-                  display: { xs: 'block', md: 'none' },
-                }}
-              >
-                {mobileMenuLinks.map((item, i) => (
-                  <MenuItem key={i} style={{ color: 'black' }}>
-                    <Typography textAlign='center'>
-                      <MuiLink href={item.href} sx={{ color: 'black' }}>
-                        {item.label}
-                      </MuiLink>
-                    </Typography>
-                  </MenuItem>
-                ))}
-                <Accordion
-                  style={{ boxShadow: 'none' }}
-                  expanded={expanded === 'panel2'}
-                  onChange={handleChange('panel2')}
-                >
-                  <AccordionSummary
-                    expandIcon={<ExpandMoreIcon />}
-                    aria-controls='panel1a-content'
-                    style={{ maxHeight: '40px' }}
-                    id='panel1a-header'
-                  >
-                    <Typography>病院実績ランキング</Typography>
-                  </AccordionSummary>
-                  <AccordionDetails style={{ padding: '0px 25px' }}>
-                    {dpcMobileLinks.map((item, i) => (
-                      <MenuItem key={i} sx={{ padding: '6px 0px', minHeight: 'auto' }}>
-                        <Typography textAlign='center'>
-                          <MuiLink href={item.href} sx={{ color: 'black' }}>
-                            {item.label}
-                          </MuiLink>
-                        </Typography>
-                      </MenuItem>
-                    ))}
-                  </AccordionDetails>
-                </Accordion>
-              </Menu>
-            </Box>
+        {group.label}
+      </Button>
+      {/* keepMounted: 閉じていてもリンクを HTML に残す（クローラが辿れるように） */}
+      <Menu
+        id={`${id}-menu`}
+        anchorEl={anchorEl}
+        open={open}
+        onClose={() => setAnchorEl(null)}
+        keepMounted
+        MenuListProps={{ 'aria-labelledby': `${id}-button`, sx: { py: 0.75 } }}
+        slotProps={{
+          paper: {
+            elevation: 0,
+            sx: {
+              mt: 0.75,
+              border: `1px solid ${tokens.borderStrong}`,
+              borderRadius: '12px',
+              boxShadow: '0 18px 40px -18px rgba(20,30,80,.45)',
+              minWidth: 220,
+            },
+          },
+        }}
+      >
+        {group.links.map((item) => (
+          <MenuItem
+            key={item.href}
+            component='a'
+            href={item.href}
+            sx={{ fontSize: 14, color: tokens.text, py: 0.9, mx: 0.75, borderRadius: '8px' }}
+          >
+            {item.label}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
 
-            <Typography
-              fontWeight='bold'
-              color='black'
-              variant='h6'
-              noWrap
-              component='div'
-              sx={{ flexGrow: 1, display: { xs: 'flex', md: 'none' } }}
-            >
-              <MuiLink href='/' underline='none' color='black'>
-                {Title_text()}
-              </MuiLink>
-            </Typography>
-            <IconButton size='large' color='inherit'>
-              <MenuIcon style={{ fill: '#fcfcfc' }} />
-            </IconButton>
-            {/*     PC view */}
+function MobileDrawer({ open, onClose, activeKey }) {
+  return (
+    <Drawer anchor='right' open={open} onClose={onClose} keepMounted PaperProps={{ sx: { width: 'min(86vw, 340px)' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, height: 56 }}>
+        <Box sx={{ fontWeight: 700 }}>メニュー</Box>
+        <IconButton aria-label='メニューを閉じる' onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </Box>
+      <Box component='nav' aria-label='サイトメニュー' sx={{ px: 2, pb: 4 }}>
+        {navGroups.map((g) => (
+          <Box key={g.key} sx={{ mb: 2 }}>
             <Box
               sx={{
-                flexGrow: 1,
-                display: { xs: 'none', md: 'flex' },
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '.08em',
+                color: g.key === activeKey ? tokens.primary : tokens.muted,
+                borderBottom: `1px solid ${tokens.border}`,
+                pb: 0.75,
+                mb: 0.5,
               }}
-              color='textPrimary'
             >
-              <BasicMenu />
-              <DpcMenu />
+              {g.label}
             </Box>
-          </Toolbar>
-        </Container>
+            {g.links.map((item) => (
+              <Box
+                component='a'
+                key={item.href}
+                href={item.href}
+                sx={{ display: 'block', py: 1.1, fontSize: 15, color: tokens.text, textDecoration: 'none' }}
+              >
+                {item.label}
+              </Box>
+            ))}
+          </Box>
+        ))}
+        <Box component='a' href='/post/privacypolicy' sx={{ fontSize: 13, color: tokens.sub, textDecoration: 'none' }}>
+          プライバシーポリシー
+        </Box>
+      </Box>
+    </Drawer>
+  );
+}
+
+const SiteHeader = ({ hideSearch }) => {
+  const [drawer, setDrawer] = React.useState(false);
+  const [mobileSearch, setMobileSearch] = React.useState(false);
+  const [activeKey, setActiveKey] = React.useState(null);
+  React.useEffect(() => {
+    setActiveKey(groupOf(window.location.pathname));
+  }, []);
+
+  return (
+    <HideOnScroll>
+      <AppBar
+        elevation={0}
+        sx={{
+          bgcolor: '#fff',
+          color: tokens.text,
+          borderBottom: `1px solid ${tokens.border}`,
+          zIndex: (theme) => theme.zIndex.drawer + 1,
+        }}
+      >
+        <Toolbar
+          disableGutters
+          sx={{ maxWidth: 1348, width: '100%', mx: 'auto', px: { xs: 1.5, md: 3 }, gap: { xs: 1, md: 2.5 }, minHeight: { xs: 56, md: 62 } }}
+        >
+          <Logo />
+          <Box component='nav' aria-label='サイトメニュー' sx={{ display: { xs: 'none', md: 'flex' }, gap: 0.25 }}>
+            {navGroups.map((g) => (
+              <NavGroup key={g.key} group={g} active={g.key === activeKey} />
+            ))}
+          </Box>
+          <Box sx={{ flex: 1 }} />
+          {!hideSearch && (
+            <Box sx={{ display: { xs: 'none', md: 'block' }, width: '100%', maxWidth: 420 }}>
+              <GlobalSearch />
+            </Box>
+          )}
+          <Box sx={{ display: { xs: 'flex', md: 'none' } }}>
+            {!hideSearch && (
+              <IconButton aria-label='検索' onClick={() => setMobileSearch((v) => !v)} sx={{ color: tokens.body }}>
+                {mobileSearch ? <CloseIcon /> : <SearchIcon />}
+              </IconButton>
+            )}
+            <IconButton aria-label='メニュー' onClick={() => setDrawer(true)} sx={{ color: tokens.body }}>
+              <MenuIcon />
+            </IconButton>
+          </Box>
+        </Toolbar>
+        {mobileSearch && !hideSearch && (
+          <Box sx={{ display: { xs: 'block', md: 'none' }, px: 1.5, pb: 1.25 }}>
+            <GlobalSearch autoFocus />
+          </Box>
+        )}
+        <MobileDrawer open={drawer} onClose={() => setDrawer(false)} activeKey={activeKey} />
       </AppBar>
     </HideOnScroll>
   );
 };
 
-export function Layout({ children, ...props }) {
+const SiteFooter = () => (
+  <Box component='footer' sx={{ bgcolor: '#fff', borderTop: `1px solid ${tokens.border}`, color: tokens.sub, fontSize: 13 }}>
+    <Box sx={{ maxWidth: 1348, mx: 'auto', px: { xs: 2, md: 3 }, pt: 3.5, pb: 4 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 2fr' }, gap: 3 }}>
+        {navGroups.map((g) => (
+          <Box key={g.key} sx={{ gridColumn: g.key === 'hospital' ? { xs: '1 / -1', md: 'auto' } : 'auto' }}>
+            <Box sx={{ fontSize: 12.5, fontWeight: 700, color: tokens.text, mb: 0.75 }}>{g.label}</Box>
+            <Box sx={{ columnCount: g.key === 'hospital' ? 2 : 1, columnGap: 3 }}>
+              {g.links.map((item) => (
+                <Box
+                  component='a'
+                  key={item.href}
+                  href={item.href}
+                  sx={{
+                    display: 'block',
+                    py: '3px',
+                    color: tokens.sub,
+                    textDecoration: 'none',
+                    breakInside: 'avoid',
+                    '&:hover': { color: tokens.primary },
+                  }}
+                >
+                  {item.label}
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        ))}
+      </Box>
+      <Box
+        sx={{
+          mt: 3,
+          pt: 2,
+          borderTop: `1px solid ${tokens.hairline}`,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 2,
+          justifyContent: 'space-between',
+        }}
+      >
+        <Box component='a' href='/post/privacypolicy' sx={{ color: tokens.sub, textDecoration: 'none' }}>
+          プライバシーポリシー
+        </Box>
+        <Box>© 2026 統計リアル</Box>
+      </Box>
+    </Box>
+  </Box>
+);
+
+/**
+ * 全ページ共通の枠。
+ * - 通常: 本文を白い面（シート）1枚に載せる。
+ * - bare: シートなし。ページ側でカードを並べる（ホーム、DPC詳細、病院詳細）。
+ * - hideSearch: ヘッダーの検索を出さない（ホームは本文に大きな検索があるため）。
+ */
+export function Layout({ children, bare = false, hideSearch = false, ...props }) {
   return (
     <div {...props}>
-      <Box sx={{ minHeight: '100vh', display: { md: 'flex' } }}>
-        <ResponsiveAppBar />
-        <Box component='main' sx={{ width: { md: `calc(100%)` } }}>
-          <Toolbar />
-
-          <Box p={{ xs: 0, md: 3 }} sx={{ minHeight: '100vh', paddingRight: { md: 0 } }}>
-            {children}
-          </Box>
-          <Box
-            bgcolor='white'
-            color='text.secondary'
-            sx={{
-              borderTop: '1px solid rgba(0, 0, 0, 0.12)',
-              position: 'relative',
-              zIndex: (theme) => theme.zIndex.drawer + 1,
-            }}
-          >
-            <footer>
-              <Container>
-                <Box
-                  pt={{ xs: 1 }}
-                  textAlign='center'
-                  display='flex'
-                  flexWrap='wrap'
-                  justifyContent='center'
-                >
-                  {footerLink.map((v, i) => (
-                    <MuiLink
-                      key={'l' + i}
-                      underline='none'
-                      color='rgba(0, 0, 0, 0.6)'
-                      href={v.href}
-                      style={{ margin: '0 10px', whiteSpace: 'nowrap' }}
-                    >
-                      {v.title}
-                    </MuiLink>
-                  ))}
-                </Box>
-                <Box textAlign='center' p={{ xs: 1 }}>
-                  © 2026 統計リアル
-                </Box>
-              </Container>
-            </footer>
-          </Box>
+      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: tokens.bg }}>
+        <SiteHeader hideSearch={hideSearch} />
+        <Toolbar sx={{ minHeight: { xs: 56, md: 62 } }} />
+        <Box component='main' sx={{ flex: 1, width: '100%', minHeight: '100vh', px: { xs: 0, md: 3 }, py: { xs: 0, md: 3 } }}>
+          {bare ? (
+            children
+          ) : (
+            <Box
+              className='st-sheet'
+              sx={{
+                maxWidth: 1300,
+                mx: 'auto',
+                bgcolor: '#fff',
+                border: { xs: 0, md: `1px solid ${tokens.border}` },
+                borderRadius: { xs: 0, md: `${tokens.radius}px` },
+                px: { xs: 0.5, md: 2 },
+                py: { xs: 0.5, md: 1.5 },
+              }}
+            >
+              {children}
+            </Box>
+          )}
         </Box>
+        <SiteFooter />
       </Box>
     </div>
   );

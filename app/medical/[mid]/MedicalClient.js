@@ -21,7 +21,7 @@ export default function MedicalClient({ mid, res2, con_name, breadcrumbItems }) 
         <Box sx={{ [theme.breakpoints.up('md')]: { width: '67%', margin: 'auto' } }}>
           {breadcrumbItems && <Breadcrumb items={breadcrumbItems} />}
           <Windowed />
-          <Typography variant='h1' sx={{ background: 'lightgrey', padding: '8px' }}>
+          <Typography variant='h1' sx={{ background: '#eef1fd', padding: '8px 12px', borderRadius: '10px' }}>
             {con_name}の算定回数の推移
           </Typography>
           <MedicalView mid={mid} res2={res2} con_name={con_name} />

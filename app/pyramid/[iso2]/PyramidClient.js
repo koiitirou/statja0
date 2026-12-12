@@ -27,7 +27,7 @@ export default function PyramidClient({ iso2, res2, res3, con_name, breadcrumbIt
         >
           {breadcrumbItems && <Breadcrumb items={breadcrumbItems} />}
           <Search_country res3={res3} />
-          <Typography variant='h1' sx={{ background: 'lightgrey', padding: '8px' }}>
+          <Typography variant='h1' sx={{ background: '#eef1fd', padding: '8px 12px', borderRadius: '10px' }}>
             {con_name}の人口ピラミッド
           </Typography>
 

@@ -51,7 +51,7 @@ const TABLE_SX = {
   '& td.nm': { textAlign: 'left', minWidth: '160px', whiteSpace: 'normal' },
   '& td.cnt': { width: '170px' },
   '& tbody tr:nth-of-type(even)': { backgroundColor: '#f7f7f7' },
-  '& td a': { textDecoration: 'none', color: '#1976d2' },
+  '& td a': { textDecoration: 'none', color: '#3451d1' },
 };
 
 const colorOf = (i) => palette1[i % palette1.length];
@@ -197,7 +197,7 @@ const CategoryView = ({ res, sec }) => {
           <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2, rowGap: 0.5 }}>
             {res.subs.map((s) => (
               <Typography key={s.bcd} variant='body2'>
-                <Link prefetch={false} href={`/medical/sub/${s.bcd}`} style={{ textDecoration: 'none', color: '#1976d2' }}>
+                <Link prefetch={false} href={`/medical/sub/${s.bcd}`} style={{ textDecoration: 'none', color: '#3451d1' }}>
                   {s.bcd} {s.bnm}（{s.n}）
                 </Link>
               </Typography>

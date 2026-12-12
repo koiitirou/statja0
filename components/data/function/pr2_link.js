@@ -58,7 +58,7 @@ const Link2 = (props) => {
       {/* <Box sx={{ display: 'flex' }}>
           <Box sx={{ width: { lg: `calc(100% - ${boxWidth}px)`} }}> */}
       <Typography variant='h1' component='h1'>
-        <AnalyticsRoundedIcon sx={{ verticalAlign: 'middle', fill: '#007FFF' }} fontSize='large' />
+        <AnalyticsRoundedIcon sx={{ verticalAlign: 'middle', fill: '#3451d1' }} fontSize='large' />
         {ref1.nam}統計の都道府県ランキング
       </Typography>
       <Typography variant='body1'>

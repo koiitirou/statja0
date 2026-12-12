@@ -1,7 +1,17 @@
+import { Inter, Noto_Sans_JP } from 'next/font/google';
 import ThemeRegistry from '@/components/ThemeRegistry';
 import GoogleAnalytics from '@/components/googleanalytics';
 import GoogleAdsense from '@/components/googleadsense';
 import './own.css';
+
+// 欧文・数字は Inter、和文は Noto Sans JP。CSS 変数にして theme.js の fontFamily から参照する。
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+const notoSansJp = Noto_Sans_JP({
+  weight: ['400', '500', '700'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-noto-sans-jp',
+});
 
 export const metadata = {
   metadataBase: new URL('https://statja.com'),
@@ -34,7 +44,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang='ja'>
+    <html lang='ja' className={`${inter.variable} ${notoSansJp.variable}`}>
       <body>
         <ThemeRegistry>
           {children}

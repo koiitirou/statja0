@@ -41,6 +41,10 @@ import {
   Symbols,
 } from 'recharts';
 import palette1 from '@/components/dpc/palette.json';
+import dpcList from '@/public/comp/data/link/dpc_ssg_list2.json';
+import popularDpc from '@/components/ga_popular/dpc.json';
+import { KpiRow, NextLinks, Tag, fmtNum } from '@/components/ui';
+import { tokens } from '@/theme';
 
 // eslint-disable-next-line react/display-name
 const IndeterminateCheckbox = React.forwardRef(({ indeterminate, ...rest }, ref) => {
@@ -83,18 +87,19 @@ function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) 
   }, 200);
 
   return (
-    <span className={classes.filter}>
-      検索:{' '}
+    <label className='grow'>
+      検索
       <input
+        type='search'
+        aria-label='病院名で絞り込む'
         value={value || ''}
         onChange={(e) => {
           setValue(e.target.value);
           onChange(e.target.value);
         }}
-        placeholder={`${count} 件...`}
-        className={classes.filter}
+        placeholder={`病院名で絞り込む（${count} 件）`}
       />
-    </span>
+    </label>
   );
 }
 function fuzzyTextFilterFn(rows, id, filterValue) {
@@ -320,13 +325,48 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
   //////////////////
 
   ///////////////////////////////////////////////////
+  // 都道府県の絞り込み（表の見出しから、表の上のバーへ移した）
+  const prefColumn = headerGroups.flatMap((hg) => hg.headers).find((c) => c.id === 'prefecture');
+  const filterByPref = (name) => {
+    if (prefColumn) prefColumn.setFilter(name || undefined);
+    const el = document.getElementById('ranking');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // 要点の数字（選択中の年度に追従）
+  const sumAll = summary.summary.find((s) => s.手術分類 == '合計') || summary.summary[summary.summary.length - 1];
+  const top1 = summary.table.data[0];
+  const kpiItems = [
+    sumAll && { label: '治療実績（全国・合計）', value: fmtNum(sumAll.件数), unit: '件', note: `${summary.definition.tim}年度` },
+    sumAll && { label: '平均在院日数（合計）', value: sumAll.在院日数, unit: '日', note: `${summary.definition.tim}年度` },
+    { label: '掲載病院数', value: fmtNum(summary.table.data.length), unit: '病院', note: `${summary.definition.tim}年度` },
+    top1 && { label: '全国1位', value: fmtNum(top1.kll), unit: '件', note: `${top1.hkj[0]}（${top1.pre}）` },
+  ];
+
+  // 次に見る
+  const sameDept = dpcList
+    .filter((s) => s.params.nid == ssg1.definition.nid && s.params.did != ssg1.definition.did)
+    .sort((a, b) => Number(b.params.kll) - Number(a.params.kll))
+    .slice(0, 6)
+    .map((s) => ({ href: `/dpc/${s.params.did}`, label: s.params.dis, meta: `${fmtNum(s.params.kll)}件` }));
+  const popular = popularDpc
+    .filter((v) => !v.p.includes(`/dpc/${ssg1.definition.did}`))
+    .slice(0, 6)
+    .map((v) => ({ href: v.p, label: v.t }));
+  const prefFilterValue = prefColumn ? prefColumn.filterValue : undefined;
+
   return (
     <Box>
-      <Search_dpc />
       <Typography variant='h1' component='h1'>
         {title1}
       </Typography>
-      <Typography variant='body1'>　{description1}</Typography>
+      <Box>
+        <Tag>{ssg1.definition.nid_name}</Tag>
+        <Tag tone='grey'>DPC {ssg1.definition.did}</Tag>
+      </Box>
+      <Typography variant='body1' sx={{ color: tokens.body, fontSize: '0.92rem' }}>
+        {description1}
+      </Typography>
       <Box marginTop='10px'>
         <DisDes tDis={tDis} ssg1={ssg1} did1={did1} />
       </Box>
@@ -343,151 +383,196 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           <AccordionDetails>{icdis}</AccordionDetails>
         </Accordion>
       </Box>
-      <Box className={classes.retable}>
-        <Kihon ssg1={ssg1} summary={summary} />
-      </Box>
+
+      <KpiRow items={kpiItems} />
+
       {chartData != [] && (
-        <Suiig
-          ssg1={ssg1}
-          graphList={graphList}
-          graph={graph}
-          setGraph={setGraph}
-          dis_list1={dis_list1}
-          chartData={chartData}
-        />
+        <Box className='st-card' id='trend'>
+          <Suiig
+            ssg1={ssg1}
+            graphList={graphList}
+            graph={graph}
+            setGraph={setGraph}
+            dis_list1={dis_list1}
+            chartData={chartData}
+          />
+        </Box>
       )}
-      <Typography variant='h2' component='h2'>
-        {ssg1.definition.dis}の病院ランキング {year}
-      </Typography>
-      <Box sx={{ maxWidth: '400px' }}>
-        <Select
-          placeholder={'年度を選択する'}
-          filterOption={false}
-          options={yearList}
-          onChange={(e) => {
-            setYear(e.value);
-          }}
-          isSearchable={false}
-        />
-      </Box>
-      <Box sx={{ overflowX: 'auto' }} className={classes.retable}>
-        <table
-          {...getTableProps()}
-          className={[classes.table1, classes.dpc1].join(' ')}
-        >
-          <thead>
-            {headerGroups.map((headerGroup, index1) => {
-              const { key: hgKey, ...hgProps } = headerGroup.getHeaderGroupProps();
-              return (
-              <tr key={'s' + index1} {...hgProps}>
-                {headerGroup.headers.map((column, index12) => {
-                  const { key: _k1, ...sortProps } = column.getHeaderProps(column.getSortByToggleProps());
-                  const { key: _k2, ...colProps } = column.getHeaderProps();
-                  return (
-                  <th
-                    key={'t' + index12}
-                    {...sortProps}
-                    {...colProps}
-                  >
-                    {column.render('Header')}
-                    <span>
-                      {column.isSorted && !column.disableSortBy
-                        ? column.isSortedDesc
-                          ? ' 🔽'
-                          : ' 🔼'
-                        : ''}
-                    </span>
-                    <div>{column.Header == '都道府県' ? column.render('Filter') : null}</div>
-                  </th>
-                  );
-                })}
-              </tr>
-              );
-            })}
-            <tr>
-              <th
-                colSpan={visibleColumns.length}
-                style={{
-                  textAlign: 'left',
-                }}
-              >
-                <GlobalFilter
-                  preGlobalFilteredRows={preGlobalFilteredRows}
-                  globalFilter={state.globalFilter}
-                  setGlobalFilter={setGlobalFilter}
-                />
-              </th>
-            </tr>
-          </thead>
-          <tbody {...getTableBodyProps()} className={classes.tb}>
-            {page.map((row, index2) => {
-              prepareRow(row);
-              const { key: rKey, ...rowProps } = row.getRowProps();
-              return (
-                <tr key={'u' + index2} {...rowProps}>
-                  {row.cells.map((cell, index3) => {
-                    const { key: cKey, ...cellProps } = cell.getCellProps();
+
+      <Box className='st-card' id='ranking'>
+        <Typography variant='h2' component='h2'>
+          {ssg1.definition.dis}の病院ランキング {year}
+        </Typography>
+        <div className='st-filterbar'>
+          <Box sx={{ width: 170 }}>
+            <Select
+              placeholder={'年度を選択する'}
+              filterOption={false}
+              options={yearList}
+              onChange={(e) => {
+                setYear(e.value);
+              }}
+              isSearchable={false}
+              aria-label='年度'
+            />
+          </Box>
+          <label>
+            都道府県
+            {prefColumn ? prefColumn.render('Filter') : null}
+          </label>
+          <GlobalFilter
+            preGlobalFilteredRows={preGlobalFilteredRows}
+            globalFilter={state.globalFilter}
+            setGlobalFilter={setGlobalFilter}
+          />
+          <span>左端のチェックでグラフに追加</span>
+        </div>
+        <Box sx={{ overflowX: 'auto' }} className={classes.retable}>
+          <table
+            {...getTableProps()}
+            className={[classes.table1, classes.dpc1].join(' ')}
+          >
+            <thead>
+              {headerGroups.map((headerGroup, index1) => {
+                const { key: hgKey, ...hgProps } = headerGroup.getHeaderGroupProps();
+                return (
+                <tr key={'s' + index1} {...hgProps}>
+                  {headerGroup.headers.map((column, index12) => {
+                    const { key: _k1, ...sortProps } = column.getHeaderProps(column.getSortByToggleProps());
+                    const { key: _k2, ...colProps } = column.getHeaderProps();
                     return (
-                      <td
-                        key={'v' + index3}
-                        {...cellProps}
-                      >
-                        {index3 != 3 ? (
-                          cell.render('Cell')
-                        ) : (
-                          <Link prefetch={false} href={'/hospital/' + cell.value[1]}>
-                            {cell.value[0]}
-                          </Link>
-                        )}
-                      </td>
+                    <th
+                      key={'t' + index12}
+                      {...sortProps}
+                      {...colProps}
+                    >
+                      {column.render('Header')}
+                      <span>
+                        {column.isSorted && !column.disableSortBy
+                          ? column.isSortedDesc
+                            ? ' 🔽'
+                            : ' 🔼'
+                          : ''}
+                      </span>
+                    </th>
                     );
                   })}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {/* Pagination */}
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2, mb: 2, flexWrap: 'wrap' }}>
-          <Button
-            variant='outlined' size='small'
-            onClick={() => gotoPage(0)} disabled={!canPreviousPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
-          >
-            {'<<'}
-          </Button>
-          <Button
-            variant='outlined' size='small'
-            onClick={() => previousPage()} disabled={!canPreviousPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
-          >
-            {'<'}
-          </Button>
-          <Typography variant='body2' sx={{ mx: 1, color: '#333' }}>
-            {pageIndex + 1} / {pageOptions.length} ページ
-          </Typography>
-          <Button
-            variant='outlined' size='small'
-            onClick={() => nextPage()} disabled={!canNextPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
-          >
-            {'>'}
-          </Button>
-          <Button
-            variant='outlined' size='small'
-            onClick={() => gotoPage(pageCount - 1)} disabled={!canNextPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
-          >
-            {'>>'}
-          </Button>
+                );
+              })}
+            </thead>
+            <tbody {...getTableBodyProps()} className={classes.tb}>
+              {page.map((row, index2) => {
+                prepareRow(row);
+                const { key: rKey, ...rowProps } = row.getRowProps();
+                return (
+                  <tr key={'u' + index2} {...rowProps}>
+                    {row.cells.map((cell, index3) => {
+                      const { key: cKey, ...cellProps } = cell.getCellProps();
+                      return (
+                        <td
+                          key={'v' + index3}
+                          {...cellProps}
+                        >
+                          {index3 == 3 ? (
+                            <Link prefetch={false} href={'/hospital/' + cell.value[1]}>
+                              {cell.value[0]}
+                            </Link>
+                          ) : index3 == 1 && Number(cell.value) <= 3 ? (
+                            <span className={'st-rank r' + cell.value}>{cell.render('Cell')}</span>
+                          ) : (
+                            cell.render('Cell')
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {/* Pagination */}
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2, mb: 2, flexWrap: 'wrap' }}>
+            <Button variant='outlined' size='small' onClick={() => gotoPage(0)} disabled={!canPreviousPage}>
+              {'<<'}
+            </Button>
+            <Button variant='outlined' size='small' onClick={() => previousPage()} disabled={!canPreviousPage}>
+              {'<'}
+            </Button>
+            <Typography variant='body2' sx={{ mx: 1, color: '#333' }}>
+              {pageIndex + 1} / {pageOptions.length} ページ
+            </Typography>
+            <Button variant='outlined' size='small' onClick={() => nextPage()} disabled={!canNextPage}>
+              {'>'}
+            </Button>
+            <Button variant='outlined' size='small' onClick={() => gotoPage(pageCount - 1)} disabled={!canNextPage}>
+              {'>>'}
+            </Button>
+          </Box>
         </Box>
+        <Typography variant='caption' component='p' sx={{ color: tokens.sub }}>
+          *各病院で件数が10件未満のものは集計されていません。
+        </Typography>
+        <Typography variant='caption' component='p' sx={{ color: tokens.sub }}>
+          *各病院のDPC病床におけるデータのみの集計で、全体を反映していません。
+        </Typography>
       </Box>
-      <Typography variant='caption'>
-        　*各病院で件数が10件未満のものは集計されていません。
-      </Typography>
-      <Typography variant='caption'>
-        　*各病院のDPC病床におけるデータのみの集計で、全体を反映していません。
-      </Typography>
+
+      <Box className={['st-card', classes.retable].join(' ')} id='summary'>
+        <Kihon ssg1={ssg1} summary={summary} />
+      </Box>
+
+      <NextLinks
+        groups={[
+          {
+            title: '同じ診断分類の病気',
+            note: `${ssg1.definition.nid_name} ・ 全国の治療実績`,
+            links: sameDept,
+            more: { href: '/dpc', label: 'DPC病名一覧へ' },
+          },
+          {
+            title: '都道府県でしぼる',
+            note: `${ssg1.definition.dis}の病院ランキングを都道府県別に表示`,
+            children: (
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', pb: 1.5 }}>
+                {['', ...options1].map((p) => {
+                  const on = (prefFilterValue || '') === p;
+                  return (
+                    <Box
+                      component='button'
+                      type='button'
+                      key={p || 'all'}
+                      onClick={() => filterByPref(p)}
+                      sx={{
+                        border: 0,
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                        fontSize: 12.8,
+                        borderRadius: '99px',
+                        px: '11px',
+                        py: '3px',
+                        bgcolor: on ? tokens.primary : tokens.bg,
+                        color: on ? '#fff' : tokens.body,
+                        fontWeight: on ? 600 : 400,
+                      }}
+                    >
+                      {p || '全国'}
+                    </Box>
+                  );
+                })}
+              </Box>
+            ),
+          },
+          {
+            title: 'よく見られている病気',
+            note: 'アクセスの多い病院ランキング',
+            links: popular,
+            more: { href: '/dpc/alternative', label: '病気名一覧へ' },
+          },
+        ]}
+      />
+
+      <Search_dpc />
     </Box>
   );
 };

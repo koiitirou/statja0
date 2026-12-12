@@ -56,7 +56,7 @@ export default function Breadcrumb({ items }) {
               <MuiLink
                 href={item.href}
                 underline='hover'
-                sx={{ fontSize: '13px', whiteSpace: 'nowrap', color: '#1976d2' }}
+                sx={{ fontSize: '13px', whiteSpace: 'nowrap', color: '#3451d1' }}
               >
                 {item.name}
               </MuiLink>

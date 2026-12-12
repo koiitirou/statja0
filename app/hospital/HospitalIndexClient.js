@@ -278,14 +278,14 @@ const HospitalIndexClient = () => {
           <Button
             variant='outlined' size='small'
             onClick={() => gotoPage(0)} disabled={!canPreviousPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
+            sx={{ color: '#3451d1', borderColor: '#3451d1', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
           >
             {'<<'}
           </Button>
           <Button
             variant='outlined' size='small'
             onClick={() => previousPage()} disabled={!canPreviousPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
+            sx={{ color: '#3451d1', borderColor: '#3451d1', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
           >
             {'<'}
           </Button>
@@ -295,14 +295,14 @@ const HospitalIndexClient = () => {
           <Button
             variant='outlined' size='small'
             onClick={() => nextPage()} disabled={!canNextPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
+            sx={{ color: '#3451d1', borderColor: '#3451d1', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
           >
             {'>'}
           </Button>
           <Button
             variant='outlined' size='small'
             onClick={() => gotoPage(pageCount - 1)} disabled={!canNextPage}
-            sx={{ color: '#1976d2', borderColor: '#1976d2', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
+            sx={{ color: '#3451d1', borderColor: '#3451d1', '&.Mui-disabled': { color: '#bdbdbd', borderColor: '#e0e0e0' } }}
           >
             {'>>'}
           </Button>

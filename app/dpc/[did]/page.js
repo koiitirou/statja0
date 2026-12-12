@@ -2,6 +2,8 @@ import { server } from '@/components/config';
 import DpcDidClient from './DpcDidClient';
 import JsonLd from '@/components/JsonLd';
 import { buildDpcInsight, plainText } from '@/components/data/function/dpc_insight';
+import index_data from '@/components/prefecture/index_data.json';
+import prefList from '@/public/comp/data/link/dpc_pref_list.json';
 import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
 
 export const dynamic = 'force-static';
@@ -50,9 +52,22 @@ export default async function DpcDidPage({ params }) {
   } catch (e) {
     all1 = null;
   }
+  // 人口（人口10万人あたりの件数と地図に使う）
+  let pop1 = null;
+  try {
+    const resPop = await fetch(`${server}/pr2json2/A1101_int.json`, { next: { revalidate: false } });
+    if (resPop.ok) pop1 = await resPop.json();
+  } catch (e) {
+    pop1 = null;
+  }
   let insight = null;
   try {
-    insight = buildDpcInsight(ssg1, all1);
+    insight = buildDpcInsight(ssg1, all1, {
+      list: array4.map((s) => s.params),
+      pop: pop1,
+      regions: index_data,
+      prefPages: prefList.pages[did] || [],
+    });
   } catch (e) {
     insight = null;
   }

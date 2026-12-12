@@ -43,7 +43,8 @@ import {
 import palette1 from '@/components/dpc/palette.json';
 import dpcList from '@/public/comp/data/link/dpc_ssg_list2.json';
 import popularDpc from '@/components/ga_popular/dpc.json';
-import { KpiRow, NextLinks, Tag, fmtNum } from '@/components/ui';
+import { KpiRow, NextLinks, Tag, fmtNum, rich, LeadBox, YearTable, DpcAbout } from '@/components/ui';
+import Pr2_map from '@/components/data/function/pr2_map';
 import { tokens } from '@/theme';
 
 // eslint-disable-next-line react/display-name
@@ -108,23 +109,6 @@ function fuzzyTextFilterFn(rows, id, filterValue) {
 
 // Let the table remove the filter if the string is empty
 fuzzyTextFilterFn.autoRemove = (val) => !val;
-
-// 説明文の記法（**強調**、[[病院名|ID]]）を要素にする
-const rich = (t) =>
-  String(t)
-    .split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\])/)
-    .map((seg, i) => {
-      if (seg.startsWith('**')) return <strong key={i}>{seg.slice(2, -2)}</strong>;
-      if (seg.startsWith('[[')) {
-        const [name, id] = seg.slice(2, -2).split('|');
-        return (
-          <Link key={i} prefetch={false} href={'/hospital/' + id} className='st-hosp'>
-            {name}
-          </Link>
-        );
-      }
-      return seg;
-    });
 
 //////////////////////////
 ////////////////App ()
@@ -386,16 +370,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           {description1}
         </Typography>
       )}
-      {insight && insight.lead.length > 0 && (
-        <Box className='st-lead' id='point'>
-          <Typography component='h2' className='st-lead-title'>
-            {insight.year}年度の要点
-          </Typography>
-          {insight.lead.map((t, i) => (
-            <p key={i}>{rich(t)}</p>
-          ))}
-        </Box>
-      )}
+      {insight && <LeadBox id='point' title={`${insight.year}年度の要点`} lines={insight.lead} />}
       <Box marginTop='10px'>
         <DisDes tDis={tDis} ssg1={ssg1} did1={did1} />
       </Box>
@@ -427,39 +402,8 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           />
           {insight && insight.trend && (
             <Box className='st-insight'>
-              <Box className='st-lead' id='trend-point'>
-                <Typography component='h3' className='st-lead-title'>
-                  推移の要点（{insight.trend.span}）
-                </Typography>
-                {insight.trend.text.map((t, i) => (
-                  <p key={i}>{rich(t)}</p>
-                ))}
-              </Box>
-              <Box sx={{ overflowX: 'auto' }}>
-                <table className='st-mini'>
-                  <caption>{insight.dis}の年度別の治療実績（全国）</caption>
-                  <thead>
-                    <tr>
-                      <th>年度</th>
-                      <th>治療実績（件）</th>
-                      <th>前年度比</th>
-                      <th>平均在院日数（日）</th>
-                      <th>掲載病院数</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {insight.trend.rows.map((r) => (
-                      <tr key={r.year}>
-                        <td>{r.year}</td>
-                        <td>{fmtNum(r.total)}</td>
-                        <td>{r.yoy == null ? '－' : `${r.yoy >= 0 ? '+' : '−'}${Math.abs(r.yoy).toFixed(1)}%`}</td>
-                        <td>{r.stay == null ? '－' : r.stay.toFixed(1)}</td>
-                        <td>{fmtNum(r.hospitals)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Box>
+              <LeadBox id='trend-point' as='h3' title={`推移の要点（${insight.trend.span}）`} lines={insight.trend.text} />
+              <YearTable caption={`${insight.dis}の年度別の治療実績（全国）`} rows={insight.trend.rows} />
             </Box>
           )}
         </Box>
@@ -590,17 +534,28 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
             {insight.dis}の都道府県別の治療実績 {insight.year}
           </Typography>
           <Box className='st-insight'>
-            {insight.pref.text.map((t, i) => (
-              <p key={i}>{rich(t)}</p>
-            ))}
+            <LeadBox id='pref-point' as='h3' title={`地域の要点（${insight.year}年度）`} lines={insight.pref.text} />
+            {insight.map && (
+              <Box className='st-map'>
+                <Pr2_map
+                  ssg1={insight.map}
+                  isfetch={true}
+                  marks={insight.map.def.tml.map((y) => ({ value: Number(y) }))}
+                />
+                <p className='st-note'>
+                  病院のある都道府県ごとに掲載病院の治療実績を合計し、人口10万人あたりに直した値です。ほかの都道府県から入院する人も含みます。
+                </p>
+              </Box>
+            )}
             <Box sx={{ overflowX: 'auto' }}>
-              <table className='st-mini'>
+              <table className='st-mini st-pref'>
                 <thead>
                   <tr>
                     <th>都道府県</th>
                     <th>掲載病院数</th>
                     <th>治療実績の合計（件）</th>
-                    <th>最も多い病院</th>
+                    {insight.pref.hasPer && <th>人口10万人あたり（件）</th>}
+                    <th className='name'>最も多い病院</th>
                     <th>件数</th>
                   </tr>
                 </thead>
@@ -608,21 +563,28 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                   {insight.pref.rows.map((p) => (
                     <tr key={p.pre}>
                       <td>
-                        <button
-                          type='button'
-                          className='st-linkbtn'
-                          onClick={() => {
-                            if (prefColumn) prefColumn.setFilter(p.pre);
-                            const el = document.getElementById('ranking');
-                            if (el) el.scrollIntoView({ behavior: 'smooth' });
-                          }}
-                        >
-                          {p.pre}
-                        </button>
+                        {p.page ? (
+                          <Link prefetch={false} href={`/dpc/${did1}/${p.slug}`}>
+                            {p.pre}
+                          </Link>
+                        ) : (
+                          <button
+                            type='button'
+                            className='st-linkbtn'
+                            onClick={() => {
+                              if (prefColumn) prefColumn.setFilter(p.pre);
+                              const el = document.getElementById('ranking');
+                              if (el) el.scrollIntoView({ behavior: 'smooth' });
+                            }}
+                          >
+                            {p.pre}
+                          </button>
+                        )}
                       </td>
                       <td>{fmtNum(p.hospitals)}</td>
                       <td>{fmtNum(p.total)}</td>
-                      <td>
+                      {insight.pref.hasPer && <td>{p.per == null ? '－' : p.per.toFixed(1)}</td>}
+                      <td className='name'>
                         <Link prefetch={false} href={'/hospital/' + p.topId}>
                           {p.topName}
                         </Link>
@@ -634,7 +596,10 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
               </table>
             </Box>
             <p className='st-note'>
-              都道府県名を押すと、上の病院ランキングをその都道府県で絞り込みます。合計は掲載病院（年10件以上）の分で、全国合計とは一致しません。
+              {insight.pref.rows.some((p) => p.page)
+                ? '都道府県名を押すと、その都道府県の病院ランキングのページを開きます。'
+                : '都道府県名を押すと、上の病院ランキングをその都道府県で絞り込みます。'}
+              合計は掲載病院（年10件以上）の分で、全国合計とは一致しません。
             </p>
           </Box>
         </Box>
@@ -644,20 +609,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
         <Kihon ssg1={ssg1} summary={summary} />
       </Box>
 
-      <Box className='st-card' id='about'>
-        <Typography variant='h2'>このデータの読み方</Typography>
-        <ul className='st-about'>
-          <li>
-            厚生労働省が毎年公表している「DPC導入の影響評価に係る調査（退院患者調査）」の結果を、病気（診断群分類）ごと・病院ごとに集計しています。
-          </li>
-          <li>治療実績の件数は、その年度に退院した患者の数です。同じ人が2回入院すれば2件と数えます。外来での治療は含みません。</li>
-          <li>年間の件数が10件未満の病院は公表されていないため、この表には出てきません。</li>
-          <li>在院日数は、入院から退院までの日数の平均です。</li>
-          <li>
-            件数が多いことは、治療の質や結果の良さを直接示すものではありません。病院の規模や地域の人口、診療体制によっても変わります。受診先は、かかりつけ医などにも相談して決めてください。
-          </li>
-        </ul>
-      </Box>
+      <DpcAbout perCapita={!!(insight && insight.map)} />
 
       <NextLinks
         groups={[

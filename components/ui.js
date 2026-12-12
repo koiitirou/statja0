@@ -168,3 +168,90 @@ export function NextLinks({ title = '次に見る', groups }) {
     </Box>
   );
 }
+
+/** 説明文の記法（**強調**、[[病院名|ID]]）を要素にする */
+export const rich = (t) =>
+  String(t)
+    .split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\])/)
+    .map((seg, i) => {
+      if (seg.startsWith('**')) return <strong key={i}>{seg.slice(2, -2)}</strong>;
+      if (seg.startsWith('[[')) {
+        const [name, id] = seg.slice(2, -2).split('|');
+        return (
+          <a key={i} href={'/hospital/' + id} className='st-hosp'>
+            {name}
+          </a>
+        );
+      }
+      return seg;
+    });
+
+/** 「◯◯の要点」の枠 */
+export function LeadBox({ title, lines, id, as = 'h2' }) {
+  if (!lines || !lines.length) return null;
+  const H = as;
+  return (
+    <div className='st-lead' id={id}>
+      <H className='st-lead-title'>{title}</H>
+      {lines.map((t, i) => (
+        <p key={i}>{rich(t)}</p>
+      ))}
+    </div>
+  );
+}
+
+/** 年度別の表（治療実績・前年度比・在院日数・病院数） */
+export function YearTable({ caption, rows }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className='st-mini st-year'>
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th>年度</th>
+            <th>治療実績（件）</th>
+            <th>前年度比</th>
+            <th>平均在院日数（日）</th>
+            <th>掲載病院数</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.year}>
+              <td>{r.year}</td>
+              <td>{fmtNum(r.total)}</td>
+              <td>{r.yoy == null ? '－' : `${r.yoy >= 0 ? '+' : '−'}${Math.abs(r.yoy).toFixed(1)}%`}</td>
+              <td>{r.stay == null ? '－' : Number(r.stay).toFixed(1)}</td>
+              <td>{fmtNum(r.hospitals)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** DPCデータの読み方（共通の注記） */
+export function DpcAbout({ perCapita = false }) {
+  return (
+    <div className='st-card' id='about'>
+      <h2 className='st-h2'>このデータの読み方</h2>
+      <ul className='st-about'>
+        <li>
+          厚生労働省が毎年公表している「DPC導入の影響評価に係る調査（退院患者調査）」の結果を、病気（診断群分類）ごと・病院ごとに集計しています。
+        </li>
+        <li>治療実績の件数は、その年度に退院した患者の数です。同じ人が2回入院すれば2件と数えます。外来での治療は含みません。</li>
+        <li>年間の件数が10件未満の病院は公表されていないため、この表には出てきません。都道府県の合計も掲載病院の分だけです。</li>
+        <li>在院日数は、入院から退院までの日数の平均です。</li>
+        {perCapita && (
+          <li>
+            人口10万人あたりの件数は、病院のある都道府県の件数を、その都道府県の総人口（各年10月1日の推計人口）で割ったものです。ほかの都道府県から入院する人も含むため、大きな病院が集まる地域では高く出ます。病気のかかりやすさを示す数字ではありません。
+          </li>
+        )}
+        <li>
+          件数が多いことは、治療の質や結果の良さを直接示すものではありません。病院の規模や地域の人口、診療体制によっても変わります。受診先は、かかりつけ医などにも相談して決めてください。
+        </li>
+      </ul>
+    </div>
+  );
+}

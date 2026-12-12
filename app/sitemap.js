@@ -27,6 +27,12 @@ function buildAll() {
   const dpc_ssg_list2 = readJson('public/comp/data/link/dpc_ssg_list2.json');
   dpc_ssg_list2.forEach((s) => urls.push(entry(`/dpc/${s.params.did}`)));
 
+  // /dpc/[did]/[pref] - 病気×都道府県（掲載病院が一定数以上の組み合わせだけ）
+  const dpc_pref = readJson('public/comp/data/link/dpc_pref_list.json');
+  Object.entries(dpc_pref.pages).forEach(([did, sqs]) =>
+    sqs.forEach((sq) => urls.push(entry(`/dpc/${did}/${dpc_pref.prefs[sq].slug}`))),
+  );
+
   // /dpc/alternative/[dhsh]
   const dpc_alt = readJson('public/comp/data/link/dpc_alternative_path.json');
   dpc_alt.forEach((s) => urls.push(entry(`/dpc/alternative/${s.params.dhsh}`)));

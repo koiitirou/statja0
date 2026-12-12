@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import DpcAltDetailClient from './DpcAltDetailClient';
 import JsonLd from '@/components/JsonLd';
@@ -35,10 +36,10 @@ export async function generateMetadata({ params }) {
 export default async function DpcAltDetailPage({ params }) {
   const { dhsh } = await params;
   const tArray = array44.find((s) => s.params.dhsh === dhsh);
-  if (!tArray) return <div>データが見つかりません</div>;
+  if (!tArray) notFound();
   const did = tArray.params.did;
   const res = await fetch(`${server}/retable/${did}_ssg.json`, { next: { revalidate: false } });
-  if (!res.ok) return <div>データが見つかりません</div>;
+  if (!res.ok) notFound();
   const ssg1 = await res.json();
 
   // Build time_list2 from ssg1.definition.time_list1

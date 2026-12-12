@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import PrescriptionClient from './PrescriptionClient';
 import JsonLd from '@/components/JsonLd';
@@ -38,7 +39,7 @@ export default async function PrescriptionPage({ params }) {
     const response = await fetch(`${server}/prescription/${id2}.json`, { next: { revalidate: false } });
     res2 = await response.json();
   } catch (e) {
-    return <div>データが見つかりません。</div>;
+    notFound();
   }
 
   const con_name = res2.def.dn2;

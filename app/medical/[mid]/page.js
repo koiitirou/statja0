@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server, fetchOpts } from '@/components/config';
 import MedicalClient from './MedicalClient';
 import JsonLd from '@/components/JsonLd';
@@ -38,7 +39,7 @@ export default async function MedicalPage({ params }) {
     const response = await fetch(`${server}/medical/${mid}.json`, fetchOpts);
     res2 = await response.json();
   } catch (e) {
-    return <div>データが見つかりません。</div>;
+    notFound();
   }
 
   const con_name = res2.def.nm;

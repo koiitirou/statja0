@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import CheckupCidClient from './CheckupCidClient';
 
@@ -40,7 +41,7 @@ export default async function CheckupCidPage({ params }) {
     ssg1 = await res1.json();
     ssg2 = await res2.json();
   } catch (e) {
-    return <div>データが見つかりません。</div>;
+    notFound();
   }
 
   const breadcrumbItems = [

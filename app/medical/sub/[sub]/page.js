@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server, fetchOpts } from '@/components/config';
 import SubClient from './SubClient';
 import JsonLd from '@/components/JsonLd';
@@ -37,7 +38,7 @@ export default async function SubPage({ params }) {
     const response = await fetch(`${server}/medical_sub/${sub}.json`, fetchOpts);
     res = await response.json();
   } catch (e) {
-    return <div>データが見つかりません。</div>;
+    notFound();
   }
 
   const { bnm, sec, cat } = res.def;

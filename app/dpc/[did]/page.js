@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import DpcDidClient from './DpcDidClient';
 import JsonLd from '@/components/JsonLd';
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }) {
 export default async function DpcDidPage({ params }) {
   const { did } = await params;
   const res = await fetch(`${server}/retable/${did}_ssg.json`, { next: { revalidate: false } });
-  if (!res.ok) return <div>データが見つかりません</div>;
+  if (!res.ok) notFound();
   const ssg1 = await res.json();
 
   // 説明文（要約・推移・都道府県別）は全年度データから計算する。取得できなければ推移だけ省く。

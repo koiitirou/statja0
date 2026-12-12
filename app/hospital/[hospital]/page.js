@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import HospitalDetailClient from './HospitalDetailClient';
 import array4 from '@/public/comp/data/link/hospital_ssg_list.json';
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }) {
 export default async function HospitalDetailPage({ params }) {
   const { hospital } = await params;
   const res = await fetch(`${server}/hospital3/${hospital}_ssg.json`, { next: { revalidate: false } });
-  if (!res.ok) return <div>データが見つかりません</div>;
+  if (!res.ok) notFound();
   const ssg2 = await res.json();
 
   return (

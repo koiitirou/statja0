@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import BedDetailClient from './BedDetailClient';
 import JsonLd from '@/components/JsonLd';
@@ -30,11 +31,11 @@ export async function generateMetadata({ params }) {
 export default async function BedDetailPage({ params }) {
   const { bed } = await params;
   const res = await fetch(`${server}/rank/${bed}_.json`, { next: { revalidate: false } });
-  if (!res.ok) return <div>データが見つかりません</div>;
+  if (!res.ok) notFound();
   const ssg2 = await res.json();
 
   const path2 = path1Data.find((s) => s.params.bed === bed);
-  if (!path2) return <div>データが見つかりません</div>;
+  if (!path2) notFound();
 
   const columns1 = [...path2.params.columns];
   const category1 = path2.params.mdn;

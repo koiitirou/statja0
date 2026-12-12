@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import array3 from '@/components/path_ndb/sum_prescription_path.json';
 import NdbEidClient from './NdbEidClient';
@@ -43,7 +44,7 @@ export default async function NdbEidPage({ params }) {
     ssg1 = await res1.json();
     ssg2 = await res2.json();
   } catch (e) {
-    return <div>データが見つかりません。</div>;
+    notFound();
   }
 
   const graphList = [

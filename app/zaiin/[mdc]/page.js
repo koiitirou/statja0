@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import ZaiinClient from './ZaiinClient';
 import JsonLd from '@/components/JsonLd';
@@ -41,7 +42,7 @@ export default async function ZaiinPage({ params }) {
   const { mdc } = await params;
   const this_path1 = path1.filter((s) => s.params.mdc === mdc);
   const res = await fetch(`${server}/rank/zaiin_${mdc}.json`, { next: { revalidate: false } });
-  if (!res.ok) return <div>データが見つかりません</div>;
+  if (!res.ok) notFound();
   const ssg2 = await res.json();
 
   const columns1 = [

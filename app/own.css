@@ -1302,3 +1302,76 @@ table.st-wtable td:nth-child(4) > div > div:last-child > div {
   box-shadow: none;
   margin-bottom: 12px;
 }
+
+/* ---- 特定健診 */
+.st-ck-grid {
+  display: grid;
+  gap: 0 16px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .st-ck-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  .st-ck-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.st-ck-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.st-ck-head .st-h2 {
+  margin-bottom: 4px;
+}
+.st-ck-head .st-linkbtn {
+  flex: none;
+  white-space: nowrap;
+}
+.st-ck-note {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: #5b6474;
+}
+.st-ck-year {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 14px 0 6px;
+  font-size: 0.9rem;
+}
+.st-ck-year .MuiSlider-root {
+  flex: 1 1 100%;
+  max-width: 520px;
+  margin: 0 12px;
+  width: auto;
+}
+.st-ck-item .st-legend {
+  padding-left: 48px;
+}
+table.st-ck-sum th:nth-child(1),
+table.st-ck-sum td:nth-child(1) {
+  text-align: left;
+}
+table.st-ck-sum th:nth-child(2),
+table.st-ck-sum th:nth-child(3) {
+  text-align: right;
+}
+.st-card table.st-ck-sum td:nth-child(4),
+.st-card table.st-ck-sum th:nth-child(4) {
+  text-align: left;
+  padding-left: 14px;
+  color: #5b6474;
+}
+table.st-ck-sum td {
+  font-variant-numeric: tabular-nums;
+}
+
+.st-ck-detail h2.st-h2 {
+  margin-bottom: 8px;
+}

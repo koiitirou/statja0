@@ -53,9 +53,9 @@ const Pyramid2 = (props) => {
 
   return (
     <>
-      <Typography variant='h2'>
+      <h2 className='st-h2'>
         {props.ssg1.def.i_0}の平均値推移 {props.ssg1.dat[0].yrs}〜{props.ssg1.dat[props.ssg1.dat.length - 1].yrs}（都道府県別・年齢別）
-      </Typography>
+      </h2>
       <Box>
         <Box style={{ position: 'sticky', top: '0px', backgroundColor: 'white' }} paddingTop={1}>
           <Box maxWidth='600px'>
@@ -116,13 +116,16 @@ const Pyramid2 = (props) => {
           </table>
         </Box>
       </Box>
-      <Kubun props={props} />
     </>
   );
 };
 export default Pyramid2;
 
-const Kubun = ({ props }) => {
+// 区分は値の大きい順に並ぶので、同じ色相の濃淡で表す（濃いほど値が大きい区分）
+const RAMP = ['#08306B', '#08519C', '#2171B5', '#4292C6', '#6BAED6', '#9ECAE1', '#C6DBEF'];
+const rampColor = (i, n) => RAMP[n <= 1 ? 2 : Math.round((i * (RAMP.length - 1)) / (n - 1))];
+
+export const Kubun = ({ props }) => {
   const [legend_ref, setLegend_ref] = useState(props.ssg2.dat[0].tag);
   const uniqueYear = [...new Set(props.ssg2.dat.map((item) => item.yrs))];
   const [year, setYear] = useState(uniqueYear[uniqueYear.length - 1]);
@@ -138,16 +141,17 @@ const Kubun = ({ props }) => {
   uniquePref.forEach((v) => { select1List.push({ value: v, label: ref1[v].tln }); });
   const marks = [];
   uniqueYear.forEach((v) => { marks.push({ value: Number(v) }); });
-  const CustomLegend = ({ payload }) => {
-    const legend_rev = legend_ref.reduceRight((p, c) => [...p, c], []);
-    const payload_rev = payload.reduceRight((p, c) => [...p, c], []);
+  // 凡例はグラフ部品の並びに頼らず、区分の一覧から直接作る（上に積まれる区分から順に並べる）
+  const CustomLegend = () => {
+    const n = legend_ref.length;
+    const items = legend_ref.map((v, i) => ({ tag: v.tag, color: rampColor(i, n) })).reverse();
     return (
       <ul style={{ marginLeft: '60px', display: 'block', textAlign: 'left', padding: 0, listStyle: 'none' }}>
-        {payload_rev.map((entry, index) => {
+        {items.map((entry, index) => {
           return (
             <li key={`item-${index}`} style={{ marginRight: '20px', display: 'inline-block' }}>
               <span className='legend-icon' style={{ marginRight: '4px', display: 'inline-block', width: '12px', height: '12px', backgroundColor: entry.color }}></span>
-              {legend_rev[index].tag}
+              {entry.tag}
             </li>
           );
         })}
@@ -170,8 +174,8 @@ const Kubun = ({ props }) => {
                 return (
                   <tr key={'t' + i}>
                     <td style={{ borderTop: '1px solid #ddd' }}>
-                      <span className='legend-icon' style={{ marginRight: '4px', display: 'inline-block', width: '12px', height: '12px', backgroundColor: v.color }}></span>
-                      {legend_rev[i].tag}
+                      <span className='legend-icon' style={{ marginRight: '4px', display: 'inline-block', width: '12px', height: '12px', backgroundColor: v.fill }}></span>
+                      {(legend_ref.find((t) => t.key == v.dataKey) || legend_rev[i]).tag}
                     </td>
                     <td style={{ textAlign: 'right', paddingLeft: '10px', borderTop: '1px solid #ddd' }}>{v.value}%</td>
                   </tr>
@@ -187,9 +191,9 @@ const Kubun = ({ props }) => {
   const handleChange = (event, value) => { if (typeof value === 'number') { setYear(value); } };
   return (
     <>
-      <Typography variant='h2'>
+      <h2 className='st-h2'>
         {props.ssg2.def.i_0}の区分割合の推移 {uniqueYear[0]}〜{uniqueYear[uniqueYear.length - 1]}（年齢別・都道府県別・性別）
-      </Typography>
+      </h2>
       <Box maxWidth='600px'>
         <Typography display='inline' gutterBottom sx={{ paddingLeft: '10px' }}>
           表示年度: <span style={{ fontWeight: 'bold' }}>{year}</span>年　
@@ -206,7 +210,7 @@ const Kubun = ({ props }) => {
       <ResponsiveContainer height={400}>
         <BarChart height={400} data={data} margin={{ top: 40, right: 5, left: -50, bottom: 5 }} style={{ fontSize: '0.8em' }}>
           <Tooltip content={<CustomTooltip />} />
-          {legend_ref.map((v, i) => { return (<Fragment key={'b' + i}><Bar dataKey={v.key} stackId='a' fill={v.col} /></Fragment>); })}
+          {legend_ref.map((v, i) => { return (<Fragment key={'b' + i}><Bar dataKey={v.key} stackId='a' fill={rampColor(i, legend_ref.length)} stroke='#fff' strokeWidth={1} isAnimationActive={false} /></Fragment>); })}
           <Legend content={CustomLegend} />
           <YAxis tick={{ dx: 34, dy: -10, width: 0 }} orientation='left' type='number' domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(tick) => { return tick == 100 ? tick + '%' : ''; }} />
           <XAxis dataKey='n' type='category' />

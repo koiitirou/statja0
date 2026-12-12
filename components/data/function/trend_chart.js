@@ -63,9 +63,9 @@ export default function TrendChart({ data, series, unit = '', reversed = false, 
                 type='linear'
                 dataKey={s.key}
                 name={s.name}
-                stroke={seriesColor(i)}
+                stroke={s.color || seriesColor(i)}
                 strokeWidth={2}
-                dot={data.length > 24 ? false : { r: 3, fill: seriesColor(i), stroke: '#fff', strokeWidth: 1.5 }}
+                dot={data.length > 24 ? false : { r: 3, fill: s.color || seriesColor(i), stroke: '#fff', strokeWidth: 1.5 }}
                 activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
                 connectNulls
                 isAnimationActive={false}
@@ -77,7 +77,7 @@ export default function TrendChart({ data, series, unit = '', reversed = false, 
       <ul className='st-legend'>
         {series.map((s, i) => (
           <li key={s.key}>
-            <i style={{ background: seriesColor(i) }} />
+            <i style={{ background: s.color || seriesColor(i) }} />
             {s.name}
           </li>
         ))}

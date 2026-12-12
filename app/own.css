@@ -769,3 +769,133 @@ table.st-full tbody tr:nth-child(even) {
   border-color: #3451d1;
   color: #fff;
 }
+
+/* ---- 推移グラフ（共通） */
+.st-chart .recharts-surface:focus,
+.st-chart .recharts-wrapper:focus {
+  outline: none;
+}
+.st-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0 0;
+  padding: 0 0 0 48px;
+  list-style: none;
+  font-size: 0.82rem;
+  color: #374151;
+}
+.st-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-legend i,
+.st-tip-r i,
+.st-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.st-dot {
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+.st-tip {
+  background: #fff;
+  border: 1px solid #d5dae3;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px -14px rgba(20, 30, 80, 0.5);
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #1f2937;
+  max-width: min(72vw, 360px);
+}
+.st-tip-h {
+  font-weight: 700;
+  color: #5b6474;
+  margin-bottom: 4px;
+}
+.st-tip-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.6;
+}
+.st-tip-r .n {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-tip-r b {
+  font-variant-numeric: tabular-nums;
+  padding-left: 10px;
+}
+@media (max-width: 600px) {
+  .st-legend {
+    padding-left: 4px;
+  }
+}
+
+/* ---- ランキング表（DPC全国・都道府県）：縞をやめて罫線だけにし、件数に棒を添える */
+#ranking table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+#ranking table tbody tr,
+#ranking table tbody tr:nth-of-type(even),
+#ranking table tbody tr:nth-child(even) {
+  background: transparent !important;
+}
+#ranking table tbody tr:hover {
+  background: #f3f6ff !important;
+}
+#ranking table tbody td {
+  border-bottom: 1px solid #edf0f5;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 13px;
+}
+#ranking table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6474;
+  background: #fff;
+  border-bottom: 1px solid #d5dae3;
+}
+#ranking table thead tr:first-child th {
+  border-bottom: 0;
+  color: #111827;
+}
+#ranking table thead th[title='Toggle SortBy'] {
+  cursor: pointer;
+}
+.st-sort {
+  font-size: 9px;
+  color: #3451d1;
+  margin-left: 2px;
+}
+.st-bar {
+  display: inline-block;
+  min-width: 64px;
+  font-weight: 600;
+  color: #111827;
+  text-align: right;
+}
+.st-bar i {
+  display: block;
+  height: 4px;
+  margin: 3px 0 0 auto;
+  border-radius: 2px;
+  background: #3451d1;
+}
+@media (max-width: 600px) {
+  .st-bar {
+    min-width: 48px;
+  }
+}

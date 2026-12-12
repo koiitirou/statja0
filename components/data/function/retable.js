@@ -44,6 +44,7 @@ import palette1 from '@/components/dpc/palette.json';
 import dpcList from '@/public/comp/data/link/dpc_ssg_list2.json';
 import popularDpc from '@/components/ga_popular/dpc.json';
 import { KpiRow, NextLinks, Tag, fmtNum, rich, LeadBox, YearTable, DpcAbout } from '@/components/ui';
+import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import Pr2_map from '@/components/data/function/pr2_map';
 import { tokens } from '@/theme';
 
@@ -201,6 +202,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
     getTableBodyProps,
     headerGroups,
     page,
+    rows,
     canPreviousPage,
     canNextPage,
     pageOptions,
@@ -356,6 +358,8 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
     .slice(0, 6)
     .map((v) => ({ href: v.p, label: v.t }));
   const prefFilterValue = prefColumn ? prefColumn.filterValue : undefined;
+  // 件数の棒の基準（いま表に出ている範囲の最大値）
+  const maxKll = rows ? rows.reduce((m, r) => Math.max(m, Number(r.original.kll) || 0), 0) : 0;
 
   return (
     <Box>
@@ -458,12 +462,8 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                       {...colProps}
                     >
                       {column.render('Header')}
-                      <span>
-                        {column.isSorted && !column.disableSortBy
-                          ? column.isSortedDesc
-                            ? ' 🔽'
-                            : ' 🔼'
-                          : ''}
+                      <span className='st-sort'>
+                        {column.isSorted && !column.disableSortBy ? (column.isSortedDesc ? '▼' : '▲') : ''}
                       </span>
                     </th>
                     );
@@ -486,9 +486,19 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                           {...cellProps}
                         >
                           {index3 == 3 ? (
-                            <Link prefetch={false} href={'/hospital/' + cell.value[1]}>
-                              {cell.value[0]}
-                            </Link>
+                            <>
+                              {dis_list1 && dis_list1.indexOf(cell.value[0]) >= 0 && row.isSelected && (
+                                <i className='st-dot' style={{ background: seriesColor(dis_list1.indexOf(cell.value[0])) }} />
+                              )}
+                              <Link prefetch={false} href={'/hospital/' + cell.value[1]}>
+                                {cell.value[0]}
+                              </Link>
+                            </>
+                          ) : cell.column.id == 'kll' && maxKll > 0 ? (
+                            <span className='st-bar'>
+                              {cell.render('Cell')}
+                              <i style={{ width: `${Math.max(2, (Number(cell.value) / maxKll) * 100)}%` }} />
+                            </span>
                           ) : index3 == 1 && Number(cell.value) <= 3 ? (
                             <span className={'st-rank r' + cell.value}>{cell.render('Cell')}</span>
                           ) : (
@@ -763,53 +773,13 @@ const Suiig = memo((props) => {
           instanceId='selectbox3'
         />
       </Box>
-      <ResponsiveContainer height={400}>
-        <LineChart
-          width={600}
-          height={400}
-          data={props.chartData}
-          margin={{
-            top: 5,
-            right: 5,
-            left: -50,
-            bottom: 5,
-          }}
-        >
-          {props.dis_list1.map((v3, i3) => {
-            return (
-              <Line
-                connectNulls
-                type='monotone'
-                dataKey={v3}
-                stroke={palette1[i3 % 100]}
-                dot={{ r: 0 }}
-                key={'l' + i3}
-              />
-            );
-          })}
-          <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-          <YAxis
-            domain={['auto', 'auto']}
-            tickMargin={0}
-            tick={{ fontSize: 12, dx: 43, dy: -7, width: 0 }}
-            orientation='left'
-            tickFormatter={(tick) => {
-              if (tick >= 1000 && tick < 1000000) return Number(tick.toPrecision(3)) / 1000 + 'K';
-              else if (tick >= 1000000 && tick < 1000000000)
-                return Number(tick.toPrecision(3)) / 1000000 + 'M';
-              else if (tick >= 1000000000) return Number(tick.toPrecision(3)) / 1000000000 + 'B';
-              else return tick;
-            }}
-            reversed={props.graph.rev}
-          />
-          <Tooltip content={CustomTooltip2} wrapperStyle={{ zIndex: 1000 }} />
-          <Legend
-            align='left'
-            wrapperStyle={{ paddingLeft: '50px' }}
-            formatter={(value, entry, index) => <span className='text-color-class'>{value}</span>}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+      <TrendChart
+        data={props.chartData}
+        series={props.dis_list1.map((n) => ({ key: n, name: String(n).replace(/\s+/g, ' ').trim() }))}
+        unit={props.graph.unit}
+        reversed={!!props.graph.rev}
+        height={360}
+      />
     </Box>
   );
 });

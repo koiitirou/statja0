@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import { Box } from '@mui/material';
 import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -44,7 +44,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
       }),
     [insight, picked, metric],
   );
-  const palette = ['#3451d1', '#e8590c', '#2b8a3e', '#9c36b5', '#c2255c', '#0b7285', '#a16207', '#495057'];
+  const maxKll = cur.rows.reduce((mx, r) => Math.max(mx, Number(r.kll) || 0), 0);
   const kpiItems = [
     { label: `治療実績（${ken}・合計）`, value: fmtNum(kpi.total), unit: '件', note: `全国の${kpi.share}%・${kpi.rankTotal}位` },
     kpi.per != null && { label: '人口10万人あたり', value: kpi.per.toFixed(1), unit: '件', note: `全国 ${nat.per.toFixed(1)}件・${kpi.rankPer}位` },
@@ -85,20 +85,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
             </label>
             <span className='st-note'>下の表の左端のチェックで病院を選べます（8病院まで）</span>
           </Box>
-          <Box sx={{ width: '100%', height: { xs: 300, sm: 360 } }}>
-            <ResponsiveContainer>
-              <LineChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke='#edf0f5' vertical={false} />
-                <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} width={44} reversed={!!m.rev} allowDecimals={!m.rev} domain={m.rev ? [1, 'auto'] : ['auto', 'auto']} />
-                <Tooltip formatter={(v, name) => [`${fmtNum(v)}${m.unit}`, name]} labelFormatter={(l) => `${l}年度`} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                {picked.map((id, i) => (
-                  <Line key={id} type='monotone' dataKey={id} name={names[id] || id} stroke={palette[i % palette.length]} strokeWidth={2} dot={{ r: 3 }} connectNulls />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </Box>
+          <TrendChart data={chartData} series={picked.map((id) => ({ key: id, name: names[id] || id }))} unit={m.unit} reversed={!!m.rev} />
         </Box>
 
         <Box className='st-card' id='ranking'>
@@ -153,11 +140,25 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
                     </td>
                     <td>{r.ran}</td>
                     <td className='name'>
+                      {picked.includes(r.hkj[1]) && <i className='st-dot' style={{ background: seriesColor(picked.indexOf(r.hkj[1])) }} />}
                       <Link prefetch={false} href={'/hospital/' + r.hkj[1]}>
                         {r.hkj[0]}
                       </Link>
                     </td>
-                    {groups.map((g) => g.columns.map((c) => <td key={c.accessor}>{r[c.accessor]}</td>))}
+                    {groups.map((g) =>
+                      g.columns.map((c) => (
+                        <td key={c.accessor}>
+                          {c.accessor === 'kll' && maxKll > 0 ? (
+                            <span className='st-bar'>
+                              {r.kll}
+                              <i style={{ width: `${Math.max(2, (Number(r.kll) / maxKll) * 100)}%` }} />
+                            </span>
+                          ) : (
+                            r[c.accessor]
+                          )}
+                        </td>
+                      )),
+                    )}
                   </tr>
                 ))}
               </tbody>

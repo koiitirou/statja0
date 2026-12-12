@@ -6,6 +6,7 @@
 2. parse.py     まだ読んでいない年度を読み込む
 3. names.py     新しい薬の成分名を薬価基準の一覧から足す
 4. build.py     JSON を作る（<DATA>/ndb/out/）
+   kegg.py      新しい一般名の効能・疾患を KEGG DRUG から足し、もう一度 build.py
 5. 今サイトに出ているページ一覧と比べて、増減を表示する
 
 結果を確かめてから、README の「公開」の手順でアップロードする。
@@ -23,7 +24,7 @@ LIVE_ONE = 'https://storage.googleapis.com/statapi1/shohou/sum_112_nai_gen_ssg.j
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    for step in ('download.py', 'parse.py', 'names.py', 'build.py'):
+    for step in ('download.py', 'parse.py', 'names.py', 'build.py', 'kegg.py', 'build.py'):
         print(f'--- {step}')
         subprocess.run([sys.executable, os.path.join(HERE, step)], check=True)
     print('--- 今のサイトとの違い')

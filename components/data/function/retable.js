@@ -395,8 +395,20 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
 
       <KpiRow items={kpiItems} />
 
-      {chartData != [] && (
+      {insight && insight.trend && (
         <Box className='st-card' id='trend'>
+          <Typography variant='h2' component='h2'>
+            {insight.dis}の治療実績の推移（全国）
+          </Typography>
+          <div className='st-two'>
+            <LeadBox id='trend-point' as='h3' title={`推移の要点（${insight.trend.span}）`} lines={insight.trend.text} />
+            <YearTable caption={`${insight.dis}の年度別の治療実績（全国）`} rows={insight.trend.rows} />
+          </div>
+        </Box>
+      )}
+
+      <Box className='st-card st-duo' id='hospitals'>
+        <div className='st-duo-chart' id='chart'>
           <Suiig
             ssg1={ssg1}
             graphList={graphList}
@@ -405,16 +417,9 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
             dis_list1={dis_list1}
             chartData={chartData}
           />
-          {insight && insight.trend && (
-            <Box className='st-insight'>
-              <LeadBox id='trend-point' as='h3' title={`推移の要点（${insight.trend.span}）`} lines={insight.trend.text} />
-              <YearTable caption={`${insight.dis}の年度別の治療実績（全国）`} rows={insight.trend.rows} />
-            </Box>
-          )}
-        </Box>
-      )}
-
-      <Box className='st-card' id='ranking'>
+          <p className='st-note'>表の左端のチェックで、グラフに出す病院を選べます。</p>
+        </div>
+      <Box className='st-duo-table' id='ranking'>
         <Typography variant='h2' component='h2'>
           {ssg1.definition.dis}の病院ランキング {year}
         </Typography>
@@ -537,6 +542,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
         <Typography variant='caption' component='p' sx={{ color: tokens.sub }}>
           *各病院のDPC病床におけるデータのみの集計で、全体を反映していません。
         </Typography>
+      </Box>
       </Box>
 
       {insight && insight.pref.rows.length > 0 && (

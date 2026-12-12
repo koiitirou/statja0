@@ -68,7 +68,20 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
         <LeadBox id='point' title={`${ken}・${year}年度の要点`} lines={insight.lead} />
         <KpiRow items={kpiItems} />
 
-        <Box className='st-card' id='chart'>
+        {insight.trend && (
+          <Box className='st-card' id='trend'>
+            <h2 className='st-h2'>
+              {ken}の{dis}の治療実績の推移
+            </h2>
+            <div className='st-two'>
+            <LeadBox id='trend-point' as='h3' title={`推移の要点（${insight.trend.span}）`} lines={insight.trend.text} />
+            <YearTable caption={`${ken}の${dis}の年度別の治療実績（掲載病院の合計）`} rows={insight.trend.rows} />
+            </div>
+          </Box>
+        )}
+
+        <Box className='st-card st-duo' id='hospitals'>
+        <div className='st-duo-chart' id='chart'>
           <h2 className='st-h2'>
             {ken}の{dis}の病院別の推移グラフ
           </h2>
@@ -83,12 +96,12 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
                 ))}
               </select>
             </label>
-            <span className='st-note'>下の表の左端のチェックで病院を選べます（8病院まで）</span>
+            <span className='st-note'>表の左端のチェックで病院を選べます（8病院まで）</span>
           </Box>
           <TrendChart data={chartData} series={picked.map((id) => ({ key: id, name: names[id] || id }))} unit={m.unit} reversed={!!m.rev} />
-        </Box>
+        </div>
 
-        <Box className='st-card' id='ranking'>
+        <Box className='st-duo-table' id='ranking'>
           <h2 className='st-h2'>
             {ken}の{dis}の病院ランキング {yr}
           </h2>
@@ -172,16 +185,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
             で見られます。
           </p>
         </Box>
-
-        {insight.trend && (
-          <Box className='st-card' id='trend'>
-            <h2 className='st-h2'>
-              {ken}の{dis}の治療実績の推移
-            </h2>
-            <LeadBox id='trend-point' as='h3' title={`推移の要点（${insight.trend.span}）`} lines={insight.trend.text} />
-            <YearTable caption={`${ken}の${dis}の年度別の治療実績（掲載病院の合計）`} rows={insight.trend.rows} />
-          </Box>
-        )}
+        </Box>
 
         <Box className='st-card' id='others'>
           <h2 className='st-h2'>ほかの都道府県の{dis}</h2>
@@ -228,3 +232,4 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
 }
 
 const breadcrumbSlug = (prefs) => (prefs.find((p) => p.on) || {}).slug;
+

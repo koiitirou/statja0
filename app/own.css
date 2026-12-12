@@ -899,3 +899,62 @@ table.st-full tbody tr:nth-child(even) {
     min-width: 48px;
   }
 }
+
+/* ---- 推移の要点と年度別の表：PCは横並び、スマホは縦並び */
+.st-two {
+  display: grid;
+  gap: 14px;
+}
+.st-two > * {
+  min-width: 0;
+  margin-top: 0;
+}
+@media (min-width: 900px) {
+  .st-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+}
+/* ---- 病院別グラフとランキング表を1枚に：PCはグラフを左に固定して表を右、スマホはグラフ→表 */
+.st-duo {
+  display: grid;
+  gap: 18px;
+}
+.st-duo > * {
+  min-width: 0;
+}
+.st-duo .st-duo-table {
+  overflow-x: auto;
+}
+.st-duo h2.MuiTypography-root,
+.st-duo h2.st-h2 {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+.st-duo-chart .st-note {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: #5b6474;
+}
+@media (min-width: 1100px) {
+  .st-duo {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 26px;
+    align-items: start;
+  }
+  .st-duo-chart {
+    position: sticky;
+    top: 76px;
+  }
+  .st-duo-chart .st-legend {
+    padding-left: 8px;
+  }
+}
+@media (max-width: 1099px) {
+  .st-duo-table {
+    border-top: 1px solid #eef0f5;
+    padding-top: 16px;
+  }
+}

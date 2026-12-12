@@ -9,7 +9,7 @@ statja.com の各ランキングは、公的統計を手元で加工した JSON 
 |---|---|---|---|---|---|
 | 処方薬（`/ndb`） | 厚生労働省 NDBオープンデータ「処方薬」 | 年1回 | [ndb/update.py](ndb/update.py) | `shohou/` `prescription/` `path/path_ndb/` | [ndb/README.md](ndb/README.md) |
 | 医科診療行為（`/medical`） | NDBオープンデータ「医科診療行為」 | 年1回（第12回から月次も公表） | 未登録 | `medical*/` | 未作成 |
-| 特定健診（`/ndb/checkup`） | NDBオープンデータ「特定健診」 | 年1回 | 未登録 | 未確認 | 未作成 |
+| 特定健診（`/ndb/checkup`） | NDBオープンデータ「特定健診（検査）」 | 年1回 | [checkup/update.py](checkup/update.py) | `ph2/` `kub/`（全国平均はリポジトリ `components/mdc/exp/summary_mean.json`） | [checkup/README.md](checkup/README.md) |
 | 病院・DPC（`/dpc` `/hospital` `/bed` など） | 厚生労働省 DPC導入の影響評価に係る調査 | 年1回 | 未登録 | `retable/` `hospital3/` ほか | 未作成 |
 | 都道府県（`/prefecture`） | e-Stat 社会・人口統計体系、作物統計 | 項目による | 未登録 | `pr2json2/` `pr2info/` `pr2cur/` `yasaijson/` | 未作成 |
 | 市区町村（`/city`） | e-Stat 社会・人口統計体系 | 項目による | 未登録 | `citjson2/` ほか | 未作成 |

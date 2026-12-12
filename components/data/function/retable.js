@@ -133,6 +133,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
   columns[1].Filter = SelectColumnFilter;
   /////////////////
   const [graph, setGraph] = useState(graphList[1]);
+  const [mapMode, setMapMode] = useState('per');
   const [year, setYear] = useState(ssg1.definition.tim);
   const [summary, setSummary] = useState(ssg1);
   const [ydata, setYdata] = useState(null);
@@ -537,13 +538,24 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
             <LeadBox id='pref-point' as='h3' title={`地域の要点（${insight.year}年度）`} lines={insight.pref.text} />
             {insight.map && (
               <Box className='st-map'>
+                <Box className='st-chips' role='group' aria-label='地図に表示する値'>
+                  <button type='button' className={mapMode === 'per' ? 'on' : ''} onClick={() => setMapMode('per')}>
+                    人口10万人あたり
+                  </button>
+                  <button type='button' className={mapMode === 'raw' ? 'on' : ''} onClick={() => setMapMode('raw')}>
+                    件数（実数）
+                  </button>
+                </Box>
                 <Pr2_map
-                  ssg1={insight.map}
+                  key={mapMode}
+                  ssg1={mapMode === 'raw' ? insight.mapRaw : insight.map}
                   isfetch={true}
                   marks={insight.map.def.tml.map((y) => ({ value: Number(y) }))}
                 />
                 <p className='st-note'>
-                  病院のある都道府県ごとに掲載病院の治療実績を合計し、人口10万人あたりに直した値です。ほかの都道府県から入院する人も含みます。
+                  {mapMode === 'raw'
+                    ? '病院のある都道府県ごとに、掲載病院の治療実績を合計した値です。'
+                    : '病院のある都道府県ごとに掲載病院の治療実績を合計し、人口10万人あたりに直した値です。ほかの都道府県から入院する人も含みます。'}
                 </p>
               </Box>
             )}

@@ -14,7 +14,11 @@ const signed = (r) => `${Math.abs(r).toFixed(1)}%${r >= 0 ? '増' : '減'}`;
 const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const b = (t) => `**${t}**`;
 const hospLink = (r) => `[[${cleanName(r.hkj[0])}|${r.hkj[1]}]]`;
-const hosp = (r) => `${hospLink(r)}（${r.pre}）`;
+// 病院名（都道府県）。その都道府県のページがあれば、都道府県名をそこへのリンクにする：{{茨城|010060/ibaraki}}
+const mkHosp = (did, slugs) => (r) => {
+  const slug = slugs && slugs[r.pre];
+  return `${hospLink(r)}（${slug ? `{{${r.pre}|${did}/${slug}}}` : r.pre}）`;
+};
 const RANK = ['1位', '2位', '3位'];
 // 同数のときは同じ順位にする（299件が2病院なら 1位・1位・3位）
 const tieRanks = (ns) => ns.map((n, i) => ns.findIndex((m) => m === n) + 1);
@@ -24,6 +28,7 @@ const rankLabels = (ranks) => ranks.map((r, i) => (i > 0 && ranks[i - 1] === r ?
 export function plainText(t) {
   return String(t)
     .replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, '$1')
+    .replace(/\{\{([^|}]+)\|[^}]+\}\}/g, '$1')
     .replace(/\*\*/g, '');
 }
 
@@ -52,29 +57,14 @@ function yearList(all) {
 }
 
 // 推移の文（全国・都道府県ページ共通）。list: [{year,total,stay,hospitals}]
-function trendText(subject, list) {
+function trendText(subject, list, moves = []) {
   const a = list[0];
   const z = list[list.length - 1];
   const span = `${a.year}〜${z.year}年度`;
-  const text = [];
+  const text = [...moves];
   text.push(
-    `${subject}の治療実績は、${a.year}年度の${b(f(a.total) + '件')}から${z.year}年度の${b(f(z.total) + '件')}へ、${list.length - 1}年間で${b(signed(rate(a.total, z.total)))}となりました。`,
+    `${subject}の治療実績の合計は、${a.year}年度の${b(f(a.total) + '件')}から${z.year}年度の${b(f(z.total) + '件')}へ、${list.length - 1}年間で${b(signed(rate(a.total, z.total)))}となりました。`,
   );
-  const peak = list.reduce((m, x) => (x.total > m.total ? x : m), list[0]);
-  const low = list.reduce((m, x) => (x.total < m.total ? x : m), list[0]);
-  text.push(
-    `${span}のうち、最も多かったのは${peak.year}年度の${f(peak.total)}件、最も少なかったのは${low.year}年度の${f(low.total)}件です。`,
-  );
-  let big = null;
-  for (let i = 1; i < list.length; i++) {
-    const d = rate(list[i - 1].total, list[i].total);
-    if (d != null && (!big || Math.abs(d) > Math.abs(big.d))) big = { d, from: list[i - 1], to: list[i] };
-  }
-  if (big && Math.abs(big.d) >= 5) {
-    text.push(
-      `前年度からの変化が最も大きかったのは${big.to.year}年度で、${big.from.year}年度の${f(big.from.total)}件から${f(big.to.total)}件へ${b(signed(big.d))}でした。`,
-    );
-  }
   if (list.length >= 3) {
     const prev = list[list.length - 2];
     text.push(
@@ -89,6 +79,21 @@ function trendText(subject, list) {
         `平均在院日数は、${a.year}年度の${f1(a.stay)}日から${z.year}年度の${b(f1(z.stay) + '日')}へ、${Math.abs(diff).toFixed(1)}日${diff < 0 ? '短く' : '長く'}なりました。`,
       );
   }
+  let big = null;
+  for (let i = 1; i < list.length; i++) {
+    const d = rate(list[i - 1].total, list[i].total);
+    if (d != null && (!big || Math.abs(d) > Math.abs(big.d))) big = { d, from: list[i - 1], to: list[i] };
+  }
+  if (big && Math.abs(big.d) >= 5) {
+    text.push(
+      `前年度からの変化が最も大きかったのは${big.to.year}年度で、${big.from.year}年度の${f(big.from.total)}件から${f(big.to.total)}件へ${signed(big.d)}でした。`,
+    );
+  }
+  const peak = list.reduce((m, x) => (x.total > m.total ? x : m), list[0]);
+  const low = list.reduce((m, x) => (x.total < m.total ? x : m), list[0]);
+  text.push(
+    `${span}の合計は、最も多い年度が${peak.year}年度（${f(peak.total)}件）、最も少ない年度が${low.year}年度（${f(low.total)}件）です。`,
+  );
   return {
     span,
     text,
@@ -103,11 +108,19 @@ function trendText(subject, list) {
 }
 
 // 1位の入れ替わり・伸びた病院（rowsOf(年度データ) で対象の病院行を取り出す）
-function rankingMoves(years, rowsOf, scope) {
+function rankingMoves(years, rowsOf, scope, H = hospLink) {
   const text = [];
   if (years.length < 2) return text;
   const tops = years.map((y) => ({ year: y.year, top: rowsOf(y.data)[0] })).filter((t) => t.top);
-  if (tops.length >= 2) {
+  // 最新年度の1位が同数で並んでいるときは、入れ替わりとは言わない
+  const lastRows = rowsOf(years[years.length - 1].data);
+  const tied = lastRows.length >= 2 && num(lastRows[0].kll) === num(lastRows[1].kll);
+  if (tied) {
+    const same = lastRows.filter((r) => num(r.kll) === num(lastRows[0].kll)).slice(0, 3);
+    text.push(
+      `${years[years.length - 1].year}年度の${scope}1位は、${same.map((r) => H(r)).join('と')}が同数（${f(num(lastRows[0].kll))}件）で並んでいます。`,
+    );
+  } else if (tops.length >= 2) {
     const last = tops[tops.length - 1];
     let streak = 1;
     for (let i = tops.length - 2; i >= 0; i--) {
@@ -115,17 +128,17 @@ function rankingMoves(years, rowsOf, scope) {
       else break;
     }
     if (streak === tops.length) {
-      text.push(`${scope}1位は、${tops[0].year}〜${last.year}年度の${tops.length}年間ずっと${hospLink(last.top)}です。`);
+      text.push(`${scope}1位は、${tops[0].year}〜${last.year}年度の${tops.length}年間ずっと${H(last.top)}です。`);
     } else if (streak >= 2) {
       const since = tops[tops.length - streak];
       const before = tops[tops.length - streak - 1];
       text.push(
-        `${scope}1位は${hospLink(last.top)}で、${since.year}年度から${b(streak + '年連続')}です。${before.year}年度の1位は${hospLink(before.top)}でした。`,
+        `${scope}1位は${H(last.top)}で、${since.year}年度から${b(streak + '年連続')}です。${before.year}年度の1位は${H(before.top)}でした。`,
       );
     } else {
       const before = tops[tops.length - 2];
       text.push(
-        `${last.year}年度は${scope}1位が入れ替わり、${before.year}年度の${hospLink(before.top)}に代わって${hospLink(last.top)}が1位になりました。`,
+        `${last.year}年度は${scope}1位が入れ替わり、${before.year}年度の${H(before.top)}に代わって${H(last.top)}が1位になりました。`,
       );
     }
   }
@@ -141,7 +154,7 @@ function rankingMoves(years, rowsOf, scope) {
   });
   if (best && best.diff >= 10) {
     text.push(
-      `${prevY.year}年度から最も増えたのは${hospLink(best.r)}で、${f(best.from)}件から${f(best.to)}件へ${b('+' + f(best.diff) + '件')}（${signed(rate(best.from, best.to))}）でした。`,
+      `${prevY.year}年度から最も増えたのは${H(best.r)}で、${f(best.from)}件から${f(best.to)}件へ${b('+' + f(best.diff) + '件')}（${signed(rate(best.from, best.to))}）でした。`,
     );
   }
   // 上位10に新しく入った病院
@@ -154,7 +167,7 @@ function rankingMoves(years, rowsOf, scope) {
     if (fresh.length) {
       text.push(
         `上位10病院には、${fresh
-          .map((x) => `${hospLink(x.r)}（${x.was ? `${prevY.year}年度${x.was.rank}位` : `${prevY.year}年度は掲載なし`}→${x.now}位）`)
+          .map((x) => `${H(x.r)}（${x.was ? `${prevY.year}年度${x.was.rank}位` : `${prevY.year}年度は掲載なし`}→${x.now}位）`)
           .join('、')}が新たに入りました。`,
       );
     }
@@ -206,7 +219,8 @@ function popIndex(pop) {
 
 /** 全国ページ用 */
 export function buildDpcInsight(ssg1, all, opts = {}) {
-  const { list, pop, regions, prefPages } = opts;
+  const { list, pop, regions, prefPages, prefSlugs } = opts;
+  const hosp = mkHosp(ssg1.definition.did, prefSlugs);
   const dis = ssg1.definition.dis;
   const year = String(ssg1.definition.tim);
   const rows = ssg1.table.data;
@@ -276,8 +290,7 @@ export function buildDpcInsight(ssg1, all, opts = {}) {
   let trend = null;
   const stats = years.map((y) => ({ year: y.year, ...(yearStats(y.data) || {}) })).filter((r) => r.total);
   if (stats.length >= 2) {
-    trend = trendText(`${dis}の全国`, stats);
-    trend.text.push(...rankingMoves(years, (d) => d.table.data, '全国'));
+    trend = trendText(`${dis}の全国`, stats, rankingMoves(years, (d) => d.table.data, '全国', hosp));
   }
 
   // ---- 3. 都道府県別（人口あたり・地図）
@@ -299,21 +312,15 @@ export function buildDpcInsight(ssg1, all, opts = {}) {
     .sort((x, y) => y.total - x.total);
   const listed = prefRows.reduce((a, p) => a + p.total, 0);
   const prefText = [];
-  if (prefRows.length >= 3) {
-    const t3 = prefRows.slice(0, 3);
-    const t3sum = t3.reduce((a, p) => a + p.total, 0);
-    prefText.push(
-      `都道府県別に掲載病院の治療実績を合計すると、最も多いのは${b(t3[0].pre)}の${b(f(t3[0].total) + '件')}（${t3[0].hospitals}病院）で、${t3[1].pre}の${f(t3[1].total)}件（${t3[1].hospitals}病院）、${t3[2].pre}の${f(t3[2].total)}件（${t3[2].hospitals}病院）が続きます。この3都道府県で掲載病院全体の${pct(t3sum, listed)}%を占めます。`,
-    );
-  }
   let map = null;
+  let mapRaw = null;
   const perRows = prefRows.filter((p) => p.per != null).sort((x, y) => y.per - x.per);
   if (P && perRows.length >= 10) {
     const nat = (listed / P.total(year)) * 100000;
     const hi = perRows.slice(0, 3);
     const lo = perRows.slice(-3).reverse();
     prefText.push(
-      `人口10万人あたりに直すと順位は変わります。最も多いのは${b(hi[0].pre)}の${b(f1(hi[0].per) + '件')}で、${hi[1].pre}の${f1(hi[1].per)}件、${hi[2].pre}の${f1(hi[2].per)}件が続きます。最も少ないのは${lo[0].pre}の${f1(lo[0].per)}件で、全国では${f1(nat)}件です。`,
+      `人口10万人あたりの治療実績が最も多いのは${b(hi[0].pre)}の${b(f1(hi[0].per) + '件')}で、${hi[1].pre}の${f1(hi[1].per)}件、${hi[2].pre}の${f1(hi[2].per)}件が続きます。最も少ないのは${lo[0].pre}の${f1(lo[0].per)}件で、全国では${f1(nat)}件です。`,
     );
     if (lo[0].per > 0) {
       prefText.push(`最も多い${hi[0].pre}は、最も少ない${lo[0].pre}の${b((hi[0].per / lo[0].per).toFixed(1) + '倍')}です。`);
@@ -337,14 +344,23 @@ export function buildDpcInsight(ssg1, all, opts = {}) {
         );
       }
     }
-    map = buildMap(dis, years.length ? years : [{ year, data: ssg1 }], P);
+    const ys = years.length ? years : [{ year, data: ssg1 }];
+    map = buildMap(dis, ys, P, 'per');
+    mapRaw = buildMap(dis, ys, P, 'raw');
+  }
+  if (prefRows.length >= 3) {
+    const t3 = prefRows.slice(0, 3);
+    const t3sum = t3.reduce((a, p) => a + p.total, 0);
+    prefText.push(
+      `件数そのもの（掲載病院の合計）では、${t3[0].pre}が${f(t3[0].total)}件（${t3[0].hospitals}病院）、${t3[1].pre}が${f(t3[1].total)}件（${t3[1].hospitals}病院）、${t3[2].pre}が${f(t3[2].total)}件（${t3[2].hospitals}病院）の順に多く、この3都道府県で掲載病院全体の${pct(t3sum, listed)}%を占めます。`,
+    );
   }
 
-  return { dis, year, lead, trend, pref: { text: prefText, rows: prefRows, listed, hasPer: perRows.length > 0 }, map };
+  return { dis, year, lead, trend, pref: { text: prefText, rows: prefRows, listed, hasPer: perRows.length > 0 }, map, mapRaw };
 }
 
 // 既存の都道府県地図（pr2_map.js）がそのまま読める形のデータを作る
-function buildMap(dis, years, P) {
+function buildMap(dis, years, P, mode = 'per') {
   const tab = {};
   const val = {};
   let vmn = Infinity;
@@ -356,7 +372,8 @@ function buildMap(dis, years, P) {
       .map((ref) => {
         const p = agg.get(ref.short_name);
         const people = P.get(y.year, ref.td_sq);
-        const v = people ? Math.round(((p ? p.total : 0) / people) * 100000 * 10) / 10 : 0;
+        const cases = p ? p.total : 0;
+        const v = mode === 'raw' ? cases : people ? Math.round((cases / people) * 100000 * 10) / 10 : 0;
         return { sq: ref.td_sq, name: ref.td_name, v };
       })
       .sort((x, z) => z.v - x.v);
@@ -379,12 +396,13 @@ function buildMap(dis, years, P) {
     const vs = items.map((it) => it.v);
     vmn = Math.min(vmn, ...vs);
     vmx = Math.max(vmx, ...vs);
-    val[y.year] = { tm: y.year, sv: '', mn: (vs.reduce((a, v) => a + v, 0) / vs.length).toFixed(1) };
+    const sum = vs.reduce((a, v) => a + v, 0);
+    val[y.year] = { tm: y.year, sv: mode === 'raw' ? sum : '', mn: (sum / vs.length).toFixed(mode === 'raw' ? 0 : 1) };
   });
   const ys = years.map((y) => y.year);
   return {
     def: {
-      tl1: `${dis}の人口10万人あたり治療実績`,
+      tl1: mode === 'raw' ? `${dis}の治療実績（掲載病院の合計）` : `${dis}の人口10万人あたり治療実績`,
       ut1: '件',
       unit2: '件',
       vmn,
@@ -482,8 +500,7 @@ export function buildDpcPrefInsight(ssg1, all, pop, sq) {
     })
     .filter((s) => s.total);
   if (stats.length >= 2) {
-    trend = trendText(`${ken}の${dis}`, stats);
-    trend.text.push(...rankingMoves(years, inPref, `${ken}内の`));
+    trend = trendText(`${ken}の${dis}`, stats, rankingMoves(years, inPref, `${ken}内の`));
   }
 
   return {
@@ -495,6 +512,13 @@ export function buildDpcPrefInsight(ssg1, all, pop, sq) {
     lead,
     trend,
     rows: rows.map((r, i) => ({ ...r, prefRank: prefRanks[i] })),
+    byYear: Object.fromEntries(
+      (years.length ? years : [{ year, data: ssg1 }]).map((y) => {
+        const rs = inPref(y.data);
+        const rk = tieRanks(rs.map((r) => num(r.kll)));
+        return [y.year, { columns: y.data.table.columns, rows: rs.map((r, i) => ({ ...r, prefRank: rk[i] })) }];
+      }),
+    ),
     kpi: { hospitals: rows.length, total, share: pct(total, listed), rankTotal, per, rankPer, stay },
     nat: { total: nat.total, listed, per: natPer, stay: nat.stay, prefs: agg.length },
   };

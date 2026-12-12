@@ -753,3 +753,19 @@ table.st-full tbody tr:nth-child(even) {
   margin-top: 8px !important;
   font-size: 1rem !important;
 }
+.st-chips button {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid #d5dae3;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.85rem;
+  background: #fff;
+  color: #23389c;
+  cursor: pointer;
+}
+.st-chips button.on {
+  background: #3451d1;
+  border-color: #3451d1;
+  color: #fff;
+}

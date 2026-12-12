@@ -67,6 +67,7 @@ export default async function DpcDidPage({ params }) {
       pop: pop1,
       regions: index_data,
       prefPages: prefList.pages[did] || [],
+      prefSlugs: Object.fromEntries((prefList.pages[did] || []).map((sq) => [prefList.prefs[sq].short, prefList.prefs[sq].slug])),
     });
   } catch (e) {
     insight = null;

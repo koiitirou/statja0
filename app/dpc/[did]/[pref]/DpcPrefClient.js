@@ -1,5 +1,7 @@
 'use client';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Box } from '@mui/material';
 import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -8,7 +10,41 @@ import { KpiRow, Tag, fmtNum, LeadBox, YearTable, DpcAbout } from '@/components/
 export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, nidName, otherPrefs, otherDiseases }) {
   const { ken, dis, year, kpi, nat } = insight;
   // 元データの列をそのまま使う（順位・都道府県・病院名のあとに、件数と在院日数の各列）
-  const groups = columns.filter((c) => Array.isArray(c.columns));
+  const years = Object.keys(insight.byYear).sort();
+  const [yr, setYr] = useState(year);
+  const cur = insight.byYear[yr] || { columns, rows: insight.rows };
+  const groups = cur.columns.filter((c) => Array.isArray(c.columns));
+  // グラフに出す病院（初期値は最新年度の県内上位3病院）
+  const [picked, setPicked] = useState(() => insight.rows.slice(0, 3).map((r) => r.hkj[1]));
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-8)));
+  const metrics = [
+    { key: 'kll', label: '治療実績（合計）', unit: '件' },
+    { key: 'prefRank', label: `${ken}内の順位`, unit: '位', rev: true },
+    { key: 'ran', label: '全国順位', unit: '位', rev: true },
+    { key: 'zll', label: '在院日数（合計）', unit: '日' },
+  ];
+  const [metric, setMetric] = useState('kll');
+  const m = metrics.find((x) => x.key === metric);
+  const names = useMemo(() => {
+    const o = {};
+    years.forEach((y) => insight.byYear[y].rows.forEach((r) => (o[r.hkj[1]] = String(r.hkj[0]).replace(/\s+/g, ' ').trim())));
+    return o;
+  }, [insight]);
+  const chartData = useMemo(
+    () =>
+      years.map((y) => {
+        const row = { year: y };
+        insight.byYear[y].rows.forEach((r) => {
+          if (picked.includes(r.hkj[1])) {
+            const v = Number(String(r[metric] ?? '').trim());
+            row[r.hkj[1]] = String(r[metric] ?? '').trim() === '' || !Number.isFinite(v) ? null : v;
+          }
+        });
+        return row;
+      }),
+    [insight, picked, metric],
+  );
+  const palette = ['#3451d1', '#e8590c', '#2b8a3e', '#9c36b5', '#c2255c', '#0b7285', '#a16207', '#495057'];
   const kpiItems = [
     { label: `治療実績（${ken}・合計）`, value: fmtNum(kpi.total), unit: '件', note: `全国の${kpi.share}%・${kpi.rankTotal}位` },
     kpi.per != null && { label: '人口10万人あたり', value: kpi.per.toFixed(1), unit: '件', note: `全国 ${nat.per.toFixed(1)}件・${kpi.rankPer}位` },
@@ -32,15 +68,61 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
         <LeadBox id='point' title={`${ken}・${year}年度の要点`} lines={insight.lead} />
         <KpiRow items={kpiItems} />
 
+        <Box className='st-card' id='chart'>
+          <h2 className='st-h2'>
+            {ken}の{dis}の病院別の推移グラフ
+          </h2>
+          <Box className='st-filterbar'>
+            <label>
+              表示する値{' '}
+              <select value={metric} onChange={(e) => setMetric(e.target.value)}>
+                {metrics.map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className='st-note'>下の表の左端のチェックで病院を選べます（8病院まで）</span>
+          </Box>
+          <Box sx={{ width: '100%', height: { xs: 300, sm: 360 } }}>
+            <ResponsiveContainer>
+              <LineChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke='#edf0f5' vertical={false} />
+                <XAxis dataKey='year' tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 12 }} width={44} reversed={!!m.rev} allowDecimals={!m.rev} domain={m.rev ? [1, 'auto'] : ['auto', 'auto']} />
+                <Tooltip formatter={(v, name) => [`${fmtNum(v)}${m.unit}`, name]} labelFormatter={(l) => `${l}年度`} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {picked.map((id, i) => (
+                  <Line key={id} type='monotone' dataKey={id} name={names[id] || id} stroke={palette[i % palette.length]} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </Box>
+        </Box>
+
         <Box className='st-card' id='ranking'>
           <h2 className='st-h2'>
-            {ken}の{dis}の病院ランキング {year}
+            {ken}の{dis}の病院ランキング {yr}
           </h2>
+          <Box className='st-filterbar'>
+            <label>
+              年度{' '}
+              <select value={yr} onChange={(e) => setYr(e.target.value)}>
+                {[...years].reverse().map((y) => (
+                  <option key={y} value={y}>
+                    {y}年度
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className='st-note'>{cur.rows.length}病院</span>
+          </Box>
           <Box sx={{ overflowX: 'auto' }}>
             <table className='st-full'>
               <thead>
                 <tr className='grp'>
-                  <th colSpan={3}></th>
+                  <th colSpan={4}></th>
                   {groups.map((g) => (
                     <th key={g.Header} colSpan={g.columns.length}>
                       {g.Header}
@@ -48,6 +130,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
                   ))}
                 </tr>
                 <tr>
+                  <th aria-label='グラフに表示'></th>
                   <th>県内順位</th>
                   <th>全国順位</th>
                   <th className='name'>病院名</th>
@@ -55,8 +138,16 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
                 </tr>
               </thead>
               <tbody>
-                {insight.rows.map((r) => (
+                {cur.rows.map((r) => (
                   <tr key={r.hkj[1]}>
+                    <td>
+                      <input
+                        type='checkbox'
+                        checked={picked.includes(r.hkj[1])}
+                        onChange={() => toggle(r.hkj[1])}
+                        aria-label={`${r.hkj[0]}をグラフに表示`}
+                      />
+                    </td>
                     <td>
                       <span className={'st-rank' + (r.prefRank <= 3 ? ' r' + r.prefRank : '')}>{r.prefRank}</span>
                     </td>
@@ -73,7 +164,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
             </table>
           </Box>
           <p className='st-note'>
-            全国順位は、全国の掲載病院の中での治療実績（合計）の順位です。全国のランキングと年度ごとの比較は
+            全国順位は、全国の掲載病院の中での治療実績（合計）の順位です。全国のランキングは
             <Link prefetch={false} href={`/dpc/${did}`}>
               {dis}の病院ランキング（全国）
             </Link>

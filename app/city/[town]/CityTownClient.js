@@ -14,25 +14,15 @@ export default function CityTownClient({ json1, town, array4 }) {
   if (!ref1) return null;
 
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
-        <Box
-          sx={{
-            [theme.breakpoints.up('md')]: { width: '67%', margin: 'auto' },
-          }}
-        >
-          <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: ref1.nam }]} />
-          <Cit_windowed />
+    <Layout bare>
+      <Box className='st-page'>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: ref1.nam }]} />
+        <Box className='st-card st-legacy'>
           <Cit_link ref1={ref1} json1={json1} array4={array4} ref2={ref2} />
-          <Typography
-            variant='body2'
-            fontStyle='italic'
-            color='dimgrey'
-            align='right'
-            display='block'
-          >
-            出典：「政府統計の総合窓口(e-Stat)」
-          </Typography>
+          <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
+        </Box>
+        <Box className='st-card'>
+          <Cit_windowed />
         </Box>
       </Box>
     </Layout>

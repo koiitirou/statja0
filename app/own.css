@@ -1251,3 +1251,45 @@ table.st-prank.wide .st-vbar .track {
     grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   }
 }
+
+/* ---- 市区町村・世界ランキングの表（値の棒を細く1色に、数字は左に） */
+table.st-wtable td:nth-child(4) > div {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+table.st-wtable td:nth-child(4) > div > div:first-child {
+  position: static !important;
+  transform: none !important;
+  flex: 0 0 auto;
+  min-width: 6em;
+  justify-content: flex-end;
+  font-weight: 600;
+  color: #111827;
+}
+table.st-wtable td:nth-child(4) > div > div:last-child {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 10px;
+  border: 0 !important;
+  border-radius: 3px;
+  background: #eef1f6;
+  overflow: hidden;
+}
+table.st-wtable td:nth-child(4) > div > div:last-child > div {
+  height: 100% !important;
+  border-radius: 3px;
+}
+#ranking .pagination {
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+#ranking .pagination button,
+#ranking .pagination select,
+#ranking .pagination input {
+  border: 1px solid #d5dae3;
+  border-radius: 8px;
+  background: #fff;
+  padding: 4px 10px;
+  font: inherit;
+}

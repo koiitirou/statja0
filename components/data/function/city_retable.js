@@ -31,6 +31,7 @@ import {
   Symbols,
 } from 'recharts';
 import Select from 'react-select';
+import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import palette1 from '@/components/dpc/palette.json';
 
 // eslint-disable-next-line react/display-name
@@ -271,7 +272,8 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
   }, [did_list1, graph]);
 
   return (
-    <Box className={classes.retable}>
+    <Box className={[classes.retable, 'st-card', 'st-duo'].join(' ')} id='hospitals'>
+      <div className='st-duo-chart' id='chart'>
       {chartData != [] && (
         <Suiig
           ssg1={ssg1}
@@ -282,6 +284,8 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
           chartData={chartData}
         />
       )}
+      </div>
+      <Box className='st-duo-table' id='ranking'>
       <Typography variant='h2' component='h2'>
         {ssg1.def.tl1}の市区町村ランキング {value}
       </Typography>
@@ -320,7 +324,7 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
         />
       </Box>
       <Box className={classes.world1}>
-        <table {...getTableProps()} className={classes.table1}>
+        <table {...getTableProps()} className={`${classes.table1} st-wtable`}>
           <thead>
             {headerGroups.map((headerGroup, index1) => {
               const { key: hgKey, ...hgProps } = headerGroup.getHeaderGroupProps();
@@ -336,13 +340,7 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
                     {...baseProps}
                   >
                     {column.render('Header')}
-                    <span>
-                      {column.isSorted && !column.disableSortBy
-                        ? column.isSortedDesc
-                          ? ' 🔽'
-                          : ' 🔼'
-                        : ''}
-                    </span>
+                    <span className='st-sort'>{column.isSorted && !column.disableSortBy ? (column.isSortedDesc ? '▼' : '▲') : ''}</span>
                     <div>{column.Header == '市区町村' ? column.render('Filter') : null}</div>
                   </th>
                   );
@@ -395,7 +393,7 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
                                 className={classes.p3}
                                 style={{
                                   width: cell.value[1] == '' ? 0 : cell.value[1] + '%',
-                                  backgroundColor: cell.value[2],
+                                  backgroundColor: '#3451d1',
                                 }}
                               ></div>
                             </div>
@@ -472,6 +470,7 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
             ))}
           </select>
         </div>
+      </Box>
       </Box>
     </Box>
   );
@@ -560,53 +559,13 @@ const Suiig = memo((props) => {
           instanceId='selectbox3'
         />
       </Box>
-      <ResponsiveContainer height={400}>
-        <LineChart
-          width={600}
-          height={400}
-          data={props.chartData}
-          margin={{
-            top: 5,
-            right: 5,
-            left: -50,
-            bottom: 5,
-          }}
-        >
-          {props.dis_list1.map((v3, i3) => {
-            return (
-              <Line
-                connectNulls
-                type='monotone'
-                dataKey={v3}
-                stroke={palette1[i3 % 100]}
-                dot={{ r: 0 }}
-                key={'l' + i3}
-              />
-            );
-          })}
-          <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-          <YAxis
-            domain={['auto', 'auto']}
-            tickMargin={0}
-            tick={{ fontSize: 12, dx: 43, dy: -7, width: 0 }}
-            orientation='left'
-            tickFormatter={(tick) => {
-              if (tick >= 1000 && tick < 1000000) return Number(tick.toPrecision(3)) / 1000 + 'K';
-              else if (tick >= 1000000 && tick < 1000000000)
-                return Number(tick.toPrecision(3)) / 1000000 + 'M';
-              else if (tick >= 1000000000) return Number(tick.toPrecision(3)) / 1000000000 + 'B';
-              else return tick;
-            }}
-            reversed={props.graph.rev}
-          />
-          <Tooltip content={CustomTooltip2} wrapperStyle={{ zIndex: 1000 }} />
-          <Legend
-            align='left'
-            wrapperStyle={{ paddingLeft: '50px' }}
-            formatter={(value, entry, index) => <span className='text-color-class'>{value}</span>}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+      <TrendChart
+        data={props.chartData}
+        series={props.dis_list1.map((n) => ({ key: n, name: n }))}
+        unit={props.graph.unit}
+        reversed={!!props.graph.rev}
+      />
+      <p className='st-note'>表の左端のチェックで、グラフに出す市区町村を選べます。</p>
     </Box>
   );
 });

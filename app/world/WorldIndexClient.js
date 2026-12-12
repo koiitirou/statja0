@@ -23,26 +23,30 @@ export default function WorldIndexClient({ columns, data, cls1, options1 }) {
   columns[4].sortType = stringSort;
 
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
+    <Layout bare>
+      <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '世界ランキング' }]} />
-        <Windowed />
-        <Typography variant='h1' component='h1'>
-          各統計の世界ランキング【国別順位】
-        </Typography>
-        <Typography variant='body1'>
-          　各種統計に関する世界ランキング・統計データを1ページにまとめました。各リンク先では国別順位ランキング、前年比が一目で分かる表とグラフでまとめています。
-        </Typography>
-        <Typography variant='body1'>
-          【英語版は
-          <Link prefetch={false} href={'https://www.statrend.net/world/'}>
-            こちら
-          </Link>
-          】
-        </Typography>
-        <Typography variant='h2'>よく見られているページ</Typography>
-        <PopularClient path='world' />
-        <Retable columns={columns} data={data} cls1={cls1} options1={options1} />
+        <h1 className='st-h1'>各統計の世界ランキング【国別順位】</h1>
+        <div className='st-lead'>
+          <p>各種統計に関する世界ランキング・統計データを1ページにまとめました。各リンク先では国別順位ランキング、経年推移、前年比が一目で分かる表とグラフ、世界地図でまとめています。</p>
+          <p>
+            【英語版は
+            <Link prefetch={false} href={'https://www.statrend.net/world/'}>
+              こちら
+            </Link>
+            】
+          </p>
+        </div>
+        <Box className='st-card'>
+          <Windowed />
+        </Box>
+        <Box className='st-card'>
+          <h2 className='st-h2'>よく見られているページ</h2>
+          <PopularClient path='world' />
+        </Box>
+        <Box className='st-card st-legacy'>
+          <Retable columns={columns} data={data} cls1={cls1} options1={options1} />
+        </Box>
       </Box>
     </Layout>
   );

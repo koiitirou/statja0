@@ -41,18 +41,18 @@ export default function CityInfoClient({ cinfo, res2 }) {
   columns[1].sortType = NumberSort1;
   columns[2].sortType = NumberSort2;
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
-        <Box
-          sx={{
-            [theme.breakpoints.up('md')]: { width: '67%', margin: 'auto' },
-          }}
-        >
-          <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: th_prefec ? th_prefec.jln : '統計ランキング' }]} />
-          <Cit_windowed />
-          <Typography variant='h1'>{title1}</Typography>
-          <Typography variant='body1'>{description1}</Typography>
+    <Layout bare>
+      <Box className='st-page'>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: th_prefec ? th_prefec.jln : '統計ランキング' }]} />
+        <h1 className='st-h1'>{title1}</h1>
+        <div className='st-lead'>
+          <p>{description1}</p>
+        </div>
+        <Box className='st-card st-legacy'>
           <Retable data={data} columns={columns} category1={category1} th_prefec={th_prefec} />
+        </Box>
+        <Box className='st-card'>
+          <Cit_windowed />
         </Box>
       </Box>
     </Layout>

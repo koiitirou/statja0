@@ -5,6 +5,7 @@ import Retable from '@/components/data/function/city_retable';
 import theme from '@/theme';
 import Cit_windowed from '@/components/data/function/cit_windowed';
 import Breadcrumb from '@/components/Breadcrumb';
+import { KpiRow, Tag, LeadBox } from '@/components/ui';
 
 export default function CityCategoryClient({ ssg1, city }) {
   const did1 = city;
@@ -57,37 +58,31 @@ export default function CityCategoryClient({ ssg1, city }) {
   ];
   const time_list2 = Array.isArray(ssg1.def.tml) ? ssg1.def.tml : [ssg1.def.tml];
 
+  const fmt = (v) => Number(v).toLocaleString();
+  const lead = [
+    `${ssg1.def.tmn}〜${ssg1.def.tmx}年の${ssg1.def.tl1}について、市区町村ランキングを表形式にして、順位をまとめました。`,
+    `${ssg1.def.tmx}年の1位は**${ssg1.def.pre[0]}**で**${fmt(ssg1.def.val[0])}${unit1}**、2位は**${ssg1.def.pre[1]}**で**${fmt(ssg1.def.val[1])}${unit1}**、3位は**${ssg1.def.pre[2]}**で**${fmt(ssg1.def.val[2])}${unit1}**でした。`,
+  ];
+  const kpiItems = [0, 1, 2].map((i) => ({ label: `${i + 1}位（${ssg1.def.tmx}年）`, value: ssg1.def.pre[i], note: `${fmt(ssg1.def.val[i])}${unit1}` }));
+
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
-        <Box
-          sx={{
-            [theme.breakpoints.up('md')]: { maxWidth: '67%', margin: 'auto' },
-          }}
-        >
-          <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: ssg1.def.tl1 }]} />
+    <Layout bare>
+      <Box className='st-page'>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: ssg1.def.tl1 }]} />
+        <h1 className='st-h1'>{title1}</h1>
+        <Box>
+          <Tag>市区町村</Tag>
+          <Tag tone='grey'>単位：{unit1}</Tag>
+          <Tag tone='grey'>
+            {ssg1.def.tmn}〜{ssg1.def.tmx}年
+          </Tag>
+        </Box>
+        <LeadBox id='point' title={`${ssg1.def.tmx}年の要点`} lines={lead} />
+        <KpiRow items={kpiItems} />
+        <Retable did1={did1} ssg1={ssg1} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} />
+        <Box className='st-card'>
           <Cit_windowed />
-          <Typography variant='h1' component='h1'>
-            {title1}
-          </Typography>
-          <Typography variant='body1'>
-            {'　'}
-            {ssg1.def.tmn}〜{ssg1.def.tmx}年の
-            {ssg1.def.tl1}
-            について、市区町村ランキングを表形式にして、順位をまとめました。
-          </Typography>
-          <Typography variant='body1'>
-            {'　'}
-            {description1}
-          </Typography>
-          <Retable
-            did1={did1}
-            ssg1={ssg1}
-            marks={marks}
-            columns={columns}
-            graphList={graphList}
-            time_list2={time_list2}
-          />
+          <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
         </Box>
       </Box>
     </Layout>

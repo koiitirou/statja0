@@ -36,7 +36,10 @@ export function buildPrefInsight(d, regions = {}, opts = {}) {
     return { sum: num(s.sv), mean: num(s.mn), median: num(s.md) };
   };
   const st = stat(last);
-  const useSum = st.sum != null;
+  // 合計を出すのは、足し合わせて意味のある項目だけ（人数・件数・金額など）。割合・平均・密度などは出さない
+  const countUnit = /^(人|千人|万人|件|世帯|戸|棟|室|台|所|校|園|館|店|社|団体|施設|事業所|円|千円|万円|百万円|億円|ha|km2|k㎡|㎡|m2|t|kg|kl|冊|点|床|回|頭|羽|隻|本|枚|泊|人泊|人日)$/.test(String(unit).trim());
+  const ratioTitle = /(当たり|あたり|割合|比率|率|密度|平均|中位|指数|年齢|寿命|気温|湿度|時間|日数|最高|最低|偏差|係数|倍率|単価|価格|賃金|所得（|１人|1人)/.test(String(title));
+  const useSum = st.sum != null && (opts.totalLabel ? true : countUnit && !ratioTitle);
   const totalLabel = opts.totalLabel || (useSum ? `${n}都道府県の合計` : `${n}都道府県の平均`);
   // 年によって値のある都道府県の数が違うときは、順位の上げ下げは比べない
   const sameCoverage = (y1, y2) => rowsOf(d, y1).length === rowsOf(d, y2).length;
@@ -191,7 +194,7 @@ export function buildPrefInsight(d, regions = {}, opts = {}) {
     trend,
     totalLabel: opts.shortLabel || (useSum ? '合計' : '平均'),
     yearRows,
-    kpi: { top, bottom, mean: st.mean, sum: st.sum, median: st.median, n },
+    kpi: { top, bottom, mean: st.mean, sum: useSum ? st.sum : null, median: st.median, n },
   };
 }
 

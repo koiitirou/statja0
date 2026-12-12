@@ -32,7 +32,7 @@ export const navGroups = [
   },
   {
     key: 'medical',
-    label: '医療の統計',
+    label: '薬・診療の統計（NDB）',
     links: [
       { href: '/ndb/', label: '処方薬ランキング' },
       { href: '/medical/', label: '医科診療行為データ' },
@@ -41,7 +41,7 @@ export const navGroups = [
   },
   {
     key: 'hospital',
-    label: '病院をさがす',
+    label: '病院の統計（DPC）',
     links: [
       { href: '/hospital', label: '病院一覧' },
       { href: '/dpc', label: 'DPC病名一覧' },

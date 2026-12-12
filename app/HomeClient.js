@@ -22,7 +22,7 @@ import popNdb from '@/components/ga_popular/ndb.json';
 const groups = [
   {
     key: 'hospital',
-    title: '病院をさがす',
+    title: '病院の統計（DPC）',
     note: 'DPCオープンデータ',
     cards: [
       { href: '/dpc/', title: '病院実績ランキング', sub: '日本のDPC病院一覧、診断病名一覧から治療実績ランキングを比較', Icon: LocalHospitalIcon },
@@ -31,7 +31,7 @@ const groups = [
   },
   {
     key: 'medical',
-    title: '医療の統計',
+    title: '薬・診療の統計（NDB）',
     note: 'NDBオープンデータ',
     cards: [
       { href: '/ndb/', title: '処方薬ランキング', sub: '処方数・薬価の性別・都道府県別・区分別データランキング推移', Icon: VaccinesIcon },

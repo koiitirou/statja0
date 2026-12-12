@@ -562,3 +562,95 @@ main input[type='checkbox'] {
     padding-right: 8px !important;
   }
 }
+
+/* DPC詳細：データから作る説明文 */
+.st-lead {
+  margin: 12px 0 4px;
+  padding: 14px 18px;
+  background: #fff;
+  border: 1px solid #e4e8ef;
+  border-left: 4px solid #3451d1;
+  border-radius: 12px;
+}
+.st-lead .st-lead-title {
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #3451d1;
+  background: none;
+}
+.st-lead p,
+.st-insight p {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  line-height: 1.8;
+  color: #1f2937;
+}
+.st-insight {
+  margin-top: 14px;
+}
+.st-insight .st-note,
+.st-about li {
+  font-size: 0.85rem;
+  color: #5b6474;
+  line-height: 1.75;
+}
+.st-about {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.st-about li {
+  margin-bottom: 4px;
+}
+table.st-mini {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0 8px;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+table.st-mini caption {
+  text-align: left;
+  font-size: 0.8rem;
+  color: #5b6474;
+  padding-bottom: 4px;
+}
+table.st-mini th,
+table.st-mini td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #edf0f5;
+  text-align: right;
+  white-space: nowrap;
+}
+table.st-mini th {
+  font-size: 0.78rem;
+  color: #5b6474;
+  font-weight: 700;
+  border-bottom: 1px solid #d5dae3;
+}
+table.st-mini th:first-child,
+table.st-mini td:first-child,
+table.st-mini td:nth-child(4),
+table.st-mini th:nth-child(4):not(:last-child) {
+  text-align: left;
+}
+#trend table.st-mini td:nth-child(4),
+#trend table.st-mini th:nth-child(4) {
+  text-align: right;
+}
+#prefecture table.st-mini td:nth-child(4) {
+  white-space: normal;
+  min-width: 12em;
+}
+.st-linkbtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: #23389c;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

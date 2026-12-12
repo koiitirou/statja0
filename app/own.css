@@ -514,3 +514,51 @@ main input[type='checkbox'] {
   background: #f8dfcd;
   color: #8c4310;
 }
+
+/* グラフのツールチップ（recharts）。枠を付け、スマホではグラフを覆わない大きさに抑える */
+.recharts-tooltip-wrapper .MuiBox-root {
+  background: rgba(255, 255, 255, 0.97) !important;
+  opacity: 1 !important;
+  border: 1px solid #d5dae3;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px -14px rgba(20, 30, 80, 0.5);
+}
+.recharts-tooltip-wrapper td,
+.recharts-tooltip-wrapper th {
+  border-bottom: 0 !important;
+}
+@media (max-width: 600px) {
+  .recharts-tooltip-wrapper {
+    max-width: 68vw;
+  }
+  .recharts-tooltip-wrapper .MuiBox-root {
+    padding: 4px 8px !important;
+  }
+  .recharts-tooltip-wrapper .MuiTypography-root {
+    font-size: 11px !important;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 64vw;
+  }
+  .recharts-tooltip-wrapper table {
+    font-size: 11px !important;
+    line-height: 1.35;
+    width: auto;
+  }
+  .recharts-tooltip-wrapper thead {
+    display: none;
+  }
+  .recharts-tooltip-wrapper td {
+    padding: 1px 0 !important;
+    font-size: 11px !important;
+    white-space: nowrap;
+  }
+  .recharts-tooltip-wrapper td:first-child {
+    max-width: 44vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 8px !important;
+  }
+}

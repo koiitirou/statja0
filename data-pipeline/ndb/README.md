@@ -61,7 +61,7 @@
    gsutil -m rsync -r exp/path_ndb gs://statapi1/path/path_ndb
    ```
 
-8. サイト側は ISR なので再デプロイは不要なはずだが、ビルド時に作る検索用の索引（`scripts/build-search-index.mjs`）に薬の一覧が入っている場合は再デプロイする。
+8. `exp/path_ndb/sum_prescription_path.json` を、このリポジトリの `components/path_ndb/sum_prescription_path.json` に上書きしてコミットする。ページ一覧と検索用の索引（`scripts/build-search-index.mjs`）がこのファイルを読むため、薬の増減はデプロイして初めて反映される。
 
 ## 注意
 

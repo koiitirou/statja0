@@ -7,7 +7,7 @@ statja.com の各ランキングは、公的統計を手元で加工した JSON 
 
 | ランキング | 元データ | 公表の頻度 | スクリプト | 出力先（`gs://statapi1/`） | 手順書 |
 |---|---|---|---|---|---|
-| 処方薬（`/ndb`） | 厚生労働省 NDBオープンデータ「処方薬」 | 年1回 | [ndb/prescription.R](ndb/prescription.R) | `shohou/` `prescription/` `path/path_ndb/` | [ndb/README.md](ndb/README.md) |
+| 処方薬（`/ndb`） | 厚生労働省 NDBオープンデータ「処方薬」 | 年1回 | [ndb/update.py](ndb/update.py) | `shohou/` `prescription/` `path/path_ndb/` | [ndb/README.md](ndb/README.md) |
 | 医科診療行為（`/medical`） | NDBオープンデータ「医科診療行為」 | 年1回（第12回から月次も公表） | 未登録 | `medical*/` | 未作成 |
 | 特定健診（`/ndb/checkup`） | NDBオープンデータ「特定健診」 | 年1回 | 未登録 | 未確認 | 未作成 |
 | 病院・DPC（`/dpc` `/hospital` `/bed` など） | 厚生労働省 DPC導入の影響評価に係る調査 | 年1回 | 未登録 | `retable/` `hospital3/` ほか | 未作成 |
@@ -33,5 +33,5 @@ statja.com の各ランキングは、公的統計を手元で加工した JSON 
 ## 決まりごと
 
 - スクリプトに個人のフォルダ名や認証情報を書かない。場所は環境変数で渡す（このリポジトリは公開です）。
-- 元データ（xlsx・zip）と中間ファイル（`.r`）はリポジトリに入れない。
+- 元データ（xlsx・zip）と途中のデータはリポジトリに入れない。このパソコンの `C:/Folder/statja-data/` に置く。
 - バケットへのアップロードは、出力を数件開いて年度と件数を確かめてから行う。

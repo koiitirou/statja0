@@ -1,70 +1,79 @@
 # 処方薬ランキング（NDBオープンデータ）
 
+厚生労働省の NDBオープンデータ「処方薬」から、`/ndb` 以下のページが読む JSON を作る。
+元ファイルと途中のデータはこのパソコンの `C:/Folder/statja-data/ndb/` に置き、スクリプトだけをこのリポジトリに置く。
+
+## いつもの更新
+
+```bash
+python data-pipeline/ndb/update.py
+```
+
+新しい年次の回が公表されていれば取得して作り直し、今のサイトとの違い（最新年度、ページの増減）を表示する。
+アップロードはしないので、結果を見てから下の「公開」を行う。必要なものは Python 3.11 と `openpyxl` `numpy`。
+
 ## 元データ
 
-- 公表ページ: https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000177182.html （回ごとのページへのリンクがある）
-- 使うもの: 各回の「処方薬」のうち、内服・外用・注射 ×（外来院外・外来院内・入院）×（性年齢別・都道府県別）の薬効分類別数量。1年度あたり 18 表。
-- 回と年度: スクリプトは 2015〜2023 年度（`tml <- 2023:2015`）を扱う。
+- 公表ページ: https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000177182.html
+- 使うもの: 各回の「処方薬」のうち、内服・外用・注射 ×（外来院外・外来院内・入院）×（性年齢別・都道府県別）の薬効分類別数量。公費レセプトを含むデータ。1年度あたり 18 表。
+- 回と年度: 第2回 = 2015年度 … 第11回 = 2024年度。第12回は月次（2025年4〜6月）なので使わない。
+- 成分名: 厚生労働省「薬価基準収載品目リスト」（`https://www.mhlw.go.jp/topics/<年度>/04/tp<年度>0401-01.html`）
 
-## 更新状況（2026-12-12 確認）
+## スクリプト
 
-| | 内容 |
+| ファイル | すること |
 |---|---|
-| サイトのデータ | 2015〜2023 年度（`def.tmx = 2023`）。バケットへの最終アップロードは 2025-11-27 |
-| 公表済みの最新 | 第11回の年次データ（処方薬を含む。2026-09-02 に参考情報の更新あり）。第12回は 2025年4〜6月の月次データ |
-| 判定 | サイトは年次データが1回ぶん古い。第11回の取り込みが必要 |
+| `download.py` | 公表ページを読み、まだ無い回の元ファイルを `raw/<年度>/` に取得する |
+| `parse.py` | xlsx を読み、年度ごとの表にして `cache/<年度>.pkl` に保存する |
+| `names.py` | 薬価基準の一覧から、新しい薬の成分名を `seed/` に足す |
+| `build.py` | JSON を作る（`out/`）。`--until 2023` で年度を区切れる |
+| `compare.py` | `out/` と、今サイトに出ているデータの写し（`live/`）を比べる |
+| `seed.py` | 今サイトに出ているデータから名寄せ用の対応表を取り出す（最初の1回だけ。実行済み） |
+| `update.py` | 上をまとめて実行する |
+| `prescription.R` | もとの R スクリプト（Mac 用）。`build.py` はこれと同じ結果になるように書いた。参考として残す |
 
-第11回の対象年度は、順番からは 2024 年度のはずだが、公表ページの本文では確かめていない。取り込む前に「第11回NDBオープンデータについて」の PDF で確かめること。
+## フォルダ（`C:/Folder/statja-data/ndb/`。環境変数 `STATJA_DATA_DIR` で変えられる）
 
-## 必要なもの
+| 場所 | 中身 |
+|---|---|
+| `raw/<年度>/` | 元の xlsx（10 ファイル） |
+| `raw_master/` | 薬価基準の一覧 |
+| `cache/` | 読み込み済みの表 |
+| `seed/` | 対応表（成分名、一般名ID、効能・疾患、棒の色、都道府県の定義） |
+| `out/` | 作った JSON |
+| `live/` | 2026-12-12 時点でサイトに出ていた JSON の写し（比較用・戻す用） |
 
-- R と次のパッケージ: openxlsx, jsonlite, randomcoloR, tidyverse, rvest, stringi, httr, digest
-- 環境変数
-  - `STAT_NDB_DIR` … 作業フォルダ（既定 `~/Dropbox/stat/ndb/`）
-  - `STAT_BASE_DIR` … `prefecture_function.R` のあるフォルダ（既定 `~/Dropbox/stat/`）
-- 作業フォルダの中身
+## 作り方の要点（R スクリプトから引き継いだ決まり）
 
-  | 場所 | 中身 |
-  |---|---|
-  | `dat/shohou/<年度>/` | 公表ページから落とした処方薬の xlsx（ファイル名順に 1〜6 が内服、7〜8 が外用、9〜10 が注射） |
-  | `dat/shohou2/<年度>/` | 上を 18 表に分け直したもの（スクリプトが作る） |
-  | `dat/reference/` | 薬価基準収載品目の一覧 xlsx（「薬価基準収載医薬品コード」「成分名」の列を使う。一般名の名寄せ用） |
-  | `kegg_drug/` | KEGG DRUG の各薬のページ（効能・疾患の分類用。スクリプトが取得する） |
-  | `dat/gls1.r` `dat/gts1.r` `dat/kegg_df.r` | 中間ファイル（スクリプトが作る） |
-  | `exp/shohou/` `exp/prescription/` `exp/path_ndb/` | 出力 JSON |
+- 載せる薬と、その名前・薬効分類・単位は **最新年度の表** に合わせる。最新年度の表に無い薬は、過去の年度ぶんも載らない。
+- 一般名のページは、薬価基準コードの先頭7桁から成分名を引き、成分名ごとの一般名ID でまとめる。
+- 効能・疾患（KEGG DRUG 由来）は一般名ごとに付く。`seed/kegg.json` に無い一般名は、効能・疾患の分類ページに入らない。
+- 売上は 処方数 × 薬価。後発率は 後発品の処方数 ÷ 全体。
 
-## 新しい年度を足す手順
+## 検証（2026-12-12）
 
-1. 公表ページで新しい回の「処方薬」（公費レセプトを含むか含まないかは、これまでの年度と同じほうを選ぶ）を落とし、`dat/shohou/<年度>/` に展開する。
-2. `dat/reference/` に、その年度に対応する薬価基準の一覧を足す。
-3. `prescription.R` の `tml <- 2023:2015` の先頭に新しい年度を足す。
-4. 次の切り替えを `TRUE` にして、上から順に実行する。
+2023年度までで作ったもの（`build.py --until 2023`）を、サイトに出ているデータと比べた。
 
-   | 切り替え | すること | 新年度を足すとき |
-   |---|---|---|
-   | `Split_files` | xlsx を 18 表に分け直す | TRUE |
-   | `get_new_drg_file` | 全年度を読み、最新年度の薬の並びに揃える（`gls1.r`） | TRUE |
-   | `DOWNLOAD_KEGG` | KEGG DRUG のページを取得する（319 ページ。件数は変わる） | 新薬を反映するなら TRUE |
-   | `kegg_df_make` | KEGG のページから一般名・効能・疾患を抜く（`kegg_df.r`） | KEGG を取り直したら TRUE |
-   | `make_gts1` | 一般名への名寄せ、売上・後発率の計算、3区分の合算（`gts1.r`） | TRUE |
+- 薬 18,902 件、分類 2,953 件、ページ一覧は一致
+- 分類のランキング 11,812 ファイルのうち 351、薬のページ 18,902 ファイルのうち 1,286 に違い。中身は、端数がちょうど .5 付近の数が ±1 ずれるもの（足し算の順序による誤差）と、それに伴う前年比の 0.01 のずれ
 
-5. 残りの部分が JSON を書き出す。
-   - `exp/shohou/sum_<分類ID>_<ind|gen>_ssg.json`（最新年度）と `_int.json`（全年度）… 薬効・効能・疾患ごとのランキング
-   - `exp/prescription/sum_<薬ID>.json` … 薬ごとの性年齢・都道府県・売上
-   - `exp/path_ndb/sum_prescription_path.json` … ページ一覧
-6. 出力を数件開いて、`def.tmx` が新しい年度になっていること、件数が前回と大きく違わないことを確かめる。
-7. バケットへ上げる。
+## 公開
+
+1. 結果を数件開いて確かめる（`out/shohou/sum_112_nai_gen_ssg.json` の `def.tmx` が新しい年度か、など）。
+2. バケットへ上げる。
 
    ```bash
-   gsutil -m rsync -r exp/shohou gs://statapi1/shohou
-   gsutil -m rsync -r exp/prescription gs://statapi1/prescription
-   gsutil -m rsync -r exp/path_ndb gs://statapi1/path/path_ndb
+   gsutil -m cp "C:/Folder/statja-data/ndb/out/shohou/*" gs://statapi1/shohou/
+   gsutil -m cp "C:/Folder/statja-data/ndb/out/prescription/*" gs://statapi1/prescription/
+   gsutil cp C:/Folder/statja-data/ndb/out/path_ndb/sum_prescription_path.json gs://statapi1/path/path_ndb/
    ```
 
-8. `exp/path_ndb/sum_prescription_path.json` を、このリポジトリの `components/path_ndb/sum_prescription_path.json` に上書きしてコミットする。ページ一覧と検索用の索引（`scripts/build-search-index.mjs`）がこのファイルを読むため、薬の増減はデプロイして初めて反映される。
+3. `out/path_ndb/sum_prescription_path.json` を、リポジトリの `components/path_ndb/sum_prescription_path.json` に上書きしてコミットし、デプロイする（ページ一覧と検索用の索引がこのファイルを読む）。
+4. サイトで新しい年度が出ていることを確かめる。
 
-## 注意
+戻すときは `live/` の中身を同じコマンドで上げ直す。
 
-- KEGG の取得は相手のサーバーに負荷をかける。間隔を空け、403 が返ったら止める。
-- 年度をまたいで薬価が欠ける薬は、売上が 0 として合算される。
-- スクリプト中の出力先・ファイル名とバケット上の置き場所の対応（手順7）は、バケットの中身から推定したもの。初回は `-n`（試行）を付けて差分を確かめること。
+## まだ無いもの
+
+- 新しい一般名の効能・疾患（KEGG DRUG）を取りに行く処理。今は `seed/kegg.json` にあるものだけを使う。
+- 医科診療行為・特定健診のスクリプト。

@@ -958,3 +958,284 @@ table.st-full tbody tr:nth-child(even) {
     padding-top: 16px;
   }
 }
+
+/* ---- 都道府県ランキング（個別ページ） */
+.st-scroll {
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+  padding: 0 8px;
+}
+.st-scroll table.st-mini {
+  margin-top: 0;
+}
+.st-scroll table.st-mini thead th {
+  position: sticky;
+  top: 0;
+  background: #fff;
+}
+.st-scroll table.st-mini caption {
+  padding-top: 8px;
+}
+table.st-pyear td:nth-child(4),
+table.st-pyear th:nth-child(4),
+table.st-pyear td:nth-child(5),
+table.st-pyear th:nth-child(5) {
+  text-align: left;
+}
+.st-yearbar {
+  align-items: center;
+}
+.st-yearbar .MuiSlider-root {
+  display: block;
+}
+.st-input {
+  flex: 1 1 140px;
+  min-width: 120px;
+  max-width: 240px;
+  border: 1px solid #d5dae3;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  background: #fff;
+}
+table.st-prank td,
+table.st-prank th {
+  text-align: right;
+  white-space: nowrap;
+}
+table.st-prank td.name,
+table.st-prank th:nth-child(3) {
+  text-align: left;
+}
+table.st-prank th:nth-child(4) {
+  text-align: left;
+}
+table.st-prank td:nth-child(4) {
+  width: 46%;
+  min-width: 170px;
+}
+.st-flag {
+  vertical-align: -3px;
+  margin-right: 5px;
+}
+.st-vbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.st-vbar b {
+  flex: 0 0 auto;
+  min-width: 5.5em;
+  text-align: right;
+  font-weight: 600;
+  color: #111827;
+}
+.st-vbar .track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 10px;
+  min-width: 60px;
+  background: #eef1f6;
+  border-radius: 3px;
+}
+.st-vbar .track i {
+  display: block;
+  height: 100%;
+  background: #3451d1;
+  border-radius: 3px;
+}
+.st-vbar .track em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: #111827;
+  opacity: 0.55;
+}
+.st-pl {
+  color: #1b7f3b;
+}
+.st-mi {
+  color: #c92a2a;
+}
+.st-ne {
+  color: #5b6474;
+}
+.st-source {
+  margin: 14px 0 0;
+  text-align: right;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: #5b6474;
+}
+#related h2.st-h2 {
+  margin-top: 18px;
+}
+#related h2.st-h2:first-child {
+  margin-top: 0;
+}
+
+/* ---- 都道府県ごとのまとめページ */
+.st-tabs {
+  margin: 4px 0 4px;
+}
+.st-pagenote {
+  margin: 10px 2px 0;
+  font-size: 0.82rem;
+  color: #5b6474;
+}
+.st-grid2 {
+  display: grid;
+  gap: 0 16px;
+  align-items: start;
+}
+@media (min-width: 1000px) {
+  .st-grid2 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+table.st-info td.name,
+table.st-info th:first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 10em;
+}
+table.st-info td:nth-child(4),
+table.st-info th:nth-child(4) {
+  text-align: center !important;
+}
+table.st-info th.pos {
+  font-weight: 500;
+  font-size: 0.7rem;
+}
+table.st-info td.pos {
+  width: 26%;
+  min-width: 110px;
+}
+.st-pos {
+  position: relative;
+  display: block;
+  height: 4px;
+  margin: 0 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #c9d2f5, #eef1f6 50%, #e3e6ec);
+}
+.st-pos i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #3451d1;
+  box-shadow: 0 0 0 2px #fff;
+}
+a.st-rank {
+  text-decoration: none;
+}
+#others h2.st-h2 {
+  margin-top: 18px;
+}
+#others h2.st-h2:first-child {
+  margin-top: 0;
+}
+
+/* ---- 都道府県ランキングの入口・分野ページ */
+.st-sticky {
+  position: sticky;
+  top: 62px;
+  z-index: 5;
+  margin-top: 12px;
+  background: #f8f9fc;
+  box-shadow: 0 6px 12px -10px rgba(20, 30, 80, 0.35);
+}
+.st-jump {
+  flex: 1 1 320px;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.st-anchor {
+  scroll-margin-top: 130px;
+}
+.st-count {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef1fd;
+  color: #23389c;
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+table.st-cur th,
+table.st-cur td {
+  text-align: left !important;
+}
+table.st-cur td.name {
+  width: 44%;
+}
+.st-regions {
+  display: grid;
+  gap: 4px 24px;
+}
+@media (min-width: 900px) {
+  .st-regions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.st-regions h3,
+.st-cats h3 {
+  margin: 12px 0 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #111827;
+}
+.st-sec {
+  margin: 26px 2px 4px !important;
+}
+.st-cats {
+  display: grid;
+  gap: 0 14px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.st-cats .st-card {
+  margin-top: 12px;
+}
+.st-cats h3 {
+  margin-top: 0;
+  font-size: 1.02rem;
+}
+.st-cats ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  line-height: 1.9;
+}
+.st-cats li span {
+  color: #5b6474;
+  font-size: 0.8rem;
+}
+/* 県まとめページ：カードを2列に流し込む（高さの違いで空きができないように） */
+@media (min-width: 1000px) {
+  .st-grid2 {
+    display: block;
+    column-count: 2;
+    column-gap: 16px;
+  }
+  .st-grid2 > .st-card {
+    display: inline-block;
+    width: 100%;
+    break-inside: avoid;
+  }
+}
+@media (max-width: 600px) {
+  table.st-info .pos {
+    display: none;
+  }
+}

@@ -2,6 +2,10 @@ import CategoryClient from './CategoryClient';
 import { server } from '@/components/config';
 import pr2_path from '@/components/pr2_path/pr2_path.json';
 import { notFound } from 'next/navigation';
+import { buildPrefInsight } from '@/components/data/function/pref_insight';
+
+const regions = {};
+Object.values(pr2_path.pref).forEach((x) => (regions[x.td_sq] = x.region));
 
 export async function generateStaticParams() {
   return pr2_path.path.map((item) => ({
@@ -62,6 +66,15 @@ export default async function CategoryPage({ params }) {
   }
   const ssg1 = await res.json();
 
+  // 要点の文章は全年度のデータから作る（取れないときは要点なしで表示）
+  let insight = null;
+  try {
+    const resAll = await fetch(`${server}/pr2json2/${id}_int.json`, { next: { revalidate: 3600 } });
+    if (resAll.ok) insight = buildPrefInsight(await resAll.json(), regions);
+  } catch (e) {
+    insight = null;
+  }
+
   const thisParams = pr2_path.path.find((v) => v.params.id == id);
   const thisRef0 = Object.entries(pr2_path.refs);
   const thisRef1 = pr2_path.refs[thisParams.params.c1];
@@ -79,6 +92,8 @@ export default async function CategoryPage({ params }) {
       thisRef1={thisRef1}
       thisRef2={thisRef2}
       thisRelated={thisRelated}
+      insight={insight}
+      regions={regions}
     />
   );
 }

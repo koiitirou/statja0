@@ -29,6 +29,7 @@ export function plainText(t) {
   return String(t)
     .replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, '$1')
     .replace(/\{\{([^|}]+)\|[^}]+\}\}/g, '$1')
+    .replace(/<<([^|>]+)\|[^>]+>>/g, '$1')
     .replace(/\*\*/g, '');
 }
 

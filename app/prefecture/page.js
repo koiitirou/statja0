@@ -47,109 +47,76 @@ export default function PrefecturePage() {
   var len2 = len2_set.length;
 
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
-        <Box
-          sx={{
-            [theme.breakpoints.up('md')]: { width: '67%', margin: 'auto' },
-          }}
-        >
-          <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '都道府県ランキング' }]} />
-          <Typography variant='h1'>{title1}</Typography>
-          <Typography variant='body1'>{description1}</Typography>
-          <Pr2_windowed />
-          <Typography variant='h2'>よく見られている項目</Typography>
-          <PopularClient path='prefecture' />
-          <Typography variant='h2'>都道府県一覧</Typography>
-          <Typography variant='body1'>
-            各都道府県の人口・面積・教育・財政などの統計データをまとめたページへのリンク一覧です。
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0, md: 2 } }}>
-            {info3.map((s, index) => {
-              return (
-                <Box
-                  key={'s-' + index}
-                  sx={{
-                    width: { xs: '100%', md: 'calc(50% - 16px)' },
-                    mb: 1,
-                  }}
-                >
-                  <Typography variant='h3'>{s[0]}</Typography>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, pl: 0.5 }}>
-                    {s[1].map((t, tIndex) => {
-                      return (
-                        <Link
-                          key={'t-' + tIndex}
-                          href={'/prefecture/info/' + t.td_sq + '/category'}
-                          prefetch={false}
-                        >
-                          {t.td_lt}
-                        </Link>
-                      );
-                    })}
-                  </Box>
-                </Box>
-              );
-            })}
-          </Box>
-
-          <Typography variant='h2'>都道府県ランキングのカテゴリー一覧</Typography>
-          <Typography variant='body1'>
-            　各都道府県の人口・面積・教育・財政などの統計データへのリンク一覧です。カッコ内の数字はそのカテゴリーのランキング数です。
-          </Typography>
-          <Typography variant='body1'>
-            　<b>{len1}</b>
-            の大カテゴリー、<b>{len2}</b>の小カテゴリーに分類された
-            <b>{len0}</b>
+    <Layout bare>
+      <Box className='st-page'>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '都道府県ランキング' }]} />
+        <h1 className='st-h1'>{title1}</h1>
+        <div className='st-lead'>
+          <p>{description1}</p>
+          <p>
+            <strong>{len1}</strong>
+            の大カテゴリー、<strong>{len2}</strong>の小カテゴリーに分類された
+            <strong>{len0}</strong>
             の都道府県データランキングがあります。
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0, md: 2 } }}>
-            {Object.keys(mer_refs).map((v0, i0) => {
-              var params0 = mer_refs[v0].params;
-              return (
-                <React.Fragment key={'s' + i0}>
-                  {v0 != 'Z' && (
-                    <Box
-                      sx={{
-                        width: { xs: '100%', md: 'calc(50% - 16px)' },
-                        mb: 1,
-                      }}
-                    >
-                      <Typography variant='h3'>
-                        <Link href={'/prefecture/' + params0.lnk} prefetch={false}>
-                          {params0.nam}
-                        </Link>
-                        （ {len1s.filter((x) => x == v0).length}）
-                      </Typography>
-                      {Object.keys(params0.c2s).map((v1, i1) => {
-                        return (
-                          <Typography variant='body1' key={'p' + i1}>
-                            <Link
-                              href={'/prefecture/' + params0.lnk + '#grid' + i1}
-                              prefetch={false}
-                            >
-                              {params0.c2s[v1].nm2}
-                            </Link>
-                            （{params0.c2s[v1].url.length}）
-                          </Typography>
-                        );
-                      })}
-                    </Box>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </Box>
-          <Typography
-            variant='body2'
-            fontStyle='italic'
-            color='dimgrey'
-            align='right'
-            display='block'
-          >
-            出典：「政府統計の総合窓口(e-Stat)」
-          </Typography>
+          </p>
+        </div>
+        <Box className='st-card'>
+          <Pr2_windowed />
         </Box>
+        <Box className='st-card'>
+          <h2 className='st-h2'>よく見られている項目</h2>
+          <PopularClient path='prefecture' />
+        </Box>
+
+        <Box className='st-card' id='prefs'>
+          <h2 className='st-h2'>都道府県一覧</h2>
+          <p className='st-note'>各都道府県の人口・面積・教育・財政などの統計データをまとめたページへのリンク一覧です。</p>
+          <div className='st-regions'>
+            {info3.map((s, index) => (
+              <div key={'s-' + index}>
+                <h3>{s[0]}</h3>
+                <Box className='st-chips'>
+                  {s[1].map((t, tIndex) => (
+                    <Link key={'t-' + tIndex} href={'/prefecture/info/' + t.td_sq + '/category'} prefetch={false}>
+                      <img src={'/img/logo/' + t.td_sq + '.png'} width={14} height={14} alt='' className='st-flag' />
+                      {t.td_lt}
+                    </Link>
+                  ))}
+                </Box>
+              </div>
+            ))}
+          </div>
+        </Box>
+
+        <h2 className='st-h2 st-sec'>都道府県ランキングのカテゴリー一覧</h2>
+        <p className='st-note'>各都道府県の人口・面積・教育・財政などの統計データへのリンク一覧です。カッコ内の数字はそのカテゴリーのランキング数です。</p>
+        <div className='st-cats'>
+          {Object.keys(mer_refs).map((v0, i0) => {
+            var params0 = mer_refs[v0].params;
+            if (v0 == 'Z') return null;
+            return (
+              <Box className='st-card' key={'s' + i0}>
+                <h3>
+                  <Link href={'/prefecture/' + params0.lnk} prefetch={false}>
+                    {params0.nam}
+                  </Link>
+                  <span className='st-count'>{len1s.filter((x) => x == v0).length}</span>
+                </h3>
+                <ul>
+                  {Object.keys(params0.c2s).map((v1, i1) => (
+                    <li key={'p' + i1}>
+                      <Link href={'/prefecture/' + params0.lnk + '#grid' + i1} prefetch={false}>
+                        {params0.c2s[v1].nm2}
+                      </Link>
+                      <span>（{Array.isArray(params0.c2s[v1].url) ? params0.c2s[v1].url.length : 1}）</span>
+                    </li>
+                  ))}
+                </ul>
+              </Box>
+            );
+          })}
+        </div>
+        <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
       </Box>
     </Layout>
   );

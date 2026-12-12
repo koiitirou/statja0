@@ -66,5 +66,14 @@ export default async function PrefecInfoPage({ params }) {
     console.error('Failed to fetch pr2info:', e);
   }
 
-  return <PrefecInfoClient prefec={prefec} res2={res2} ref3={ref3} pref1={pref1} />;
+  // 同じ地方の都道府県（ページ下部のリンク用）
+  const me = pr2_path.pref[prefec[0]];
+  const neighbors = me
+    ? Object.values(pr2_path.pref)
+        .filter((x) => x.region === me.region)
+        .map((x) => ({ sq: x.td_sq, name: x.td_lt }))
+    : [];
+  const allPrefs = Object.values(pr2_path.pref).map((x) => ({ sq: x.td_sq, name: x.short_name }));
+
+  return <PrefecInfoClient prefec={prefec} res2={res2} ref3={ref3} pref1={pref1} neighbors={neighbors} allPrefs={allPrefs} region={me ? me.region : ''} />;
 }

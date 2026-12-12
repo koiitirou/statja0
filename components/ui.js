@@ -172,13 +172,21 @@ export function NextLinks({ title = '次に見る', groups }) {
 /** 説明文の記法（**強調**、[[病院名|ID]]）を要素にする */
 export const rich = (t) =>
   String(t)
-    .split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\]|\{\{[^}]+\}\})/)
+    .split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\]|\{\{[^}]+\}\}|<<[^>]+>>)/)
     .map((seg, i) => {
       if (seg.startsWith('**')) return <strong key={i}>{seg.slice(2, -2)}</strong>;
       if (seg.startsWith('[[')) {
         const [name, id] = seg.slice(2, -2).split('|');
         return (
           <a key={i} href={'/hospital/' + id} className='st-hosp'>
+            {name}
+          </a>
+        );
+      }
+      if (seg.startsWith('<<')) {
+        const [name, path] = seg.slice(2, -2).split('|');
+        return (
+          <a key={i} href={path}>
             {name}
           </a>
         );

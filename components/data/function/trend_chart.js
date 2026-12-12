@@ -65,7 +65,7 @@ export default function TrendChart({ data, series, unit = '', reversed = false, 
                 name={s.name}
                 stroke={seriesColor(i)}
                 strokeWidth={2}
-                dot={{ r: 3, fill: seriesColor(i), stroke: '#fff', strokeWidth: 1.5 }}
+                dot={data.length > 24 ? false : { r: 3, fill: seriesColor(i), stroke: '#fff', strokeWidth: 1.5 }}
                 activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
                 connectNulls
                 isAnimationActive={false}

@@ -1,4 +1,4 @@
-"""DPC（病院・病気のランキング）データの更新をまとめて行う（取得 → 読み取り → JSON 作成）。アップロードはしない。
+"""DPC（病院・病気のランキング）データの更新をまとめて行う（取得 → 読み取り → 病名一覧 → JSON 作成）。アップロードはしない。
 
     python update.py
 終わったら README.md の「公開」の手順で反映する。
@@ -16,9 +16,9 @@ REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    if not os.path.exists(os.path.join(BASE, 'seed', 'icd.json')):
+    if not os.path.exists(os.path.join(BASE, 'seed', 'iryoken.json')):
         sys.exit('seed がありません。初回は README.md の「初回の準備」（compare.py --fetch → seed.py）を先に行ってください。')
-    for step in ('download.py', 'parse.py', 'build.py'):
+    for step in ('download.py', 'parse.py', 'icd.py', 'build.py'):
         print('==', step, flush=True)
         subprocess.run([sys.executable, os.path.join(HERE, step)], check=True)
     new = json.load(open(os.path.join(BASE, 'out', 'rank', 'bed_.json'), encoding='utf-8'))['time1']

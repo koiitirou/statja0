@@ -37,11 +37,12 @@ python data-pipeline/dpc/update.py
 
 | ファイル | すること |
 |---|---|
-| `update.py` | 下の `download.py` `parse.py` `build.py` を順に実行し、最新年度を表示する |
+| `update.py` | 下の `download.py` `parse.py` `icd.py` `build.py` を順に実行し、最新年度を表示する |
 | `download.py` | 元ファイルを取得（`src/`）。取得済みのファイルは飛ばす。`python download.py 2025` で年度指定 |
 | `parse.py` | Excel を読み `cache/<年度>.pkl` にまとめる。cache のある年度は飛ばす（`python parse.py 2024` で読み直し） |
 | `build.py` | JSON を作る（`out/`）。`--compat` は R スクリプトの出力をそのまま再現（`out_compat/`） |
 | `compare.py` | `out/` と `live/`（公開中のコピー）を比べ、違いを数える。`--fetch` で公開中データを `live/` に取得 |
+| `icd.py` | 病名の一覧（`seed/icd.json`）を、厚労省の電子点数表と傷病名マスターから作る |
 | `seed.py` | 厚労省の表に無い補助データ（下の「seed」）を、公開中のデータから作る。初回だけ |
 | `dpc2.R` | もとの R スクリプト（Mac 用。参考） |
 
@@ -74,11 +75,15 @@ python data-pipeline/dpc/update.py
 |---|---|---|
 | `iryoken.json` | 市町村番号 → 市区町村名・二次医療圏 | `data/iryoken.xlsx` |
 | `logo.json` | 都道府県 → 県章の画像名 | `logo/` フォルダ |
-| `icd.json` | DPC6桁 → 含まれる病名（検索用） | bone.jp の ICD 対応表 ＋ 傷病名マスター |
+| `icd.json` | DPC6桁 → 含まれる病名（検索用）。`icd.py` が作る | bone.jp の ICD 対応表 ＋ 傷病名マスター |
 | `disease_name.json` | 病気の別名ページの一覧 | `export/disease_name_modified.tsv` |
 
-- DPC の分類は診療報酬改定（2年ごと。次は 2026年度分＝2028年公表）で変わる。新しい分類が出たら `build.py` が
-  「seed/icd.json に無い分類が n 件」と表示する（その分類の病名一覧は空欄になるだけで、ページは作られる）。`icd.json` に追記する。
+- `icd.json` は、厚生労働省の「診断群分類（DPC）電子点数表」（「４）ＩＣＤ」シート）と、診療報酬情報提供サービスの
+  「傷病名マスター」から作る（R では bone.jp から取っていたが、中身は電子点数表と同じ）。
+  電子点数表は診療報酬改定（2年ごと）で別のページになる。新しい改定が出たら `icd.py` の `PAGES` に1行足す
+  （2026年度改定までは登録済み）。集計の最新年度に合う版を自動で選ぶ。
+- R は4桁のコードどうしで突き合わせていたので、5桁のコード（部位つきの M コードなど）の病名が抜けていた。
+  `icd.py` は前方一致で拾うので、R の版より病名が増える。
 - `iryoken.json` に無い市町村番号の病院は、市区町村名・二次医療圏が空欄（null）になる（今の公開データでも 20 病院が空欄）。
 
 ## 病院の番号（URL）について

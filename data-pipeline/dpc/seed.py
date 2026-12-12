@@ -4,12 +4,11 @@
 作るもの: <STATJA_DATA_DIR>/dpc/seed/
     iryoken.json       市町村番号 -> 市区町村名・二次医療圏（R の data/iryoken.xlsx に相当）
     logo.json          都道府県 -> 県章の画像ファイル名（R の logo/ フォルダに相当）
-    icd.json           DPC6桁 -> 含まれる病名の一覧（R では bone.jp の ICD 対応表＋傷病名マスターから作っていた）
     disease_name.json  病気の別名ページの一覧（R の export/disease_name_modified.tsv に相当）
 元にするもの:
     <STATJA_DATA_DIR>/dpc/live/hospital3/*_ssg.json   （compare.py --fetch で取得した公開中データ）
-    リポジトリの public/comp/data/link/dpc_ssg_list2.json, dpc_alternative_path.json
-DPC の分類は診療報酬改定（2年ごと）で変わる。新しい分類が増えたら icd.json に追記する（無い分類は空欄で出力され、build.py が件数を表示する）。
+    リポジトリの public/comp/data/link/dpc_alternative_path.json
+病名の一覧（icd.json）は icd.py が厚生労働省のファイルから作る。
 """
 import glob
 import json
@@ -51,5 +50,4 @@ if __name__ == '__main__':
             logo[d['td_et']] = d['logo_url']
     save('iryoken.json', iryoken)
     save('logo.json', logo)
-    save('icd.json', {x['params']['did']: x['params']['icd'] for x in load(os.path.join(LINK, 'dpc_ssg_list2.json')) if isinstance(x['params']['icd'], str)})
     save('disease_name.json', [{k: x['params'][k] for k in ('dis', 'dcat', 'dext')} for x in load(os.path.join(LINK, 'dpc_alternative_path.json'))])

@@ -1,0 +1,37 @@
+# データ収集・更新の手順
+
+statja.com の各ランキングは、公的統計を手元で加工した JSON を Google Cloud Storage（バケット `statapi1`）に置き、サイトがそれを読む作りです。
+このフォルダには、ランキングごとの「元データ・加工スクリプト・出力先・更新手順」を置きます。
+
+## 一覧
+
+| ランキング | 元データ | 公表の頻度 | スクリプト | 出力先（`gs://statapi1/`） | 手順書 |
+|---|---|---|---|---|---|
+| 処方薬（`/ndb`） | 厚生労働省 NDBオープンデータ「処方薬」 | 年1回 | [ndb/prescription.R](ndb/prescription.R) | `shohou/` `prescription/` `path/path_ndb/` | [ndb/README.md](ndb/README.md) |
+| 医科診療行為（`/medical`） | NDBオープンデータ「医科診療行為」 | 年1回（第12回から月次も公表） | 未登録 | `medical*/` | 未作成 |
+| 特定健診（`/ndb/checkup`） | NDBオープンデータ「特定健診」 | 年1回 | 未登録 | 未確認 | 未作成 |
+| 病院・DPC（`/dpc` `/hospital` `/bed` など） | 厚生労働省 DPC導入の影響評価に係る調査 | 年1回 | 未登録 | `retable/` `hospital3/` ほか | 未作成 |
+| 都道府県（`/prefecture`） | e-Stat 社会・人口統計体系、作物統計 | 項目による | 未登録 | `pr2json2/` `pr2info/` `pr2cur/` `yasaijson/` | 未作成 |
+| 市区町村（`/city`） | e-Stat 社会・人口統計体系 | 項目による | 未登録 | `citjson2/` ほか | 未作成 |
+| 世界（`/world` `/country`） | 世界銀行ほか | 年1回 | 未登録 | `wo2/` `rn4/` ほか | 未作成 |
+| 人口ピラミッド（`/pyramid`） | 未確認 | 未確認 | 未登録 | 未確認 | 未作成 |
+
+「未登録」の行は、スクリプトを受け取りしだい、処方薬と同じ形（スクリプト本体と手順書）で追加します。
+
+## 更新状況の確かめ方
+
+1. サイトが今どの年度まで持っているかは、出力 JSON の `def.tmx`（最新年度）と、バケット上の更新日時で分かります。
+
+   ```bash
+   curl -s https://storage.googleapis.com/statapi1/shohou/sum_112_nai_gen_ssg.json | python -c "import sys,json; d=json.load(sys.stdin)['def']; print(d['tmn'], d['tmx'])"
+   gsutil ls -l gs://statapi1/shohou/sum_112_nai_gen_ssg.json
+   ```
+
+2. 元データの最新回は、各手順書に書いた公表ページで確かめます。
+3. 元データのほうが新しければ、手順書に沿って更新します。
+
+## 決まりごと
+
+- スクリプトに個人のフォルダ名や認証情報を書かない。場所は環境変数で渡す（このリポジトリは公開です）。
+- 元データ（xlsx・zip）と中間ファイル（`.r`）はリポジトリに入れない。
+- バケットへのアップロードは、出力を数件開いて年度と件数を確かめてから行う。

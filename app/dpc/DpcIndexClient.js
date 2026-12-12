@@ -24,21 +24,10 @@ o1.forEach((s) => {
   });
 });
 
-// Build data from DPC list
-var ct1 = array4[0].params.short_name;
-var rr1 = [];
-var oo1 = array4[0].params.short_name;
-var options1 = [oo1];
-array4.forEach((s, i1) => {
-  var ct2 = s.params.short_name;
-  ct1 = ct2;
-  rr1.push(s.params);
-  var oo2 = s.params.short_name;
-  if (oo1 != oo2) {
-    options1.push(s.params.short_name);
-  }
-  oo1 = oo2;
-});
+// Build data from DPC list（治療実績の合計が多い順）
+var rr1 = array4.map((s) => s.params).sort((a, b) => Number(b.kll) - Number(a.kll));
+// 診断分類の選択肢（データに出てくる順）
+var options1 = Array.from(new Set(array4.map((s) => s.params.nic).filter(Boolean)));
 
 ////////////////////////////////
 function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) {
@@ -72,22 +61,22 @@ fuzzyTextFilterFn.autoRemove = (val) => !val;
 const data1 = rr1;
 
 const columns1 = [
-  { Header: '都道府県', accessor: 'short_name' },
+  { Header: '診断分類', accessor: 'nic' },
   { Header: '病気名', accessor: 'di2' },
   {
     Header: '治療実績(件数)',
     columns: [
       { Header: '合計', accessor: 'kll' },
-      { Header: '手術あり', accessor: 'yes' },
-      { Header: '手術なし', accessor: 'non' },
+      { Header: '手術あり', accessor: 'kes' },
+      { Header: '手術なし', accessor: 'kon' },
     ],
   },
   {
     Header: '在院日数(日)',
     columns: [
       { Header: '合計', accessor: 'zll' },
-      { Header: '手術あり', accessor: 'yez' },
-      { Header: '手術なし', accessor: 'noz' },
+      { Header: '手術あり', accessor: 'zes' },
+      { Header: '手術なし', accessor: 'zon' },
     ],
   },
 ];
@@ -149,7 +138,7 @@ const DpcIndexClient = () => {
         }}
       >
         <option value=''>すべて</option>
-        {options2.map((option, i) => {
+        {options1.map((option, i) => {
           var aa1 = option;
           return (
             <option key={i} value={aa1}>
@@ -204,7 +193,7 @@ const DpcIndexClient = () => {
                             : ' 🔼'
                           : ''}
                       </span>
-                      <div>{column.Header == '都道府県' ? column.render('Filter') : null}</div>
+                      <div>{column.Header == '診断分類' ? column.render('Filter') : null}</div>
                     </th>
                     );
                   })}

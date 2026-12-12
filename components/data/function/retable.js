@@ -23,7 +23,6 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import index_data from '@/components/prefecture/index_data.json';
 import classes from '@/components/d3css/retable.module.css';
-import Search_dpc from '@/components/data/function/search_dpc';
 import Link from 'next/link';
 import { matchSorter } from 'match-sorter';
 import dynamic from 'next/dynamic';
@@ -688,8 +687,6 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           },
         ]}
       />
-
-      <Search_dpc />
     </Box>
   );
 };

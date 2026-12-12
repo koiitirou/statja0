@@ -5,6 +5,7 @@ import TrendChart, { seriesColor } from '@/components/data/function/trend_chart'
 import { Box } from '@mui/material';
 import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
+import Search_dpc from '@/components/data/function/search_dpc';
 import { KpiRow, Tag, fmtNum, LeadBox, YearTable, DpcAbout } from '@/components/ui';
 
 export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, nidName, otherPrefs, otherDiseases }) {
@@ -56,6 +57,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={breadcrumbItems} />
+        <Search_dpc />
         <h1 className='st-h1'>
           {ken}の{dis}の病院ランキング {year}【治療実績・在院日数】
         </h1>

@@ -17,12 +17,12 @@ export default function CityTownClient({ json1, town, array4 }) {
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: ref1.nam }]} />
+        <Box className='st-card st-searchtop'>
+          <Cit_windowed />
+        </Box>
         <Box className='st-card st-legacy'>
           <Cit_link ref1={ref1} json1={json1} array4={array4} ref2={ref2} />
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
-        </Box>
-        <Box className='st-card'>
-          <Cit_windowed />
         </Box>
       </Box>
     </Layout>

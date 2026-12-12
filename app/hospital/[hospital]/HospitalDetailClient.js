@@ -67,6 +67,7 @@ export default function HospitalDetailClient({ ssg2, hospital1 }) {
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '病院ランキング', href: '/hospital' }, { name: ssg2.def.hospital }]} />
+        <Search_dpc />
         <Typography variant='h1'>{title1}</Typography>
         <Box>
           {ssg2.def.td_name && <Tag>{ssg2.def.td_name}</Tag>}
@@ -101,8 +102,6 @@ export default function HospitalDetailClient({ ssg2, hospital1 }) {
             { title: 'よく見られている病院', note: 'アクセスの多い病院', links: popular, more: { href: '/bed', label: '病床数ランキングへ' } },
           ]}
         />
-
-        <Search_dpc />
       </Box>
     </Layout>
   );

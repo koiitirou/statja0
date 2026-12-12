@@ -1293,3 +1293,12 @@ table.st-wtable td:nth-child(4) > div > div:last-child > div {
   padding: 4px 10px;
   font: inherit;
 }
+
+/* ---- ページ上部の検索枠（中の部品が自分の枠を持つので、外側は枠なし） */
+.st-card.st-searchtop {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  margin-bottom: 12px;
+}

@@ -71,6 +71,9 @@ const VegetableClient = ({ ssg1: initialSsg1, yasai, insight, regions = {}, rela
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '都道府県ランキング', href: '/prefecture' }, { name: def.tl1 }]} />
+        <Box className='st-card st-searchtop'>
+          <Pr2_windowed />
+        </Box>
         <h1 className='st-h1'>{title1}</h1>
         <Box>
           {group && <Tag>{group.nam}</Tag>}
@@ -183,9 +186,6 @@ const VegetableClient = ({ ssg1: initialSsg1, yasai, insight, regions = {}, rela
             </Link>
           </Box>
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
-        </Box>
-        <Box className='st-card'>
-          <Pr2_windowed />
         </Box>
       </Box>
     </Layout>

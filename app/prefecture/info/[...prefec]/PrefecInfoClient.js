@@ -85,6 +85,9 @@ export default function PrefecInfoClient({ prefec, res2, ref3, pref1, neighbors 
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '都道府県ランキング', href: '/prefecture' }, { name: th_prefec.tln }]} />
+        <Box className='st-card st-searchtop'>
+          <Pr2_windowed />
+        </Box>
         <h1 className='st-h1'>{title1}</h1>
         <Box className='st-chips st-tabs'>
           {Object.keys(ref3).map((v, i) => (
@@ -180,9 +183,6 @@ export default function PrefecInfoClient({ prefec, res2, ref3, pref1, neighbors 
             ))}
           </Box>
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
-        </Box>
-        <Box className='st-card'>
-          <Pr2_windowed />
         </Box>
       </Box>
     </Layout>

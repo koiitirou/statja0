@@ -69,6 +69,9 @@ export default function CityCategoryClient({ ssg1, city }) {
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '市区町村ランキング', href: '/city' }, { name: ssg1.def.tl1 }]} />
+        <Box className='st-card st-searchtop'>
+          <Cit_windowed />
+        </Box>
         <h1 className='st-h1'>{title1}</h1>
         <Box>
           <Tag>市区町村</Tag>
@@ -80,10 +83,7 @@ export default function CityCategoryClient({ ssg1, city }) {
         <LeadBox id='point' title={`${ssg1.def.tmx}年の要点`} lines={lead} />
         <KpiRow items={kpiItems} />
         <Retable did1={did1} ssg1={ssg1} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} />
-        <Box className='st-card'>
-          <Cit_windowed />
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
-        </Box>
       </Box>
     </Layout>
   );

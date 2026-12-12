@@ -26,11 +26,11 @@ export default function PrefectureLnkClient({ json1, lnk, array4 }) {
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '都道府県ランキング', href: '/prefecture' }, { name: ref1.nam }]} />
-        <Pr2_link ref1={ref1} json1={json1} array4={array4_full} ref2={ref2} />
-        <Box className='st-card'>
+        <Box className='st-card st-searchtop'>
           <Pr2_windowed />
-          <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
         </Box>
+        <Pr2_link ref1={ref1} json1={json1} array4={array4_full} ref2={ref2} />
+          <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
       </Box>
     </Layout>
   );

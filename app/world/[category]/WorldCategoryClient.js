@@ -51,6 +51,9 @@ export default function WorldCategoryClient({
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '世界ランキング', href: '/world' }, { name: title1 }]} />
+        <Box className='st-card st-searchtop'>
+          <Windowed />
+        </Box>
         <h1 className='st-h1'>{title1}</h1>
         <Box>
           <Tag>世界</Tag>
@@ -69,9 +72,6 @@ export default function WorldCategoryClient({
           】
         </p>
         <Retable did1={did1} ssg1={ssg1} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} cls1={cls1} />
-        <Box className='st-card'>
-          <Windowed />
-        </Box>
       </Box>
     </Layout>
   );

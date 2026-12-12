@@ -84,6 +84,9 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '都道府県ランキング', href: '/prefecture' }, { name: def.tl1 }]} />
+        <Box className='st-card st-searchtop'>
+          <Pr2_windowed />
+        </Box>
         <h1 className='st-h1'>{title1}</h1>
         <Box>
           <Tag>{thisRef1.params.nam}</Tag>
@@ -160,9 +163,6 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
         <Box className='st-card' id='related'>
           <Related thisRef0={thisRef0} thisRef1={thisRef1} thisRelated={thisRelated} thisRef2={thisRef2} id={id} />
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
-        </Box>
-        <Box className='st-card'>
-          <Pr2_windowed />
         </Box>
       </Box>
     </Layout>

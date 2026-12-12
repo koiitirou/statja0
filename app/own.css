@@ -1239,3 +1239,15 @@ table.st-cur td.name {
     display: none;
   }
 }
+table.st-prank.wide td:nth-child(4) {
+  width: auto;
+  min-width: 150px;
+}
+table.st-prank.wide .st-vbar .track {
+  min-width: 44px;
+}
+@media (min-width: 1100px) {
+  .st-duo:has(table.st-prank.wide) {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+}

@@ -17,7 +17,7 @@ function rowsOf(d, y) {
     .sort((a, c) => a.rank - c.rank);
 }
 
-export function buildPrefInsight(d, regions = {}) {
+export function buildPrefInsight(d, regions = {}, opts = {}) {
   const def = d.def;
   const years = (def.tml || []).filter((y) => d.tab && d.tab[y]);
   const last = def.tmx;
@@ -37,7 +37,9 @@ export function buildPrefInsight(d, regions = {}) {
   };
   const st = stat(last);
   const useSum = st.sum != null;
-  const totalLabel = useSum ? `${n}都道府県の合計` : `${n}都道府県の平均`;
+  const totalLabel = opts.totalLabel || (useSum ? `${n}都道府県の合計` : `${n}都道府県の平均`);
+  // 年によって値のある都道府県の数が違うときは、順位の上げ下げは比べない
+  const sameCoverage = (y1, y2) => rowsOf(d, y1).length === rowsOf(d, y2).length;
   const totalOf = (y) => (useSum ? stat(y).sum : stat(y).mean);
 
   // ---- 最新年の要点
@@ -69,7 +71,7 @@ export function buildPrefInsight(d, regions = {}) {
     const above = rows.filter((r) => r.v > st.mean).length;
     s3.push(`${n}都道府県の平均は${b(val(st.mean))}で、平均を上回るのは${b(`${above}都道府県`)}です。`);
   }
-  if (useSum) s3.push(`合計は${val(st.sum)}です。`);
+  if (useSum && !opts.totalLabel) s3.push(`合計は${val(st.sum)}です。`);
   if (s3.length) lead.push(s3.join(''));
   if (n >= 40) {
     const tally = (list) => {
@@ -121,8 +123,9 @@ export function buildPrefInsight(d, regions = {}) {
     const up = [...moves].sort((a, c) => c.up - a.up)[0];
     const down = [...moves].sort((a, c) => a.up - c.up)[0];
     const s = [];
-    if (up && up.up > 0) s.push(`${prev}年から順位を最も上げたのは${link(up.name, up.sq)}（${up.from}位→${b(`${up.rank}位`)}）`);
-    if (down && down.up < 0) s.push(`最も下げたのは${link(down.name, down.sq)}（${down.from}位→${b(`${down.rank}位`)}）`);
+    if (!sameCoverage(prev, last)) moves.length = 0;
+    if (moves.length && up && up.up > 0) s.push(`${prev}年から順位を最も上げたのは${link(up.name, up.sq)}（${up.from}位→${b(`${up.rank}位`)}）`);
+    if (moves.length && down && down.up < 0) s.push(`最も下げたのは${link(down.name, down.sq)}（${down.from}位→${b(`${down.rank}位`)}）`);
     if (s.length) trend.push(s.join('、') + 'です。');
     else if (moves.length) trend.push(`${prev}年から${last}年にかけて、順位の入れ替わりはありませんでした。`);
     // 前回比
@@ -155,7 +158,9 @@ export function buildPrefInsight(d, regions = {}) {
       const g2 = [...growth].sort((a, c) => a.g - c.g)[0];
       if (g1.g !== g2.g)
         trend.push(
-          `${first}年と比べて最も伸びたのは${link(g1.name, g1.sq)}（${signed(g1.g)}）、最も${g2.g < 0 ? '減った' : '伸びが小さかった'}のは${link(g2.name, g2.sq)}（${signed(g2.g)}）です。`,
+          g1.g > 0
+            ? `${first}年と比べて最も伸びたのは${link(g1.name, g1.sq)}（${signed(g1.g)}）、最も${g2.g < 0 ? '減った' : '伸びが小さかった'}のは${link(g2.name, g2.sq)}（${signed(g2.g)}）です。`
+            : `${first}年と比べると、値のあるすべての都道府県で減っています。減り方が最も小さいのは${link(g1.name, g1.sq)}（${signed(g1.g)}）、最も大きいのは${link(g2.name, g2.sq)}（${signed(g2.g)}）です。`,
         );
     }
     // 最大・最小の年
@@ -184,8 +189,35 @@ export function buildPrefInsight(d, regions = {}) {
     span: `${first}〜${last}年`,
     lead,
     trend,
-    totalLabel: useSum ? '合計' : '平均',
+    totalLabel: opts.shortLabel || (useSum ? '合計' : '平均'),
     yearRows,
     kpi: { top, bottom, mean: st.mean, sum: st.sum, median: st.median, n },
+  };
+}
+
+/** 野菜・果物のデータを、都道府県ランキングと同じ形にそろえる（値は変えず、形だけ合わせる） */
+export function normalizeYasai(j, ref1 = {}) {
+  const name = (sq) => (ref1[sq] ? ref1[sq].tln : sq);
+  const tab = {};
+  const val = {};
+  const years = Object.keys(j.tab);
+  years.forEach((y) => {
+    const t = j.tab[y];
+    const head = t.columns && t.columns[0] && t.columns[0].columns ? t.columns[0].columns : [];
+    tab[y] = {
+      columns: head,
+      data: t.data.map((r) => ({ ...r, p: [name(r.p), r.p] })),
+    };
+    val[y] = { mn: t.def ? t.def.mn : '', sv: t.def ? t.def.sv : '', md: t.def ? t.def.md : '' };
+  });
+  const ref = {};
+  Object.keys(ref1).forEach((sq) => (ref[sq] = { td_sq: sq, td_name: ref1[sq].tln, short_name: ref1[sq].tsh }));
+  const tml = (j.def.tml || []).filter((y) => tab[y]);
+  return {
+    def: { ...j.def, name: j.def.tl1, tl1: `${j.def.tl1}収穫量`, ut1: j.def.ut0, tml },
+    tab,
+    val,
+    ref,
+    lin: j.lin ? { data: tml.map((y) => ({ y, 全国: val[y].sv === '' ? null : val[y].sv, 平均: val[y].mn === '' ? null : val[y].mn })) } : undefined,
   };
 }

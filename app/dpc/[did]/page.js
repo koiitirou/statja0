@@ -1,7 +1,7 @@
 import { server } from '@/components/config';
 import DpcDidClient from './DpcDidClient';
 import JsonLd from '@/components/JsonLd';
-import { buildDpcInsight } from '@/components/data/function/dpc_insight';
+import { buildDpcInsight, plainText } from '@/components/data/function/dpc_insight';
 import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
 
 export const dynamic = 'force-static';
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }) {
   let desc = `全国都道府県の${tDis}の病院ランキングです。治療実績（入院患者数、症例数）・手術件数・在院日数の推移を比較。`;
   try {
     const ins = buildDpcInsight(ssg1, null);
-    if (ins && ins.lead.length) desc = `${ins.lead[0]}${ins.lead[ins.lead.length - 1].split('。')[0]}。病院別・都道府県別のランキングと年度推移を掲載。`;
+    if (ins && ins.lead.length) desc = plainText(`${ins.lead[0]}${ins.lead[ins.lead.length - 1].split('。')[0]}。病院別・都道府県別のランキングと年度推移を掲載。`);
   } catch (e) {}
   return {
     title: `${tDis}の病院ランキング【入院数、手術件数】`,
@@ -111,7 +111,7 @@ export default async function DpcDidPage({ params }) {
     '@type': 'Dataset',
     name: `${tDis}の病院ランキング`,
     description: insight
-      ? `${insight.lead.join('')}厚生労働省のDPCオープンデータをもとに集計しています。`
+      ? `${plainText(insight.lead.join(''))}厚生労働省のDPCオープンデータをもとに集計しています。`
       : `全国都道府県の${tDis}の病院ランキングです。治療実績（入院患者数、症例数）・手術件数・在院日数の推移を比較。DPCオープンデータをもとに集計しています。`,
     temporalCoverage: `${ssg1.definition.time_min1}/${ssg1.definition.time_max1}`,
     spatialCoverage: '日本',

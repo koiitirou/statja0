@@ -654,3 +654,17 @@ table.st-mini th:nth-child(4):not(:last-child) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.st-lead strong,
+.st-insight strong {
+  font-weight: 700;
+  color: #111827;
+  background: linear-gradient(transparent 62%, #dfe5ff 62%);
+}
+.st-lead a.st-hosp,
+.st-insight a.st-hosp {
+  font-weight: 700;
+  color: #23389c;
+}
+.st-insight .st-lead {
+  margin: 0 0 10px;
+}

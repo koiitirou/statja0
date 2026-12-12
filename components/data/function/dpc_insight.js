@@ -34,29 +34,36 @@ export function buildDpcInsight(ssg1, all) {
   const now = yearStats(ssg1);
   if (!now || !now.total || !rows.length) return null;
 
-  // ---- 1. 冒頭の要約
+  // 文中の記法： **強調** と [[病院名|病院ID]]（強調＋病院ページへのリンク）
+  const b = (t) => `**${t}**`;
+  const hosp = (r) => `[[${cleanName(r.hkj[0])}|${r.hkj[1]}]]（${r.pre}）`;
+
+  // ---- 1. 年度の要点
   const lead = [];
   lead.push(
-    `${year}年度に「${dis}」の入院治療の実績が公表されている病院は${f(now.hospitals)}病院で、治療実績は全国で合計${f(now.total)}件でした。`,
+    `${year}年度に「${dis}」の入院治療の実績が公表されている病院は${b(f(now.hospitals) + '病院')}で、治療実績は全国で合計${b(f(now.total) + '件')}でした。`,
   );
   const withOp = now.total - (now.non || 0);
   const opShare = Number(pct(withOp, now.total));
   if (now.non > 0 && withOp > 0) {
-    const tail = now.stay != null ? `平均在院日数は${now.stay}日です。` : '';
+    const tail = now.stay != null ? `平均在院日数は${b(now.stay + '日')}です。` : '';
     if (opShare >= 90) {
-      lead.push(`このうち手術ありが${f(withOp)}件（${opShare}%）で、ほとんどが手術を伴う入院です。${tail}`);
+      lead.push(`このうち手術ありが${f(withOp)}件（${b(opShare + '%')}）で、ほとんどが手術を伴う入院です。${tail}`);
     } else if (opShare <= 10) {
-      lead.push(`手術なしが${f(now.non)}件（${pct(now.non, now.total)}%）で、大半が手術を伴わない入院です。${tail}`);
+      lead.push(`手術なしが${f(now.non)}件（${b(pct(now.non, now.total) + '%')}）で、大半が手術を伴わない入院です。${tail}`);
     } else {
-      lead.push(`内訳は手術ありが${f(withOp)}件（${opShare}%）、手術なしが${f(now.non)}件（${pct(now.non, now.total)}%）です。${tail}`);
+      lead.push(`内訳は手術ありが${f(withOp)}件（${b(opShare + '%')}）、手術なしが${f(now.non)}件（${pct(now.non, now.total)}%）です。${tail}`);
     }
   } else if (now.stay != null) {
-    lead.push(`平均在院日数は${now.stay}日です。`);
+    lead.push(`平均在院日数は${b(now.stay + '日')}です。`);
   }
-  const top = rows[0];
-  const topN = num(top.kll);
-  if (topN) {
-    let s = `治療実績が最も多いのは${cleanName(top.hkj[0])}（${top.pre}）の${f(topN)}件で、全国の${pct(topN, now.total)}%にあたります。`;
+  const ranked = rows.slice(0, 3).filter((r) => num(r.kll));
+  if (ranked.length) {
+    const label = ['1位', '2位', '3位'];
+    const parts = ranked.map((r, i) => `${label[i]}は${hosp(r)}の${b(f(num(r.kll)) + '件')}`);
+    let s = `治療実績の${parts.join('、')}でした。`;
+    const topN = num(ranked[0].kll);
+    s += `1位の病院は全国の${pct(topN, now.total)}%にあたります。`;
     if (rows.length >= 30) {
       const top10 = rows.slice(0, 10).reduce((a, r) => a + (num(r.kll) || 0), 0);
       s += `上位10病院の合計は${f(top10)}件（${pct(top10, now.total)}%）です。`;
@@ -64,7 +71,7 @@ export function buildDpcInsight(ssg1, all) {
     lead.push(s);
   }
 
-  // ---- 2. 年度推移
+  // ---- 2. 推移の要点（どの年度からどの年度の話かを必ず書く）
   let trend = null;
   if (all && typeof all === 'object') {
     const years = Object.keys(all)
@@ -75,33 +82,44 @@ export function buildDpcInsight(ssg1, all) {
       .filter((r) => r.total);
     if (list.length >= 2) {
       const a = list[0];
-      const b = list[list.length - 1];
+      const z = list[list.length - 1];
+      const span = `${a.year}〜${z.year}年度`;
       const text = [];
-      const r = rate(a.total, b.total);
+      const r = rate(a.total, z.total);
       text.push(
-        `${dis}の治療実績は、${a.year}年度の${f(a.total)}件から${b.year}年度の${f(b.total)}件へ、${signed(r)}となりました。`,
+        `${dis}の全国の治療実績は、${a.year}年度の${b(f(a.total) + '件')}から${z.year}年度の${b(f(z.total) + '件')}へ、${list.length - 1}年間で${b(signed(r))}となりました。`,
       );
       const peak = list.reduce((m, x) => (x.total > m.total ? x : m), list[0]);
-      if (peak.year !== b.year && peak.year !== a.year) {
-        text.push(`最も多かったのは${peak.year}年度の${f(peak.total)}件です。`);
-      } else if (peak.year === b.year && list.length >= 3) {
-        text.push(`${b.year}年度はこの期間で最も多い件数です。`);
+      const low = list.reduce((m, x) => (x.total < m.total ? x : m), list[0]);
+      text.push(
+        `${span}のうち、最も多かったのは${peak.year}年度の${f(peak.total)}件、最も少なかったのは${low.year}年度の${f(low.total)}件です。`,
+      );
+      // 前年度からの変化が最も大きかった年
+      let big = null;
+      for (let i = 1; i < list.length; i++) {
+        const d = rate(list[i - 1].total, list[i].total);
+        if (!big || Math.abs(d) > Math.abs(big.d)) big = { d, from: list[i - 1], to: list[i] };
       }
-      const y19 = list.find((x) => x.year === '2019');
-      const y20 = list.find((x) => x.year === '2020');
-      if (y19 && y20) {
-        const d = rate(y19.total, y20.total);
-        if (Math.abs(d) >= 5) text.push(`2020年度は前年度から${signed(d)}でした。`);
+      if (big && Math.abs(big.d) >= 5) {
+        text.push(
+          `前年度からの変化が最も大きかったのは${big.to.year}年度で、${big.from.year}年度の${f(big.from.total)}件から${f(big.to.total)}件へ${b(signed(big.d))}でした。`,
+        );
       }
-      if (a.stay != null && b.stay != null) {
-        const diff = Math.round((b.stay - a.stay) * 10) / 10;
-        if (diff === 0) text.push(`平均在院日数は${a.year}年度・${b.year}年度とも${b.stay}日で変わっていません。`);
+      if (list.length >= 3) {
+        const prev = list[list.length - 2];
+        const d = rate(prev.total, z.total);
+        text.push(`直近では、${prev.year}年度の${f(prev.total)}件から${z.year}年度の${f(z.total)}件へ${signed(d)}です。`);
+      }
+      if (a.stay != null && z.stay != null) {
+        const diff = Math.round((z.stay - a.stay) * 10) / 10;
+        if (diff === 0) text.push(`平均在院日数は、${a.year}年度・${z.year}年度とも${z.stay}日で変わっていません。`);
         else
           text.push(
-            `平均在院日数は${a.stay}日から${b.stay}日へ、${Math.abs(diff).toFixed(1)}日${diff < 0 ? '短く' : '長く'}なりました。`,
+            `平均在院日数は、${a.year}年度の${a.stay}日から${z.year}年度の${b(z.stay + '日')}へ、${Math.abs(diff).toFixed(1)}日${diff < 0 ? '短く' : '長く'}なりました。`,
           );
       }
       trend = {
+        span,
         text,
         rows: list.map((x, i) => ({
           year: x.year,
@@ -137,7 +155,7 @@ export function buildDpcInsight(ssg1, all) {
   if (prefRows.length >= 3) {
     const t3 = prefRows.slice(0, 3);
     prefText.push(
-      `都道府県別に掲載病院の治療実績を合計すると、最も多いのは${t3[0].pre}の${f(t3[0].total)}件（${t3[0].hospitals}病院）で、${t3[1].pre}の${f(t3[1].total)}件（${t3[1].hospitals}病院）、${t3[2].pre}の${f(t3[2].total)}件（${t3[2].hospitals}病院）が続きます。`,
+      `都道府県別に掲載病院の治療実績を合計すると、最も多いのは${b(t3[0].pre)}の${b(f(t3[0].total) + '件')}（${t3[0].hospitals}病院）で、${t3[1].pre}の${f(t3[1].total)}件（${t3[1].hospitals}病院）、${t3[2].pre}の${f(t3[2].total)}件（${t3[2].hospitals}病院）が続きます。`,
     );
     const t3sum = t3.reduce((a, p) => a + p.total, 0);
     prefText.push(
@@ -146,4 +164,11 @@ export function buildDpcInsight(ssg1, all) {
   }
 
   return { dis, year, lead, trend, pref: { text: prefText, rows: prefRows, listed } };
+}
+
+// 記法を外した素の文（meta description・構造化データ用）
+export function plainText(t) {
+  return String(t)
+    .replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, '$1')
+    .replace(/\*\*/g, '');
 }

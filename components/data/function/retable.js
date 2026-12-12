@@ -109,6 +109,23 @@ function fuzzyTextFilterFn(rows, id, filterValue) {
 // Let the table remove the filter if the string is empty
 fuzzyTextFilterFn.autoRemove = (val) => !val;
 
+// 説明文の記法（**強調**、[[病院名|ID]]）を要素にする
+const rich = (t) =>
+  String(t)
+    .split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\])/)
+    .map((seg, i) => {
+      if (seg.startsWith('**')) return <strong key={i}>{seg.slice(2, -2)}</strong>;
+      if (seg.startsWith('[[')) {
+        const [name, id] = seg.slice(2, -2).split('|');
+        return (
+          <Link key={i} prefetch={false} href={'/hospital/' + id} className='st-hosp'>
+            {name}
+          </Link>
+        );
+      }
+      return seg;
+    });
+
 //////////////////////////
 ////////////////App ()
 const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArray, icdis, insight }) => {
@@ -364,16 +381,18 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
         <Tag>{ssg1.definition.nid_name}</Tag>
         <Tag tone='grey'>DPC {ssg1.definition.did}</Tag>
       </Box>
-      <Typography variant='body1' sx={{ color: tokens.body, fontSize: '0.92rem' }}>
-        {description1}
-      </Typography>
+      {!(insight && insight.lead.length > 0) && (
+        <Typography variant='body1' sx={{ color: tokens.body, fontSize: '0.92rem' }}>
+          {description1}
+        </Typography>
+      )}
       {insight && insight.lead.length > 0 && (
         <Box className='st-lead' id='point'>
           <Typography component='h2' className='st-lead-title'>
             {insight.year}年度の要点
           </Typography>
           {insight.lead.map((t, i) => (
-            <p key={i}>{t}</p>
+            <p key={i}>{rich(t)}</p>
           ))}
         </Box>
       )}
@@ -408,9 +427,14 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           />
           {insight && insight.trend && (
             <Box className='st-insight'>
-              {insight.trend.text.map((t, i) => (
-                <p key={i}>{t}</p>
-              ))}
+              <Box className='st-lead' id='trend-point'>
+                <Typography component='h3' className='st-lead-title'>
+                  推移の要点（{insight.trend.span}）
+                </Typography>
+                {insight.trend.text.map((t, i) => (
+                  <p key={i}>{rich(t)}</p>
+                ))}
+              </Box>
               <Box sx={{ overflowX: 'auto' }}>
                 <table className='st-mini'>
                   <caption>{insight.dis}の年度別の治療実績（全国）</caption>
@@ -567,7 +591,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           </Typography>
           <Box className='st-insight'>
             {insight.pref.text.map((t, i) => (
-              <p key={i}>{t}</p>
+              <p key={i}>{rich(t)}</p>
             ))}
             <Box sx={{ overflowX: 'auto' }}>
               <table className='st-mini'>

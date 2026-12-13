@@ -4,7 +4,7 @@
 // ページは作られるときにこの JSON を1つ読むだけにする（全年度データはサーバー側で読まない）。
 // 入力：このPCのデータ置き場（STATJA_DATA_DIR、既定 C:/Folder/statja-data）
 //   dpc/out/retable/<did>_ssg.json, <did>_all.json
-//   prefecture/live/pr2json2/<id>_int.json, prefecture/live/yasaijson/<id>_int.json
+//   prefecture/out/pr2json2/<id>_int.json（無ければ live）, prefecture/live/yasaijson/<id>_int.json
 // 出力：<置き場>/insight/out/insight/{dpc,dpc_pref,pref,yasai}/*.json → gs://statapi1/insight/ へアップロード
 // データ（DPC・都道府県・野菜）を更新したら実行し直す。
 import fs from 'fs';
@@ -77,7 +77,9 @@ if (!only || only === 'dpc') {
 }
 
 if (!only || only === 'pref') {
-  const dir = path.join(DATA, 'prefecture', 'live', 'pr2json2');
+  // 作り直したデータ（out）があればそれを使う。無ければ公開中の控え（live）
+  const outDir = path.join(DATA, 'prefecture', 'out', 'pr2json2');
+  const dir = fs.existsSync(outDir) ? outDir : path.join(DATA, 'prefecture', 'live', 'pr2json2');
   count.pref = 0;
   for (const s of pr2_path.path) {
     const id = s.params.id;

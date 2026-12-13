@@ -74,6 +74,8 @@ export default async function CategoryPage({ params }) {
     notFound();
   }
   const ssg1 = await res.json();
+  // 年が1つだけの項目は、古いデータだと年の一覧が配列でなく文字になっている
+  if (ssg1.def && !Array.isArray(ssg1.def.tml)) ssg1.def.tml = [ssg1.def.tml];
 
   const insight = await getInsight(`pref/${id}`);
 

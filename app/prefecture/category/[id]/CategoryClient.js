@@ -16,9 +16,10 @@ const fmt = (v) => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).
 
 export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRef1, thisRef2, thisRelated, insight, regions = {} }) {
   var marks = [];
-  for (let i = 0; i < initialSsg1.def.tml.length; i++) {
+  const tml0 = Array.isArray(initialSsg1.def.tml) ? initialSsg1.def.tml : [initialSsg1.def.tml];
+  for (let i = 0; i < tml0.length; i++) {
     var thisYear = {};
-    thisYear['value'] = Number(initialSsg1.def.tml[i]);
+    thisYear['value'] = Number(tml0[i]);
     marks.push(thisYear);
   }
 
@@ -33,6 +34,8 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
   useEffect(() => {
     if (!isfetch) {
       json(`${server}/pr2json2/${id}_int.json`).then((collection) => {
+        // 年が1つだけの項目は、古いデータだと年の一覧が配列でなく文字になっている
+        if (collection.def && !Array.isArray(collection.def.tml)) collection.def.tml = [collection.def.tml];
         setSsg1(collection);
       });
       setIsfetch(true);

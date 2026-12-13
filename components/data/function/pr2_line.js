@@ -52,7 +52,7 @@ const LineChart1 = ({ ssg1, isfetch, graphList }) => {
         setChartData(ssg1.lin.data);
       } else {
         var child1 = [];
-        ssg1.def.tml.forEach((v0, i0) => {
+        (Array.isArray(ssg1.def.tml) ? ssg1.def.tml : [ssg1.def.tml]).forEach((v0, i0) => {
           var child2 = {};
           child2['y'] = v0;
           ssg1.tab[v0].data.forEach((v1, i1) => {

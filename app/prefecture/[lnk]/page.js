@@ -36,13 +36,13 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export const revalidate = 86400;
+export const revalidate = false; // 作り直さない（データ更新時はデプロイで反映）
 export const dynamicParams = true;
 
 export default async function PrefectureLnkPage({ params }) {
   const { lnk } = await params;
 
-  const res1 = await fetch(`${server}/pr2cur/${lnk}.json`, { next: { revalidate: 86400 } });
+  const res1 = await fetch(`${server}/pr2cur/${lnk}.json`, { next: { revalidate: false } });
   const json1 = await res1.json();
 
   return (

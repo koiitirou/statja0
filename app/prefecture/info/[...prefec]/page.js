@@ -57,7 +57,7 @@ export default async function PrefecInfoPage({ params }) {
   let res2 = [];
   try {
     const res1 = await fetch(`${server}/pr2info/${prefec[0]}_${prefec[1]}.json`, {
-      next: { revalidate: 86400 },
+      next: { revalidate: false },
     });
     if (res1.ok) {
       res2 = await res1.json();

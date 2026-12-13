@@ -32,13 +32,13 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export const revalidate = 86400;
+export const revalidate = false; // 作り直さない（データ更新時はデプロイで反映）
 export const dynamicParams = true;
 
 export default async function CityTownPage({ params }) {
   const { town } = await params;
 
-  const res1 = await fetch(`${server}/citcur/${town}.json`, { next: { revalidate: 86400 } });
+  const res1 = await fetch(`${server}/citcur/${town}.json`, { next: { revalidate: false } });
   const json1 = await res1.json();
 
   return <CityTownClient json1={json1} town={town} array4={array4} />;

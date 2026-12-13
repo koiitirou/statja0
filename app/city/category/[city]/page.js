@@ -9,7 +9,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { city } = await params;
-  const res = await fetch(`${server}/citjson2/${city}_ssg.json`, { next: { revalidate: 3600 } });
+  const res = await fetch(`${server}/citjson2/${city}_ssg.json`, { next: { revalidate: false } });
   if (!res.ok) {
     return { title: '市区町村ランキング' };
   }
@@ -35,13 +35,13 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export const revalidate = 3600;
+export const revalidate = false; // 作り直さない（データ更新時はデプロイで反映）
 export const dynamicParams = true;
 
 export default async function CityCategoryPage({ params }) {
   const { city } = await params;
 
-  const res = await fetch(`${server}/citjson2/${city}_ssg.json`, { next: { revalidate: 3600 } });
+  const res = await fetch(`${server}/citjson2/${city}_ssg.json`, { next: { revalidate: false } });
   if (!res.ok) {
     notFound();
   }

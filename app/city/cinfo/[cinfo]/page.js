@@ -28,7 +28,7 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export const revalidate = 86400;
+export const revalidate = false; // 作り直さない（データ更新時はデプロイで反映）
 export const dynamicParams = true;
 
 export default async function CityInfoPage({ params }) {
@@ -36,7 +36,7 @@ export default async function CityInfoPage({ params }) {
 
   let res2 = [];
   try {
-    const res1 = await fetch(`${server}/citinf2/${cinfo}.json`, { next: { revalidate: 86400 } });
+    const res1 = await fetch(`${server}/citinf2/${cinfo}.json`, { next: { revalidate: false } });
     if (!res1.ok) {
       notFound();
     }

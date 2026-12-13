@@ -15,7 +15,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const res = await fetch(`${server}/pr2json2/${id}_ssg.json`, { next: { revalidate: 3600 } });
+  const res = await fetch(`${server}/pr2json2/${id}_ssg.json`, { next: { revalidate: false } });
   if (!res.ok) {
     return { title: '都道府県ランキング' };
   }
@@ -54,13 +54,13 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export const revalidate = 3600;
+export const revalidate = false; // 作り直さない（データ更新時はデプロイで反映）
 export const dynamicParams = true;
 
 export default async function CategoryPage({ params }) {
   const { id } = await params;
 
-  const res = await fetch(`${server}/pr2json2/${id}_ssg.json`, { next: { revalidate: 3600 } });
+  const res = await fetch(`${server}/pr2json2/${id}_ssg.json`, { next: { revalidate: false } });
   if (!res.ok) {
     notFound();
   }
@@ -69,7 +69,7 @@ export default async function CategoryPage({ params }) {
   // 要点の文章は全年度のデータから作る（取れないときは要点なしで表示）
   let insight = null;
   try {
-    const resAll = await fetch(`${server}/pr2json2/${id}_int.json`, { next: { revalidate: 3600 } });
+    const resAll = await fetch(`${server}/pr2json2/${id}_int.json`, { next: { revalidate: false } });
     if (resAll.ok) insight = buildPrefInsight(await resAll.json(), regions);
   } catch (e) {
     insight = null;

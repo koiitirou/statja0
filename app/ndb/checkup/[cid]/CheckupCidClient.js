@@ -1,6 +1,8 @@
 'use client';
 import { Layout } from '@/components/layout';
+import { useEffect, useState } from 'react';
 import { Box } from '@mui/material';
+import { server } from '@/components/config';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -15,23 +17,31 @@ const Kubun = dynamic(() => import('@/components/data/function/checkup_table').t
 const SEX_COLORS = { f: '#e25c7a', m: '#257de0' };
 const signed = (d, digits) => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(digits);
 
-export default function CheckupCidClient({ cid, ssg1, ssg2, breadcrumbItems }) {
+export default function CheckupCidClient({ cid, ssg1, breadcrumbItems }) {
   const name = ssg1.def.i_0;
   const unit = ssg1.def.unt;
-  const years = ssg1.dat;
-  const last = years[years.length - 1];
-  const prev = years.length > 1 ? years[years.length - 2] : null;
+  const last = ssg1.last;
   const nat = last.yal.find((r) => r.p == 's00');
-  const natPrev = prev ? prev.yal.find((r) => r.p == 's00') : null;
+  const natPrev = ssg1.prev;
+  // 全年度のデータ（年度を選ぶ表に使う）はブラウザで読み込む
+  const [full, setFull] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setFull(null);
+    const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : null));
+    Promise.all([get(`${server}/ph2/${cid}_mean.json`), get(`${server}/kub/${cid}_kubun.json`)])
+      .then(([a, b]) => alive && a && b && setFull({ ssg1: a, ssg2: b }))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [cid]);
   const digits = (String(nat.f8).split('.')[1] || '').length;
   const prefs = last.yal.filter((r) => r.p != 's00' && !isNaN(Number(r.f8)) && !isNaN(Number(r.m8)));
   const top = (k, dir) => prefs.reduce((a, b) => ((Number(b[k]) - Number(a[k])) * dir > 0 ? b : a));
   const fHi = top('f8', 1), fLo = top('f8', -1), mHi = top('m8', 1), mLo = top('m8', -1);
   const pn = (r) => ref1[r.p].tln;
-  const trend = years.map((y) => {
-    const r = y.yal.find((x) => x.p == 's00');
-    return { year: String(y.yrs), f: Number(r.f8), m: Number(r.m8) };
-  });
+  const trend = ssg1.trend;
   const lines = [
     `${last.yrs}年度の特定健診（40〜74歳）で、${name}の全国平均は女性 ${nat.f8}${unit}、男性 ${nat.m8}${unit}でした。`,
     natPrev
@@ -66,7 +76,7 @@ export default function CheckupCidClient({ cid, ssg1, ssg2, breadcrumbItems }) {
           ]}
         />
         <Box className='st-card' sx={{ mt: 2 }}>
-          <h2 className='st-h2'>{name}の全国平均の推移 {years[0].yrs}〜{last.yrs}（合計・性別）</h2>
+          <h2 className='st-h2'>{name}の全国平均の推移 {ssg1.yrs[0]}〜{last.yrs}（合計・性別）</h2>
           <p className='st-ck-note'>40〜74歳の合計　単位：{unit}</p>
           <TrendChart
             data={trend}
@@ -76,10 +86,10 @@ export default function CheckupCidClient({ cid, ssg1, ssg2, breadcrumbItems }) {
           />
         </Box>
         <Box className='st-card st-ck-detail'>
-          <Checkup ssg1={ssg1} ssg2={ssg2} />
+          {full ? <Checkup ssg1={full.ssg1} ssg2={full.ssg2} /> : <p className='st-ck-note'>表を読み込んでいます…</p>}
         </Box>
         <Box className='st-card st-ck-detail'>
-          <Kubun props={{ ssg1, ssg2 }} />
+          {full ? <Kubun props={{ ssg1: full.ssg1, ssg2: full.ssg2 }} /> : <p className='st-ck-note'>表を読み込んでいます…</p>}
           <p className='st-source'>出典：厚生労働省 NDBオープンデータ（特定健診）</p>
         </Box>
       </Box>

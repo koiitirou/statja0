@@ -46,3 +46,13 @@ DPC・都道府県・野菜のデータを更新したら、作り直してア�
 node scripts/build-insights.mjs
 gsutil -m -q cp -r "C:/Folder/statja-data/insight/out/insight" gs://statapi1/
 ```
+
+## 特定健診の最新年度ファイル
+
+特定健診の個別ページは、作られるときに最新年度だけの `ph2/<項目>_ssg.json` を読む（全年度の表はブラウザが取りにいく）。
+`ph2/*_mean.json` を更新したら作り直してアップロードする。
+
+```bash
+node scripts/build-checkup-ssg.mjs
+gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z C:/Folder/statja-data/checkup/out/ph2/*_ssg.json gs://statapi1/ph2/
+```

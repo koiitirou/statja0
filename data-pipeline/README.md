@@ -8,7 +8,7 @@ statja.com の各ランキングは、公的統計を手元で加工した JSON 
 | ランキング | 元データ | 公表の頻度 | スクリプト | 出力先（`gs://statapi1/`） | 手順書 |
 |---|---|---|---|---|---|
 | 処方薬（`/ndb`） | 厚生労働省 NDBオープンデータ「処方薬」 | 年1回 | [ndb/update.py](ndb/update.py) | `shohou/` `prescription/` `path/path_ndb/` | [ndb/README.md](ndb/README.md) |
-| 医科診療行為（`/medical`） | NDBオープンデータ「医科診療行為」 | 年1回（第12回から月次も公表） | 未登録 | `medical*/` | 未作成 |
+| 医科診療行為（`/medical`） | NDBオープンデータ「医科診療行為」 | 年1回（第12回から月次も公表） | [medical/update.py](medical/update.py) | `medical/` `medical_ts/` `medical_month/` `medical_pr2/` `medical_pt/` `medical_cat/` `medical_sub/` `medical_tree/`（一覧はリポジトリ `components/path_ndb/medical_path.json`） | [medical/README.md](medical/README.md) |
 | 特定健診（`/ndb/checkup`） | NDBオープンデータ「特定健診（検査）」 | 年1回 | [checkup/update.py](checkup/update.py) | `ph2/` `kub/`（全国平均はリポジトリ `components/mdc/exp/summary_mean.json`） | [checkup/README.md](checkup/README.md) |
 | 病院・DPC（`/dpc` `/hospital` `/bed` `/patient` `/zaiin`） | 厚生労働省 DPC導入の影響評価に係る調査「退院患者調査」 | 年1回（例年3月下旬） | [dpc/update.py](dpc/update.py) | `retable/` `hospital3/` `rank/`（一覧はリポジトリ `public/comp/data/link/`） | [dpc/README.md](dpc/README.md) |
 | 都道府県（`/prefecture`） | e-Stat 社会・人口統計体系、作物統計 | 項目による | 未登録 | `pr2json2/` `pr2info/` `pr2cur/` `yasaijson/` | 未作成 |

@@ -83,7 +83,7 @@ python data-pipeline/medical/update.py
 2. アップロードする（公開中の `gs://statapi1/` を上書きする）。
 
    ```bash
-   for d in medical medical_ts medical_month medical_pr2 medical_pt medical_cat medical_sub medical_tree; do gsutil -m -q cp "C:/Folder/statja-data/medical/out/$d/*.json" gs://statapi1/$d/; done
+   for d in medical medical_ts medical_month medical_pr2 medical_pt medical_cat medical_sub medical_tree; do gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/medical/out/$d/*.json" gs://statapi1/$d/; done
    ```
 
 3. 一覧をリポジトリに入れ、コミットして `main` に反映する。

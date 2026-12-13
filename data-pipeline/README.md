@@ -44,7 +44,7 @@ DPC・都道府県・野菜のデータを更新したら、作り直してア�
 
 ```bash
 node scripts/build-insights.mjs
-gsutil -m -q cp -r "C:/Folder/statja-data/insight/out/insight" gs://statapi1/
+gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -r -Z "C:/Folder/statja-data/insight/out/insight" gs://statapi1/
 ```
 
 ## 特定健診の最新年度ファイル
@@ -56,3 +56,8 @@ gsutil -m -q cp -r "C:/Folder/statja-data/insight/out/insight" gs://statapi1/
 node scripts/build-checkup-ssg.mjs
 gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z C:/Folder/statja-data/checkup/out/ph2/*_ssg.json gs://statapi1/ph2/
 ```
+
+## アップロードの決まり
+
+バケットの JSON は圧縮した形で置く（`cp -Z`。転送量が8割ほど減る）。キャッシュの指定（`-h "Cache-Control:public, max-age=3600"`）も必ず付ける。
+各手順書のアップロードのコマンドはこの形になっている。ファイル名と中身は変わらないので、ページ側の変更は要らない。

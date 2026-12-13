@@ -103,9 +103,9 @@ python data-pipeline/dpc/update.py
 2. アップロードする（公開中の `gs://statapi1/` を上書きする）。
 
    ```bash
-   gsutil -m -q cp "C:/Folder/statja-data/dpc/out/retable/*.json"   gs://statapi1/retable/
-   gsutil -m -q cp "C:/Folder/statja-data/dpc/out/hospital3/*.json" gs://statapi1/hospital3/
-   gsutil -m -q cp "C:/Folder/statja-data/dpc/out/rank/*.json"      gs://statapi1/rank/
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/dpc/out/retable/*.json"   gs://statapi1/retable/
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/dpc/out/hospital3/*.json" gs://statapi1/hospital3/
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/dpc/out/rank/*.json"      gs://statapi1/rank/
    ```
 
 3. 一覧をリポジトリに入れる。

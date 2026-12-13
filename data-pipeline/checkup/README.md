@@ -69,10 +69,12 @@ python data-pipeline/checkup/update.py
 ## 公開
 
 ```bash
-gsutil -m cp "C:/Folder/statja-data/checkup/out/ph2/*" gs://statapi1/ph2/
-gsutil -m cp "C:/Folder/statja-data/checkup/out/kub/*" gs://statapi1/kub/
+gsutil -m -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/checkup/out/ph2/*" gs://statapi1/ph2/
+gsutil -m -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/checkup/out/kub/*" gs://statapi1/kub/
 ```
 
 続けて `out/summary_mean.json` をリポジトリの `components/mdc/exp/summary_mean.json` に上書きしてコミットし、デプロイする
 （ページは作った時点の内容を持ち続けるので、デプロイするまで表示は変わらない）。
 戻すときは `live/` の中身を同じ場所へ上げ直す。
+
+アップロードのあと、個別ページ用の最新年度ファイルも作り直す（`node scripts/build-checkup-ssg.mjs`。手順は `data-pipeline/README.md`）。

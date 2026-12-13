@@ -64,9 +64,9 @@ python data-pipeline/ndb/update.py
 2. バケットへ上げる。
 
    ```bash
-   gsutil -m cp "C:/Folder/statja-data/ndb/out/shohou/*" gs://statapi1/shohou/
-   gsutil -m cp "C:/Folder/statja-data/ndb/out/prescription/*" gs://statapi1/prescription/
-   gsutil cp C:/Folder/statja-data/ndb/out/path_ndb/sum_prescription_path.json gs://statapi1/path/path_ndb/
+   gsutil -m -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/ndb/out/shohou/*" gs://statapi1/shohou/
+   gsutil -m -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/ndb/out/prescription/*" gs://statapi1/prescription/
+   gsutil -h "Cache-Control:public, max-age=3600" cp -Z C:/Folder/statja-data/ndb/out/path_ndb/sum_prescription_path.json gs://statapi1/path/path_ndb/
    ```
 
 3. `out/path_ndb/sum_prescription_path.json` を、リポジトリの `components/path_ndb/sum_prescription_path.json` に上書きしてコミットし、デプロイする（ページ一覧と検索用の索引がこのファイルを読む）。

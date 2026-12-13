@@ -2,10 +2,19 @@ import CategoryClient from './CategoryClient';
 import { server } from '@/components/config';
 import pr2_path from '@/components/pr2_path/pr2_path.json';
 import { notFound } from 'next/navigation';
-import { buildPrefInsight } from '@/components/data/function/pref_insight';
 
 const regions = {};
 Object.values(pr2_path.pref).forEach((x) => (regions[x.td_sq] = x.region));
+
+// 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）。無ければ説明文なしで表示する。
+async function getInsight(name) {
+  try {
+    const res = await fetch(`${server}/insight/${name}.json`, { next: { revalidate: false } });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 export async function generateStaticParams() {
   return pr2_path.path.map((item) => ({
@@ -66,14 +75,7 @@ export default async function CategoryPage({ params }) {
   }
   const ssg1 = await res.json();
 
-  // 要点の文章は全年度のデータから作る（取れないときは要点なしで表示）
-  let insight = null;
-  try {
-    const resAll = await fetch(`${server}/pr2json2/${id}_int.json`, { next: { revalidate: false } });
-    if (resAll.ok) insight = buildPrefInsight(await resAll.json(), regions);
-  } catch (e) {
-    insight = null;
-  }
+  const insight = await getInsight(`pref/${id}`);
 
   const thisParams = pr2_path.path.find((v) => v.params.id == id);
   const thisRef0 = Object.entries(pr2_path.refs);

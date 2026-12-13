@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import JsonLd from '@/components/JsonLd';
-import { buildDpcPrefInsight, plainText } from '@/components/data/function/dpc_insight';
+import { plainText } from '@/components/data/function/dpc_insight';
 import prefList from '@/public/comp/data/link/dpc_pref_list.json';
 import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
 import DpcPrefClient from './DpcPrefClient';
@@ -23,14 +23,12 @@ async function load(did, pref) {
     const res = await fetch(url, { next: { revalidate: false } });
     return res.ok ? res.json() : null;
   };
-  const [ssg1, all1, pop1] = await Promise.all([
+  // 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）
+  const [ssg1, insight] = await Promise.all([
     get(`${server}/retable/${did}_ssg.json`),
-    get(`${server}/retable/${did}_all.json`),
-    get(`${server}/pr2json2/A1101_int.json`),
+    get(`${server}/insight/dpc_pref/${did}_${sq}.json`),
   ]);
-  if (!ssg1 || !pop1) return null;
-  const insight = buildDpcPrefInsight(ssg1, all1, pop1, sq);
-  if (!insight) return null;
+  if (!ssg1 || !insight) return null;
   return { ssg1, insight, sq };
 }
 

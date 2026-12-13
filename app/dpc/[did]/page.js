@@ -3,12 +3,20 @@ import { server } from '@/components/config';
 import DpcDidClient from './DpcDidClient';
 import JsonLd from '@/components/JsonLd';
 import { buildDpcInsight, plainText } from '@/components/data/function/dpc_insight';
-import index_data from '@/components/prefecture/index_data.json';
-import prefList from '@/public/comp/data/link/dpc_pref_list.json';
 import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
 
 export const dynamic = 'force-static';
 export const dynamicParams = true;
+
+// 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）。無ければ説明文なしで表示する。
+async function getInsight(name) {
+  try {
+    const res = await fetch(`${server}/insight/${name}.json`, { next: { revalidate: false } });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 export async function generateStaticParams() {
   return array4.map((s) => ({
@@ -45,34 +53,7 @@ export default async function DpcDidPage({ params }) {
   if (!res.ok) notFound();
   const ssg1 = await res.json();
 
-  // 説明文（要約・推移・都道府県別）は全年度データから計算する。取得できなければ推移だけ省く。
-  let all1 = null;
-  try {
-    const resAll = await fetch(`${server}/retable/${did}_all.json`, { next: { revalidate: false } });
-    if (resAll.ok) all1 = await resAll.json();
-  } catch (e) {
-    all1 = null;
-  }
-  // 人口（人口10万人あたりの件数と地図に使う）
-  let pop1 = null;
-  try {
-    const resPop = await fetch(`${server}/pr2json2/A1101_int.json`, { next: { revalidate: false } });
-    if (resPop.ok) pop1 = await resPop.json();
-  } catch (e) {
-    pop1 = null;
-  }
-  let insight = null;
-  try {
-    insight = buildDpcInsight(ssg1, all1, {
-      list: array4.map((s) => s.params),
-      pop: pop1,
-      regions: index_data,
-      prefPages: prefList.pages[did] || [],
-      prefSlugs: Object.fromEntries((prefList.pages[did] || []).map((sq) => [prefList.prefs[sq].short, prefList.prefs[sq].slug])),
-    });
-  } catch (e) {
-    insight = null;
-  }
+  const insight = await getInsight(`dpc/${did}`);
 
   const tArray = array4.find((s) => s.params.did === did) || { params: {} };
 

@@ -141,7 +141,13 @@ def build(code, rows, cats1, titles, palette, notes=None, thin=True, force_range
         got = {}
         for r in t1:
             got.setdefault('%05d' % r[1], r)
-        codes = sorted(got)
+        # 値の無い市区町村は、その年の順位表に入れない（区の再編で過去の値が無い新しい区などが
+        # 「最下位」と表示されないように。cit.R は最後の順位として残していた）
+        all_codes = sorted(got)
+        all_t2 = [got[c] for c in all_codes]
+        codes = [c for c in all_codes if num(got[c][5]) is not None]
+        if len(codes) < 10:
+            continue
         t2 = [got[c] for c in codes]
         value = [num(r[5]) for r in t2]
         okv = [v for v in value if v is not None]
@@ -205,7 +211,7 @@ def build(code, rows, cats1, titles, palette, notes=None, thin=True, force_range
             past = {c: (None if value[i] is None else value[i] if value[i] != 0 else 0.0, rank[i]) for i, c in enumerate(codes)}
         else:
             past = {c: (value[i], rank[i]) for i, c in enumerate(codes)}
-        last = dict(t2=t2, codes=codes, order=order, value_c=value_c, rank=rank, last_pro=last_pro, last_ran=last_ran,
+        last = dict(all_t2=all_t2, all_codes=all_codes, t2=t2, codes=codes, order=order, value_c=value_c, rank=rank, last_pro=last_pro, last_ran=last_ran,
                     u2=u2, mean=jnum(mean_v), median=jnum(median_v), tab=tab, val=val)
     if last is None:
         return None
@@ -229,9 +235,11 @@ def build(code, rows, cats1, titles, palette, notes=None, thin=True, force_range
         'ran': [last['last_ran'][i] for i in top3],
     }
     shi = {}
-    for i, c in enumerate(codes):
+    # 市区町村の一覧と色は、値の有る無しにかかわらず全部（色の並びを変えないため）
+    for i, c in enumerate(last['all_codes']):
         p = int(c[:2])
-        e = {'jis': c, 'jln': t2[i][2], 'jsh': ' '.join(t2[i][2].split(' ')[1:])}
+        nm = last['all_t2'][i][2]
+        e = {'jis': c, 'jln': nm, 'jsh': ' '.join(nm.split(' ')[1:])}
         if 0 <= p <= 47:
             e['tsq'], e['lng'] = 's%02d' % p, TD_LT[p]
         else:
@@ -294,11 +302,11 @@ def make_lists(out, cats1):
             cur = []
             for u, d, rows in items:
                 r = rows.get(jis)
-                # その項目にこの市区町村が無いときも行は残る（R の toJSON では NULL が {} になる）
-                data.append({'s': [d['tl1'], nam], 'v': r['v'][0] if r else {}, 'r': [r['r'] if r else {}, u], 'y': d['tmx']})
                 if nam not in cats:
                     cats.append(nam)
+                # その項目に値が無い市区町村では、行を出さない
                 if r:
+                    data.append({'s': [d['tl1'], nam], 'v': r['v'][0], 'r': [r['r'], u], 'y': d['tmx']})
                     cur.append({'u': u, 'n': d['tl1'], 'r': r['r'], 'v': r['v'][0], 't': d['ut2'], 'i': d['tmx'], 'c1': last_alpha})
             old.append({'alp': alpha, 'town': town, 'nam': nam, 'cur': cur})
         dump({'columns': columns, 'data': data, 'category': unbox(cats)}, os.path.join(out, 'citinf2', jis + '.json'))

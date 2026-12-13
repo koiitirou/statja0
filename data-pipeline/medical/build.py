@@ -174,6 +174,9 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     a = sys.argv[1:]
     b = Build(a[a.index('--out') + 1] if '--out' in a else 'out')
+    if os.path.isdir(b.out):          # 前回の出力を消してから作る（今は無い診療行為のファイルを残さない）
+        import shutil
+        shutil.rmtree(b.out)
     b.run_mid()
     b.run_cat()
     print('→', b.out)

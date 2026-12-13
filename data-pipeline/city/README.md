@@ -87,6 +87,26 @@ python data-pipeline/city/compare.py out_check --values   # → e-Stat の今の
 - 最新まで作った場合: 最新年が新しくなる項目が 308、公開中に無い新しい項目が 26（合計 901 項目）。
   浜松市の旧 7 区のページ（`/city/cinfo/22131` など）は一覧から無くなり、新 3 区が加わる。
 
+## 別のPCで始めるとき
+
+データはリポジトリに入れていないが、スクリプトと色・項目名の控え（`seed/`）はすべてリポジトリにあるので、
+次の3つをそろえれば同じものを作り直せる。追加で入れるライブラリは無い（Python 3 だけで動く）。
+
+1. リポジトリを取得する（`git clone` して `redesign-dashboard` か `main` を使う）。
+2. e-Stat のアプリケーションID を用意する。e-Stat にログインし「マイページ → API機能（アプリケーションID発行）」で確認できる。
+   環境変数 `ESTAT_APP_ID` に入れるか、`<データ置き場>/estat_appid.txt` に1行で書く。
+   **ID はリポジトリに入れない**（リポジトリは公開）。
+3. データ置き場を決める。`C:/Folder/statja-data` 以外にするなら、環境変数 `STATJA_DATA_DIR` にその場所を入れる。
+
+そのあと:
+
+```bash
+python data-pipeline/city/compare.py --fetch   # 公開中の JSON の控え（live/）を取り直す
+python data-pipeline/city/update.py            # 取得 → 作成 → 集計
+```
+
+`raw/`・`out/`・`live/` は上の2つで作り直せるので、PC を移すときに持っていかなくてよい。
+
 ## 置き場所（このPC。リポジトリには入れない）
 
 `C:/Folder/statja-data/city/`（環境変数 `STATJA_DATA_DIR` で変えられる）

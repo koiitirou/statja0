@@ -1,6 +1,7 @@
 import { server } from '@/components/config';
 import wor_path from '@/components/wor/wor_path.json';
 import CountryClient from './CountryClient';
+import { countryInsight } from '@/components/data/function/world_insight';
 
 const cls1 = wor_path.country;
 
@@ -19,7 +20,13 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { country } = await params;
   const title = `${cls1[country].jpn}の統計ランキング（人口、面積、経済、貧困など）`;
-  const description = `${cls1[country].jpn}の統計データランキング・年次推移をまとめました。詳細データ・順位変化・前年比がわかるページへリンクしています。`;
+  let description = `${cls1[country].jpn}の統計データランキング・年次推移をまとめました。詳細データ・順位変化・前年比がわかるページへリンクしています。`;
+  // 数字入りの説明（作れないときは定型文のまま）
+  try {
+    const res1 = await fetch(`${server}/rn3_100/${country}_ja.json`);
+    const plain = countryInsight((await res1.json()).data, cls1[country].jpn).plain;
+    if (plain) description = plain.slice(0, 300);
+  } catch (e) {}
   return {
     title,
     description,

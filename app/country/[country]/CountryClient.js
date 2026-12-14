@@ -4,7 +4,8 @@ import { Box, Typography } from '@mui/material';
 import Windowed from '@/components/data/function/world_windowed';
 import Retable from '@/components/data/function/world_retable_country';
 import Link from 'next/link';
-import theme from '@/theme';
+import { KpiRow, LeadBox, Tag } from '@/components/ui';
+import { countryInsight } from '@/components/data/function/world_insight';
 import Breadcrumb from '@/components/Breadcrumb';
 
 export default function CountryClient({
@@ -34,26 +35,29 @@ export default function CountryClient({
   columns[2].sortType = NumberSort1;
   columns[3].sortType = NumberSort2;
 
+  // 要点（ページ作成時の主な統計100件から作る）
+  const insight = countryInsight(data, cls1[country].jpn);
+
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
-        <Box
-          sx={{
-            [theme.breakpoints.up('md')]: { width: '67%', margin: 'auto' },
-          }}
-        >
-          <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '世界ランキング', href: '/world' }, { name: cls1[country].jpn }]} />
-          <Windowed />
-          <Typography variant='h1'>{title}</Typography>
-          <Box sx={{ width: '100%', typography: 'body1' }}></Box>
-          <Typography variant='body1'>{description}</Typography>
-          <Typography variant='body1'>
-            【英語版は
-            <Link prefetch={false} href={'https://www.statrend.net/world/country/' + country}>
-              こちら
-            </Link>
-            】
-          </Typography>
+    <Layout bare>
+      <Box className='st-page'>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '世界ランキング', href: '/world' }, { name: cls1[country].jpn }]} />
+        <Windowed />
+        <Typography variant='h1'>{title}</Typography>
+        <Box>
+          <Tag>世界の統計</Tag>
+          <Tag tone='grey'>国別</Tag>
+        </Box>
+        <LeadBox title={`${cls1[country].jpn}の要点`} lines={insight.lead} id='lead' />
+        <KpiRow items={insight.kpi} />
+        <Typography variant='body1' sx={{ fontSize: '0.92rem' }}>
+          {description}【英語版は
+          <Link prefetch={false} href={'https://www.statrend.net/world/country/' + country}>
+            こちら
+          </Link>
+          】
+        </Typography>
+        <Box className='st-card'>
           <Typography variant='h2'>{cls1[country].jpn}の統計データランキング</Typography>
           <Retable
             columns={columns}

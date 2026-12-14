@@ -33,6 +33,8 @@ export const dynamicParams = true;
 
 export default async function CityInfoPage({ params }) {
   const { cinfo } = await params;
+  // 一覧に無い市区町村（区の再編で無くなった旧区など）は「見つかりません」にする
+  if (!ref2[cinfo]) notFound();
 
   let res2 = [];
   try {

@@ -95,3 +95,9 @@ python data-pipeline/medical/update.py
 4. 反映後、`python data-pipeline/medical/compare.py --fetch` で控え（`live/`）を新しくする。
 
 戻すときは、`live/` の JSON を同じ場所へアップロードし、`components/path_ndb/medical_path.json` を git で戻す。
+
+## 区分・分類ページの軽い版（`_ssg.json`）
+
+`medical_cat/`・`medical_sub/` には、全年度の版（`<コード>.json`）のほかに、各行の年ごとの値を最後の2年分だけにした
+`<コード>_ssg.json` も作る。ページ作成時（サーバー側）は `_ssg.json` だけを読み、全年度の版はページを開いた人のブラウザが読む。
+`build.py` が両方作り、同じフォルダごとアップロードするので、追加の手順は無い。

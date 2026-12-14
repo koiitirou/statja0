@@ -13,7 +13,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { cat } = await params;
   try {
-    const res = await fetch(`${server}/medical_cat/${cat}.json`, fetchOpts);
+    const res = await fetch(`${server}/medical_cat/${cat}_ssg.json`, fetchOpts);
     if (!res.ok) return { title: `医科診療行為カテゴリ ${cat}` };
     const ssg = await res.json();
     const sec = ssg.def.sec;
@@ -35,7 +35,7 @@ export default async function CategoryPage({ params }) {
   const { cat } = await params;
   let res;
   try {
-    const response = await fetch(`${server}/medical_cat/${cat}.json`, fetchOpts);
+    const response = await fetch(`${server}/medical_cat/${cat}_ssg.json`, fetchOpts);
     res = await response.json();
   } catch (e) {
     notFound();

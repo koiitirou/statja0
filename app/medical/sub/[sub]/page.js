@@ -13,7 +13,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { sub } = await params;
   try {
-    const res = await fetch(`${server}/medical_sub/${sub}.json`, fetchOpts);
+    const res = await fetch(`${server}/medical_sub/${sub}_ssg.json`, fetchOpts);
     if (!res.ok) return { title: `医科診療行為 分類 ${sub}` };
     const ssg = await res.json();
     const bnm = ssg.def.bnm;
@@ -35,7 +35,7 @@ export default async function SubPage({ params }) {
   const { sub } = await params;
   let res;
   try {
-    const response = await fetch(`${server}/medical_sub/${sub}.json`, fetchOpts);
+    const response = await fetch(`${server}/medical_sub/${sub}_ssg.json`, fetchOpts);
     res = await response.json();
   } catch (e) {
     notFound();

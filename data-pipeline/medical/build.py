@@ -61,6 +61,13 @@ class Build:
                         e['tot'] += z(r['tot'])
                         e['v'] = add(e['v'], r['v'])
 
+    def write_ssg(self, folder, name, obj):
+        """ページ作成時に読む軽い版（<name>_ssg.json）。各行の年ごとの値は最後の2年分だけにする。
+        全年の版（<name>.json）は、ページを開いた人のブラウザが読む。"""
+        o = dict(obj)
+        o['rows'] = [dict(r, v=(r.get('v') or [])[-2:], t=(r.get('t') or [])[-2:]) for r in obj['rows']]
+        self.write(folder, name + '_ssg', o, compact=True)
+
     def write(self, folder, name, obj, compact=False):
         d = os.path.join(self.out, folder)
         os.makedirs(d, exist_ok=True)
@@ -155,10 +162,12 @@ class Build:
                 tsubs.append({'bcd': bcd, 'bnm': bnm, 'n': len(rs), 'cnt': cnt, 'sales': sales, 'pt': sum(pt.get(r['mid'], 0) for r in rs)})
                 if bcd:
                     self.write('medical_sub', bcd, {'def': {'sub': bcd, 'bnm': bnm, 'sec': sec, 'cat': cat, 'yrs': str(L), 'years': ystr, 'n': len(rs)}, 'rows': rs})
+                    self.write_ssg('medical_sub', bcd, {'def': {'sub': bcd, 'bnm': bnm, 'sec': sec, 'cat': cat, 'yrs': str(L), 'years': ystr, 'n': len(rs)}, 'rows': rs})
                     subpath.append({'params': {'sub': bcd, 'bnm': bnm, 'sec': sec, 'cat': cat}})
             tsubs.sort(key=lambda g: -g['cnt'][-1])
             subs = [{'bcd': g['bcd'], 'bnm': g['bnm'], 'n': g['n']} for g in tsubs]
             self.write('medical_cat', cat, {'def': {'cat': cat, 'sec': sec, 'yrs': str(L), 'years': ystr, 'n': len(rows)}, 'rows': rows, 'subs': subs})
+            self.write_ssg('medical_cat', cat, {'def': {'cat': cat, 'sec': sec, 'yrs': str(L), 'years': ystr, 'n': len(rows)}, 'rows': rows, 'subs': subs})
             self.write('medical_tree', cat, {'cat': cat, 'sec': sec, 'years': ystr, 'subs': tsubs}, compact=True)
             cnt, sales = series(rows)
             cats.append({'cat': cat, 'sec': sec, 'n': len(rows), 'cnt': cnt, 'sales': sales, 'pt': sum(pt.get(r['mid'], 0) for r in rows)})

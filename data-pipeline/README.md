@@ -14,7 +14,7 @@ statja.com の各ランキングは、公的統計を手元で加工した JSON 
 | 都道府県（`/prefecture`） | e-Stat 社会・人口統計体系（都道府県データ） | 年に数回（項目による） | [prefecture/update.py](prefecture/update.py) | `pr2json2/` `pr2info/` `pr2cur/`（一覧はリポジトリ `components/pr2_path/`） | [prefecture/README.md](prefecture/README.md) |
 | 野菜・果物（`/prefecture/vegetable` `/prefecture/fruit`） | e-Stat 作物統計調査（作況調査の果樹・野菜、確報） | 年1回 | [vegetable/update.py](vegetable/update.py) | `yasaijson/` `pr2cur/fruit.json` `pr2cur/vegetable.json` `pr2info/*_fruit.json` `pr2info/*_vegetable.json`（一覧はリポジトリ `components/pr2_path/yasai_path.json`） | [vegetable/README.md](vegetable/README.md) |
 | 市区町村（`/city`） | e-Stat 社会・人口統計体系（市区町村データ・廃置分合処理済） | 年に数回（項目による） | [city/update.py](city/update.py) | `citjson2/` `citcur/` `citinf2/` `citinfo/`（一覧はリポジトリ `components/cit_path/cit_path.json`） | [city/README.md](city/README.md) |
-| 世界（`/world` `/country`） | 世界銀行ほか | 年1回 | 未登録 | `wo2/` `rn4/` ほか | 未作成 |
+| 世界（`/world` `/country`） | 世界銀行 API（4,700 指標） | 年に数回（改定あり） | [world/update.py](world/update.py) | `wo2/` `rn3/` `rn3_100/` `rn4/`（一覧はリポジトリ `components/wor/`） | [world/README.md](world/README.md) |
 | 人口ピラミッド（`/pyramid`） | 未確認 | 未確認 | 未登録 | 未確認 | 未作成 |
 
 「未登録」の行は、スクリプトを受け取りしだい、処方薬と同じ形（スクリプト本体と手順書）で追加します。

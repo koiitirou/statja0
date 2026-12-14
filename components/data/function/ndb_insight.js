@@ -169,3 +169,54 @@ export function ndbDrugInsight(res2) {
   ];
   return { year, lead, trend, kpi, plain: strip([lead[0], lead[1] || '', trend[0] || ''].join('')) };
 }
+
+/**
+ * 入口ページ（/ndb）。rows: 薬効分類ごとの集計
+ * [{ eid, enm, kbn, year, total, n, top: [{ name, id, sls }] }]
+ */
+export function ndbIndexInsight(rows) {
+  const kbnName = { nai: '内服', gai: '外用', tyu: '注射' };
+  const ok = (rows || []).filter((r) => r && r.total > 0);
+  if (!ok.length) return { year: null, lead: [], kpi: [], groups: [], plain: '' };
+  const year = Math.max(...ok.map((r) => r.year));
+  const cur = ok.filter((r) => r.year === year);
+  const total = cur.reduce((s, r) => s + r.total, 0);
+  const groups = ['nai', 'gai', 'tyu']
+    .map((k) => {
+      const list1 = cur.filter((r) => r.kbn === k).sort((x, y) => y.total - x.total);
+      return { kbn: k, name: kbnName[k], total: list1.reduce((s, r) => s + r.total, 0), rows: list1 };
+    })
+    .filter((g) => g.rows.length);
+  const share = (v) => `${((v / total) * 100).toFixed(1)}%`;
+  const C = (r) => `<<${r.enm}（${kbnName[r.kbn]}）|/ndb/${r.eid}>>`;
+  const lead = [];
+  lead.push(
+    `${year}年度のNDBオープンデータに載っている処方薬の売上（処方数×薬価）を合計すると${b(yen(total))}です。` +
+      `区分別では、${list(groups.map((g) => `${g.name}が${yen(g.total)}（${share(g.total)}）`))}です。`,
+  );
+  const top = [...cur].sort((x, y) => y.total - x.total).slice(0, 5);
+  lead.push(`売上が多い薬効分類は、${list(top.map((r) => `${C(r)}の${yen(r.total)}`))}の順です。`);
+  const drugs = cur
+    .flatMap((r) => (r.top || []).map((t) => ({ ...t, kbn: r.kbn })))
+    .sort((x, y) => y.sls - x.sls)
+    .slice(0, 5);
+  if (drugs.length >= 3) {
+    lead.push(
+      `成分（一般名）別では、${list(
+        drugs.map((t) => `<<${t.name}|/ndb/prescription/sum_${t.id}>>（${kbnName[t.kbn]}、${yen(t.sls)}）`),
+      )}の売上が多くなっています。`,
+    );
+  }
+  const nGen = cur.reduce((s, r) => s + r.n, 0);
+  lead.push(`薬効分類は${b(cur.length + '分類')}、成分はのべ${b(f(nGen) + '成分')}を載せています。下の一覧から薬効分類・効能・疾患ごとの順位表に進めます。`);
+  const split = (v) => {
+    const s = yen(v);
+    const u = s.match(/(兆円|億円|万円|円)$/)[0];
+    return { value: s.slice(0, -u.length), unit: u };
+  };
+  const kpi = [
+    { label: '売上の合計', ...split(total), note: `${year}年度` },
+    ...groups.map((g) => ({ label: g.name, ...split(g.total), note: `${share(g.total)}・${g.rows.length}分類` })),
+  ];
+  return { year, lead, kpi, groups, plain: strip(lead.slice(0, 2).join('')) };
+}

@@ -167,8 +167,22 @@ const App = ({ ssg2, hospital1, isLoaded, ydata }) => {
   }, [ydata, isLoaded, year]);
 
   const [chartData, setChartData] = useState([]);
-  const [did_list1, setDid] = useState(ssg2.def.did_list1);
-  const [dis_list1, setDnm] = useState(ssg2.def.dis_list1);
+  // 最初にグラフへ出す3つ：最新年度の治療実績（合計）が多い順。
+  // データ側の def.did_list1 は件数を文字として並べたもの（"52" が "205" より上）なので使わない。
+  const top3 = useMemo(() => {
+    const num = (v) => {
+      const n = Number(String(v ?? '').replace(/,/g, ''));
+      return Number.isFinite(n) ? n : -1;
+    };
+    return ssg2.category[yearLatest].categories
+      .map((r, i) => ({ r, i, n: num(r.kll) }))
+      .filter((x) => x.n >= 0 && String(x.r.kll).trim() !== '')
+      .sort((a, b) => b.n - a.n || a.i - b.i)
+      .slice(0, 3)
+      .map((x) => x.r);
+  }, []);
+  const [did_list1, setDid] = useState(top3.length ? top3.map((r) => r.did) : ssg2.def.did_list1);
+  const [dis_list1, setDnm] = useState(top3.length ? top3.map((r) => r.dis) : ssg2.def.dis_list1);
 
   const filterTypes = useMemo(
     () => ({

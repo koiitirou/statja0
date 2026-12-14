@@ -906,7 +906,15 @@ class Build:
                     t_cat.append(str(y))
                     zf = {c: fmt_vec([rnd(a['z'].get(c), 1) for a in acc], 1) for c in ('all', 'yes', 'non')}
                     ks = [rchar(a['k'].get('all')) for a in acc]
-                    top = sorted(range(len(acc)), key=lambda i: ks[i])[::-1][:3]   # R と同じく文字として並べている
+                    # 治療実績（合計）の多い順に3つ。R は件数を文字として並べていた（"52" が "205" より上）ので直した。
+                    # 公開中（R と同じ並び）とはここだけ違う。ページ側も自分で数値順に選ぶ。
+                    def _n(k):
+                        try:
+                            return float(k)
+                        except (TypeError, ValueError):
+                            return -1.0
+                    kn = [_n(k) for k in ks]
+                    top = sorted(range(len(acc)), key=lambda i: (-kn[i], i))[:3]
                     did_list = [acc[i]['did'] for i in top]
                     dis_list = [acc[i]['dis'] for i in top]
                     groups = list(dict.fromkeys(a['nid_name'] for a in acc))

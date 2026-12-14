@@ -15,6 +15,7 @@ import gzip
 import io
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -90,7 +91,10 @@ def fetch_table(raw, sid):
         t = call('getSimpleStatsData', **p)
         if header_value(t, 'STATUS') != '0':
             sys.exit(f'{sid}: ' + str(header_value(t, 'ERROR_MSG')))
-        i = t.index('"tab_code"')
+        if '"tab_code"' in t:
+            i = t.index('"tab_code"')
+        else:  # 表章項目の無い表（作物統計など）は、"VALUE" の行の次が見出し
+            i = re.search(r'^"VALUE"\r?\n', t, re.M).end()
         body = t[i:]
         if parts:  # 2回目からは見出しの行を除く
             body = body[body.index('\n') + 1:]

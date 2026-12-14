@@ -2,7 +2,7 @@
 
 サイトの `/prefecture`（分野の一覧）、`/prefecture/category/<項目コード>`（都道府県地図・表・推移）、
 `/prefecture/info/<県>`（県ごとの一覧）のデータを作る。
-野菜・果物（`/prefecture/vegetable`、作物統計）はこのスクリプトの対象外（末尾の「野菜・果物」を参照）。
+野菜・果物（`/prefecture/vegetable`、作物統計）は別のスクリプト（[../vegetable](../vegetable/README.md)）で作る。
 
 ## ふだんの更新
 
@@ -149,12 +149,6 @@ python data-pipeline/prefecture/update.py            # 取得 → 作成 → 集
 
 戻すときは、`live/` の JSON を同じ場所へアップロードする。
 
-## 野菜・果物（対象外。分かっていること）
+## 野菜・果物
 
-- ページは `/prefecture/vegetable/<表ID>`、データは `gs://statapi1/yasaijson/<表ID>_int.json`・`_ssg.json`（105 品目）、
-  一覧は `pr2cur/vegetable.json`・`fruit.json`、`pr2info/<県>_vegetable.json`・`_fruit.json`、リポジトリ `components/pr2_path/yasai_path.json`。
-- 元は e-Stat の作物統計調査（野菜は「野菜調査 都道府県別の作付面積、10ａ当たり収量、収穫量及び出荷量」、果物は果樹の同様の表）。
-  品目ごとに1つの表で、表ID（`0003021970` など）が URL になっている。pr2.R には表を選ぶ所（`f == 15`）だけが残っていて、
-  JSON を作る部分は手元に無い。
-- 形は都道府県ランキングと違う（`def` に `ut0`〜`ut3`・`uts`・`rnd`・`vlr`・`vld` などがあり、`tab.<年>` の中に `def` と入れ子の `columns` がある）。
-- 公開中の最新年は、見た範囲（みかん、一覧の先頭の品目）では 2021 年。更新するには、公開中の形から逆算して別にスクリプトを作る必要がある。
+野菜・果物（`/prefecture/vegetable`、作物統計調査）は別のスクリプトで作る。[../vegetable/README.md](../vegetable/README.md) を参照。

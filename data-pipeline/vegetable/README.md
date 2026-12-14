@@ -93,7 +93,18 @@ python data-pipeline/vegetable/compare.py               # 最新まで作った�
    for d in yasaijson pr2cur pr2info; do gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/vegetable/out/$d/*.json" gs://statapi1/$d/; done
    ```
 
-3. 反映後、`python data-pipeline/prefecture/compare.py --fetch` で控え（`prefecture/live/`）を新しくする。
+3. 控え（`prefecture/live/` の `yasaijson/` と、`pr2cur/`・`pr2info/` の野菜・果物のファイル）を新しくする。
+   古い控えを別の場所に写してから、`vegetable/out/` の同じファイルで上書きする
+   （`python data-pipeline/prefecture/compare.py --fetch` でもよいが、都道府県の控えもまとめて取り直される）。
+4. ページの説明文を作り直してアップロードする。説明文は `prefecture/live/yasaijson/` から作るので、3 のあとに行う。
+
+   ```bash
+   node scripts/build-insights.mjs yasai
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z C:/Folder/statja-data/insight/out/insight/yasai/*.json gs://statapi1/insight/yasai/
+   ```
+
+5. `main` を再デプロイする。ページの見出しと要点は作られたときのデータのままなので、デプロイし直すまで古い年が表示される
+   （地図・表・グラフはブラウザが読み込むので、アップロードしてすぐ新しくなる）。
 
 戻すときは、`prefecture/live/` の `yasaijson/`、`pr2cur/fruit.json`・`vegetable.json`、`pr2info/*_fruit.json`・`*_vegetable.json` を同じ場所へアップロードする。
 

@@ -18,3 +18,7 @@ export const server = isServer
 // In dev, don't cache JSON fetches (so regenerated public/statapi1 files always show).
 // In prod, cache forever (ISR static data).
 export const fetchOpts = isDev ? { cache: 'no-store' } : { next: { revalidate: false } };
+
+// ページ作成時（サーバー側）の取得に付ける印。デプロイごとに変わるので、アップロード直後でも
+// GCS 側に残っている古い写し（最長1時間）を読まない。ブラウザ側では付けない。
+export const ver = isServer && process.env.VERCEL_GIT_COMMIT_SHA ? `?v=${process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 8)}` : '';

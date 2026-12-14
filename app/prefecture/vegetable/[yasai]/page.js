@@ -1,4 +1,4 @@
-import { server } from '@/components/config';
+import { server, ver } from "@/components/config";
 import yasai_path from '@/components/pr2_path/yasai_path.json';
 import VegetableClient from './VegetableClient';
 import pr2_path from '@/components/pr2_path/pr2_path.json';
@@ -14,7 +14,7 @@ export const dynamicParams = true;
 // 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）。無ければ説明文なしで表示する。
 async function getInsight(name) {
   try {
-    const res = await fetch(`${server}/insight/${name}.json`, { next: { revalidate: false } });
+    const res = await fetch(`${server}/insight/${name}.json${ver}`, { next: { revalidate: false } });
     return res.ok ? await res.json() : null;
   } catch (e) {
     return null;

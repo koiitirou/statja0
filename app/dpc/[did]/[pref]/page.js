@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { server } from '@/components/config';
+import { server, ver } from "@/components/config";
 import JsonLd from '@/components/JsonLd';
 import { plainText } from '@/components/data/function/dpc_insight';
 import prefList from '@/public/comp/data/link/dpc_pref_list.json';
@@ -26,7 +26,7 @@ async function load(did, pref) {
   // 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）
   const [ssg1, insight] = await Promise.all([
     get(`${server}/retable/${did}_ssg.json`),
-    get(`${server}/insight/dpc_pref/${did}_${sq}.json`),
+    get(`${server}/insight/dpc_pref/${did}_${sq}.json${ver}`),
   ]);
   if (!ssg1 || !insight) return null;
   return { ssg1, insight, sq };

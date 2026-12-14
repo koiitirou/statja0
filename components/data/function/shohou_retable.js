@@ -371,27 +371,32 @@ const App = (props) => {
   }, [did_list1, graph]);
   return (
     <Box>
-      <Typography variant='h1' component='h1'>
-        {title1}
-      </Typography>
-      <Typography variant='body1'>
-        {'　'}
-        {ssg1.def.tmn}〜{ssg1.def.tmx}年の
-        {ssg1.def.enm}
-        の処方薬ランキング順位表です。くすりの売上、処方数、薬価の年度推移を比較できます。
-        <a href='#ind'>商品名</a>、<a href='#gen'>一般名</a>（成分）別のデータがあります。
-      </Typography>
-      <Typography variant='body1'>
-        {'　'}
-        <a href='#ind'>商品名</a>
-        別では、{description1}
-      </Typography>
-      <Typography variant='body1'>
-        {'　'}
-        <a href='#gen'>一般名</a>
-        別では、{description2}
-      </Typography>
-      <Typography variant='body1'>{'　'}売上は処方数×薬価で計算しています。</Typography>
+      {/* 見出しと説明。ページ側（NdbEidClient）で先に出すときは noHead で省く */}
+      {!props.noHead && (
+        <>
+        <Typography variant='h1' component='h1'>
+          {title1}
+        </Typography>
+        <Typography variant='body1'>
+          {'　'}
+          {ssg1.def.tmn}〜{ssg1.def.tmx}年の
+          {ssg1.def.enm}
+          の処方薬ランキング順位表です。くすりの売上、処方数、薬価の年度推移を比較できます。
+          <a href='#ind'>商品名</a>、<a href='#gen'>一般名</a>（成分）別のデータがあります。
+        </Typography>
+        <Typography variant='body1'>
+          {'　'}
+          <a href='#ind'>商品名</a>
+          別では、{description1}
+        </Typography>
+        <Typography variant='body1'>
+          {'　'}
+          <a href='#gen'>一般名</a>
+          別では、{description2}
+        </Typography>
+        <Typography variant='body1'>{'　'}売上は処方数×薬価で計算しています。</Typography>
+        </>
+      )}
       <Typography variant='h2' component='h2' id='ind'>
         【商品名】{ssg1.def.enm}の処方数・売上の推移グラフ【{kbn1[ssg1.def.kbn]}】【{ssg1.def.tmn}〜
         {ssg1.def.tmx}年】

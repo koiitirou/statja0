@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
 import { server } from '@/components/config';
 import PrescriptionClient from './PrescriptionClient';
 import JsonLd from '@/components/JsonLd';
@@ -17,12 +18,15 @@ export async function generateMetadata({ params }) {
     if (!res2.ok) return { title: `処方薬データ ${id2}` };
     const ssg2 = await res2.json();
     const con_name = ssg2.def.dn2;
+    // 数字入りの説明（作れないときは定型文）
+    const plain = ndbDrugInsight(ssg2).plain;
+    const description1 = plain ? plain.slice(0, 300) : `${con_name}の処方数・売上高・薬価の推移データ。男女別・年齢別・都道府県別に分析。`;
     return {
       title: `${con_name}の【処方数・売上・薬価】の推移`,
-      description: `${con_name}の処方数・売上高・薬価の推移データ。男女別・年齢別・都道府県別に分析。`,
+      description: description1,
       openGraph: {
         title: `${con_name}の【処方数・売上・薬価】の推移`,
-        description: `${con_name}の処方数・売上高・薬価の推移データ。男女別・年齢別・都道府県別に分析。`,
+        description: description1,
       },
       alternates: { canonical: `https://statja.com/ndb/prescription/${id2}` },
     };

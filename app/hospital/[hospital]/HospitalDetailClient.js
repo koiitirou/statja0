@@ -8,7 +8,8 @@ import HospitalKihon from '@/components/data/function/hospital_kihon';
 import { server } from '@/components/config';
 import { json } from 'd3-fetch';
 import Breadcrumb from '@/components/Breadcrumb';
-import { KpiRow, NextLinks, Tag, fmtNum } from '@/components/ui';
+import { KpiRow, LeadBox, NextLinks, Tag, fmtNum } from '@/components/ui';
+import { hospitalInsight } from '@/components/data/function/hospital_insight';
 import { tokens } from '@/theme';
 import hospitalList from '@/public/comp/data/link/hospital_ssg_list.json';
 import popularHospital from '@/components/ga_popular/hospital.json';
@@ -26,6 +27,8 @@ export default function HospitalDetailClient({ ssg2, hospital1 }) {
   const title1 = `${ssg2.def.hospital}の手術件数・入院数・治療実績ランキング${ssg2.def.time_list2[0]}〜${ssg2.def.time_list2[ssg2.def.time_list2.length - 1]}`;
   const timeYear = ssg2.def.time_list2[ssg2.def.time_list2.length - 1];
   const desc1 = `${timeYear}年の${ssg2.def.hospital}の入院数(月平均)・手術件数・治療実績・在院日数・その他基本情報をDPCオープンデータをもとにまとめています。ランキング順位は全国、都道府県別に集計しています。`;
+
+  const insight = hospitalInsight(ssg2);
 
   // 要点の数字（最新年度）。基本情報・治療実績のどちらかが無い病院では、ある分だけ出す。
   const basicYear = ssg2.def.time_basic ? ssg2.def.time_basic[ssg2.def.time_basic.length - 1] : null;
@@ -77,6 +80,8 @@ export default function HospitalDetailClient({ ssg2, hospital1 }) {
           {desc1}
         </Typography>
 
+        <LeadBox title={`${insight.year}年度の要点`} lines={insight.lead} id='lead' />
+
         <KpiRow items={kpiItems} />
 
         {ssg2.def.time_category && (
@@ -84,6 +89,7 @@ export default function HospitalDetailClient({ ssg2, hospital1 }) {
             <HospitalCategory hospital1={hospital1} ssg2={ssg2} isLoaded={isLoaded} ydata={ydata} />
           </Box>
         )}
+        <LeadBox title='入院・救急・退院の要点' lines={insight.basic} id='lead-basic' />
         {ssg2.def.time_basic && (
           <Box className='st-card' id='basic'>
             <HospitalKihon hospital1={hospital1} ssg2={ssg2} isLoaded={isLoaded} ydata={ydata} />

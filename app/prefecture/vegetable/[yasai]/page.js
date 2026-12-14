@@ -35,8 +35,11 @@ export async function generateMetadata({ params }) {
     const title1 = `${ssg1.def.tl1}収穫量の都道府県ランキング【${ssg1.def.tmn}〜${ssg1.def.tmx}】`;
     const unit1 = ssg1.def.ut0;
     let description1 = `${ssg1.def.tmx}年の${ssg1.def.tl1}の収穫量は日本全国で${ssg1.def.sum}${unit1}で、都道府県別に`;
+    // 値のない都道府県は並べない
     ssg1.def.rnk.forEach((v, i) => {
-      description1 = `${description1}${ssg1.def.rnk[i]}位は${ssg1.def.pre[i]}で${ssg1.def.val[i].toLocaleString()}${unit1}（${ssg1.def.vlr[i] >= 0 ? '+' : ''}${ssg1.def.vlr[i]}%）`;
+      if (ssg1.def.val[i] === '' || ssg1.def.val[i] == null) return;
+      const chg = ssg1.def.vlr[i] === '' || ssg1.def.vlr[i] == null ? '' : `（${ssg1.def.vlr[i] >= 0 ? '+' : ''}${ssg1.def.vlr[i]}%）`;
+      description1 = `${description1}${ssg1.def.rnk[i]}位は${ssg1.def.pre[i]}で${Number(ssg1.def.val[i]).toLocaleString()}${unit1}${chg}`;
     });
     description1 = `${description1}でした。`;
     return {

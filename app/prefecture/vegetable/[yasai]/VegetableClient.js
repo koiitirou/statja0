@@ -104,13 +104,18 @@ const VegetableClient = ({ ssg1: initialSsg1, yasai, insight, regions = {}, rela
             </p>
             <p>
               上位から、
-              {def.rnk.map((r, i) => (
-                <span key={i}>
-                  {r}位は{def.pre[i]}で{Number(def.val[i]).toLocaleString()}
-                  {unit1} ({def.vlr[i] >= 0 ? '+' : ''}
-                  {def.vlr[i]}%){i < def.rnk.length - 1 ? '、' : 'です。'}
-                </span>
-              ))}
+              {/* 値のない都道府県は並べない */}
+              {def.rnk
+                .map((r, i) => i)
+                .filter((i) => def.val[i] !== '' && def.val[i] != null)
+                .map((i, k, arr) => (
+                  <span key={i}>
+                    {def.rnk[i]}位は{def.pre[i]}で{Number(def.val[i]).toLocaleString()}
+                    {unit1}
+                    {def.vlr[i] !== '' && def.vlr[i] != null && ` (${def.vlr[i] >= 0 ? '+' : ''}${def.vlr[i]}%)`}
+                    {k < arr.length - 1 ? '、' : 'です。'}
+                  </span>
+                ))}
             </p>
           </div>
         )}

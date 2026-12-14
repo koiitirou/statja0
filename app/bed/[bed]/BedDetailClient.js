@@ -9,8 +9,8 @@ export default function BedDetailClient({ ssg2, columns1, category1, category2, 
   var this_path1 = [{ params: { mdc: path2.params.mdc, mdn: '病院' } }];
 
   return (
-    <Layout>
-      <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
+    <Layout bare>
+      <Box className='st-page'>
         {breadcrumbItems && <Breadcrumb items={breadcrumbItems} />}
         <Mdc
           ssg2={ssg2}

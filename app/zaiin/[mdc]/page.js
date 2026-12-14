@@ -61,7 +61,7 @@ export default async function ZaiinPage({ params }) {
     { Header: '在院日数指標', accessor: 'in1' },
   ];
 
-  const mdcTitle = ssg2.def?.mdn || mdc;
+  const mdcTitle = ssg2.def?.mdn || this_path1[0]?.params.mdn || mdc;
   const breadcrumbItems = [
     { name: 'トップ', href: '/' },
     { name: '在院日数ランキング' },

@@ -19,6 +19,8 @@ import { server } from '@/components/config';
 import { json } from 'd3-fetch';
 import Search_dpc from '@/components/data/function/search_dpc';
 import PopularClient from '@/components/data/function/popularClient.js';
+import { KpiRow, LeadBox, Tag } from '@/components/ui';
+import { rankInsight } from '@/components/data/function/rank_insight';
 
 import dynamic from 'next/dynamic';
 const Select = dynamic(() => import('react-select').then((mod) => mod.default), {
@@ -96,6 +98,8 @@ const App = (props) => {
   const mdn1 = props.this_path1[0].params.mdn;
   const title1 = mdn1 + 'の' + category1 + '【ランキング】';
   const desc1 = `全国・各都道府県の病院における、${mdn1}の${category1}ランキングをDPCオープンデータをもとにまとめています。`;
+  // 要点（ページ作成時の最新年度の表から作る）
+  const insight = useMemo(() => rankInsight({ category2, ssg2: props.ssg2, mdn: category2 == 'patient' || category2 == 'zaiin' ? mdn1 : category1, columns1: props.columns1 }), []);
   const rep1 = {
     patient: '患者数ランキング',
     patprop: '患者割合',
@@ -196,15 +200,20 @@ const App = (props) => {
   return (
     <>
       <Search_dpc />
-      <Typography variant='h2'>よく見られている病院</Typography>
-      <PopularClient path='hospital' />
-      <Typography variant='h2'>よく見られている疾患名・病気</Typography>
-      <PopularClient path='dpc' />
       <Typography variant='h1'>{title1}</Typography>
-      <Typography variant='body1'>
-        　{time_list1[0]}〜{time_list1[time_list1.length - 1]}年の{desc1}
+      <Box>
+        <Tag>病院ランキング</Tag>
+        <Tag tone='grey'>{category1}</Tag>
+        <Tag tone='grey'>
+          {time_list1[0]}〜{time_list1[time_list1.length - 1]}年度
+        </Tag>
+      </Box>
+      <Typography variant='body1' sx={{ fontSize: '0.92rem' }}>
+        {time_list1[0]}〜{time_list1[time_list1.length - 1]}年の{desc1}
       </Typography>
-      <Box className={classes.retable}>
+      <LeadBox title={`${insight.year}年度の要点`} lines={insight.lead} id='lead' />
+      <KpiRow items={insight.kpi} />
+      <Box className={`st-card ${classes.retable}`}>
         <Typography variant='h2'>
           {title1} {year}
         </Typography>
@@ -365,6 +374,10 @@ const App = (props) => {
           </div>
         </Box>
       </Box>
+      <Typography variant='h2'>よく見られている病院</Typography>
+      <PopularClient path='hospital' />
+      <Typography variant='h2'>よく見られている疾患名・病気</Typography>
+      <PopularClient path='dpc' />
     </>
   );
 };

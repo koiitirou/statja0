@@ -66,7 +66,7 @@ export default async function PatientPage({ params }) {
     },
   ];
 
-  const mdcTitle = ssg2.def?.mdn || mdc;
+  const mdcTitle = ssg2.def?.mdn || this_path1[0]?.params.mdn || mdc;
   const breadcrumbItems = [
     { name: 'トップ', href: '/' },
     { name: '患者数ランキング' },

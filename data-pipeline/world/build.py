@@ -36,6 +36,15 @@ STATIC2 = ['utj', 'ute', 'utm', 'tpj', 'tpe', 'te2', 'url', 'tpd', 'idj', 'ide']
 STATIC3 = ['oid', 'ova', 'oes', 'oja', 'dsc', 'dsj']
 
 
+API_ORDER = set()   # 同じ値・値なしの国を API の並び順（国名順）のままにする指標。ほかは国コード3文字の順
+
+
+def load_sources():
+    # 公開中の JSON の並びから指標ごとに割り出した一覧（776 指標）。world.R を動かした時期によって並びが2通りある
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seed', 'api_order.json.gz')
+    API_ORDER.update(json.load(gzip.open(p, 'rt', encoding='utf-8')))
+
+
 def load_material():
     seed = json.load(gzip.open(os.path.join(HERE, 'seed', 'indicators.json.gz'), 'rt', encoding='utf-8'))
     loc = json.load(open(os.path.join(REPO, 'components', 'wor', 'location_df10.json'), encoding='utf-8'))
@@ -63,7 +72,7 @@ def chr_or_blank(v):
 
 
 def read_raw(g, loc):
-    """raw/<指標>.json.gz → {年(int): {国: 値 or None}}（国は一覧にあるものだけ、API の並び順）。年単位でなければ None。"""
+    """raw/<指標>.json.gz → {年(int): {国: 値 or None}}（国は一覧にあるものだけ、API の並び順）。年単位の行が無ければ None。"""
     p = os.path.join(RAW, g + '.json.gz')
     if not os.path.exists(p):
         return None
@@ -75,14 +84,16 @@ def read_raw(g, loc):
         if c not in loc or c not in COUNTRIES:
             continue
         if not (isinstance(d, str) and d.isdigit() and len(d) == 4):
-            return None
+            continue   # 「2011-21W」のような期間まとめの行は使わない（年単位の行だけ使う）
         if c not in order:
             order.append(c)
         data.setdefault(int(d), {})[c] = None if v is None else float(v)
+    if not data:
+        return None
     return data, order
 
 
-def make_item(sd, raw, loc, tmax=None):
+def make_item(sd, raw, loc, tmax=None, api_order=False):
     """指標1つ分。戻り値は (def, 年ごとの表)。作れなければ None。"""
     data, order = raw
     if tmax is not None:
@@ -97,7 +108,10 @@ def make_item(sd, raw, loc, tmax=None):
         return None
     last = data[years[-1]]
     # 並びの元は国コード3文字の順（R の wb_data と同じ。同じ値・値なしの国の並びに効く）
-    keep = sorted((c for c in order if c in present and last.get(c) is not None), key=lambda c: loc[c]['iso3'])
+    # 並びの元は指標によって2通り（seed/api_order.json.gz にある指標は API の並び順のまま）
+    keep = [c for c in order if c in present and last.get(c) is not None]
+    if not api_order:
+        keep.sort(key=lambda c: loc[c]['iso3'])
     keepset = set(keep)
     loc_order = [c for c in loc if c in keepset]
     allv = [data[y][c] for y in years for c in keep if data[y].get(c) is not None]
@@ -251,6 +265,7 @@ def main(args):
     out = os.path.join(BASE, 'out_check' if asof else 'out')
     os.makedirs(os.path.join(out, 'wo2'), exist_ok=True)
     seed, loc, path = load_material()
+    load_sources()
     made = carried = 0
     carried_ids = []
     for n, x in enumerate(path['path'], 1):
@@ -262,7 +277,11 @@ def main(args):
         if asof and os.path.exists(lp):
             tmax = json.load(open(lp, encoding='utf-8'))['def']['tmx']
         raw = read_raw(g, loc)
-        item = make_item(seed[g], raw, loc, tmax) if raw else None
+        item = make_item(seed[g], raw, loc, tmax, g in API_ORDER) if raw else None
+        if item is not None and not asof and os.path.exists(lp):
+            # 世界銀行側で最新年が消えた指標は、公開中のもの（新しい年まである）を残す
+            if item[0]['tmx'] < json.load(open(lp, encoding='utf-8'))['def']['tmx']:
+                item = None
         if item is None:
             # 作れない指標は公開中のファイルを引き継ぐ
             for suf in ('_ssg.json', '_int.json'):

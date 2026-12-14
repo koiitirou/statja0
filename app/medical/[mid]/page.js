@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { server, fetchOpts } from '@/components/config';
 import MedicalClient from './MedicalClient';
 import JsonLd from '@/components/JsonLd';
+import { medicalInsight } from '@/components/data/function/medical_insight';
 
 export const dynamic = 'force-static';
 export const dynamicParams = true;
@@ -17,12 +18,15 @@ export async function generateMetadata({ params }) {
     if (!res2.ok) return { title: `医科診療行為データ ${mid}` };
     const ssg2 = await res2.json();
     const con_name = ssg2.def.nm;
+    // 数字入りの説明（作れないときは定型文）
+    const plain = medicalInsight(ssg2).plain;
+    const description1 = plain ? plain.slice(0, 300) : `${con_name}の算定回数の推移データ。男女別・年齢別・都道府県別に分析。NDBオープンデータをもとに集計。`;
     return {
       title: `${con_name}の【算定回数】の推移`,
-      description: `${con_name}の算定回数の推移データ。男女別・年齢別・都道府県別に分析。NDBオープンデータをもとに集計。`,
+      description: description1,
       openGraph: {
         title: `${con_name}の【算定回数】の推移`,
-        description: `${con_name}の算定回数の推移データ。男女別・年齢別・都道府県別に分析。NDBオープンデータをもとに集計。`,
+        description: description1,
       },
       alternates: { canonical: `https://statja.com/medical/${mid}` },
     };

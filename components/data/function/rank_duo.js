@@ -105,7 +105,7 @@ export default function RankDuo({ ssg1, initial, marks, graphList, regions, extr
     <Box className='st-card st-duo' id='hospitals'>
       <div className='st-duo-chart' id='chart'>
         <h2 className='st-h2'>
-          {def.tl1}の都道府県別の経年推移グラフ【{def.tmn}〜{def.tmx}】
+          {def.tmn == def.tmx ? `${def.tl1}の都道府県別のグラフ【${def.tmx}年】` : `${def.tl1}の都道府県別の経年推移グラフ【${def.tmn}〜${def.tmx}】`}
         </h2>
         <Box className='st-filterbar'>
           <label>

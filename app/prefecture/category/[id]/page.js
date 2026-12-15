@@ -33,9 +33,7 @@ export async function generateMetadata({ params }) {
   const title1 = `${
     ssg1.def.tl1 +
     'の都道府県ランキング【' +
-    ssg1.def.tmn +
-    '〜' +
-    ssg1.def.tmx +
+    (ssg1.def.tmn == ssg1.def.tmx ? ssg1.def.tmx + '年' : ssg1.def.tmn + '〜' + ssg1.def.tmx) +
     '】'
   }`;
 
@@ -43,9 +41,10 @@ export async function generateMetadata({ params }) {
   ssg1.def.ran.forEach((v, i) => {
     description1 = `${description1}${ssg1.def.rnk[i]}位は${
       ssg1.def.pre[i]
-    }で${ssg1.def.val[i].toLocaleString()}${ssg1.def.ut1}（${ssg1.def.lpr[i] >= 0 ? '+' : ''}${
-      ssg1.def.lpr[i]
-    }%）`;
+    }で${ssg1.def.val[i].toLocaleString()}${ssg1.def.ut1}${
+      // 前の年が無い項目は、前年比のかっこを付けない
+      ssg1.def.lpr[i] === '' || ssg1.def.lpr[i] == null ? '' : `（${ssg1.def.lpr[i] >= 0 ? '+' : ''}${ssg1.def.lpr[i]}%）`
+    }`;
     if (i != ssg1.def.ran.length - 1) {
       description1 = `${description1}、`;
     }

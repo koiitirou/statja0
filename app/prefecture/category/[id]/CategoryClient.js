@@ -44,7 +44,9 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
 
   const def = initialSsg1.def;
   const unit1 = def.ut1;
-  const title1 = `${def.tl1 + 'の都道府県ランキング【' + def.tmn + '〜' + def.tmx + '】'}`;
+  // 年が1つだけの項目は「2023〜2023」ではなく「2023年」と書く
+  const oneYear = def.tmn == def.tmx;
+  const title1 = `${def.tl1}の都道府県ランキング【${oneYear ? def.tmx + '年' : def.tmn + '〜' + def.tmx}】`;
 
   // 要点が作れなかったときは、これまでの説明文をそのまま出す
   const Rank3 = ({ rnk, pre, val, lpr, prc }) => (
@@ -52,12 +54,18 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
       {rnk.map((r, i) => (
         <React.Fragment key={i}>
           {r}位は{pre[i]}で{val[i].toLocaleString()}
-          {def.unit2} (
-          <span className={prc[i]}>
-            {lpr[i] >= 0 ? '+' : ''}
-            {lpr[i]}%
-          </span>
-          ){i < rnk.length - 1 ? '、' : 'です。'}
+          {unit1}
+          {lpr[i] !== '' && lpr[i] != null && (
+            <>
+              {' '}(
+              <span className={prc[i]}>
+                {lpr[i] >= 0 ? '+' : ''}
+                {lpr[i]}%
+              </span>
+              )
+            </>
+          )}
+          {i < rnk.length - 1 ? '、' : 'です。'}
         </React.Fragment>
       ))}
     </>
@@ -96,7 +104,7 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
           <Tag tone='grey'>{thisRef2.nm2}</Tag>
           <Tag tone='grey'>単位：{unit1}</Tag>
           <Tag tone='grey'>
-            {def.tmn}〜{def.tmx}年
+            {oneYear ? `${def.tmx}年` : `${def.tmn}〜${def.tmx}年`}
           </Tag>
         </Box>
 
@@ -105,7 +113,7 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
         ) : (
           <div className='st-lead'>
             <p>
-              日本の各都道府県の{def.tl1}ランキング・順位({def.tmn}〜{def.tmx}年)を表形式にしてまとめました。
+              日本の各都道府県の{def.tl1}ランキング・順位({oneYear ? `${def.tmx}年` : `${def.tmn}〜${def.tmx}年`})を表形式にしてまとめました。
             </p>
             <p>
               上位から、

@@ -134,7 +134,7 @@ const MapChart = (props) => {
     <>
       <Box sx={{ p: 0 }}>
         <Typography variant='h2' component='h2'>
-          {ssg1.def.tl1}の都道府県別の地図ヒートマップ【{ssg1.def.tmn}〜{ssg1.def.tmx}】
+          {ssg1.def.tl1}の都道府県別の地図ヒートマップ【{ssg1.def.tmn == ssg1.def.tmx ? `${ssg1.def.tmx}年` : `${ssg1.def.tmn}〜${ssg1.def.tmx}`}】
         </Typography>
 
         <Box sx={{ maxWidth: '600px' }}>

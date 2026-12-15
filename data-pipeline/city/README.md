@@ -132,13 +132,35 @@ python data-pipeline/city/update.py            # 取得 → 作成 → 集計
 | `citinfo/<市区町村コード>.json` | 同じ内容の古い形（cit.R ではコメントになっている。今のページは読まない） | `gs://statapi1/citinfo/` |
 | `cit_path.json` | ページの一覧 | リポジトリ `components/cit_path/` |
 
+## 公開用の軽い形（pack.py）
+
+`build.py` の出力（`out/`）は cit.R と同じ形のままにしてあり、照合（`compare.py`）もこの形で行う。
+公開するときだけ `pack.py` で軽い形（`pub/`）に詰め直す。値は1つも変えない。
+
+| ファイル | 変えること |
+|---|---|
+| `citjson2/<項目コード>_int.json` | 市区町村名を年ごとに繰り返さず、市区町村ごとの列に並べ替える（`fmt: 2`）。`shi` を外す |
+| `citjson2/<項目コード>_ssg.json` | `shi`（全市区町村の名簿。どのページも使っていない）を外す |
+| `citcur/<分野>.json` | `ref`（同じ名簿。どのページも使っていない）を外す |
+
+- `pack.py` は、詰めた `_int.json` を元の形に戻して `out/` と同じになることを全ファイルで確かめる。合わなければ止まる。
+- ページ側は `components/data/function/city_retable.js` の `unpack` で元の形に戻して使う。古い形のファイルもそのまま読める。
+- 項目別ページ（`/city/category/…`）は、作るときに `_ssg.json` を読み、上位100件だけをページに入れる。
+  残りの順位と過去の年は、開いた人のブラウザが `_int.json` を直接読み込む。
+- 大きさの目安（総人口）: `_int.json` は圧縮後 386 KB → 168 KB。
+
 ## 公開
 
 1. 確かめる（上の「照合のしかた」）。数件を開いて年と値も見る。
 2. アップロードする（公開中の `gs://statapi1/` を上書きする）。
 
+   `citjson2` と `citcur` は、公開用に詰め直した `pub/`（下の「公開用の軽い形」）から、`citinf2` は `out/` から上げる。
+   `citinfo` はどのページも読まないので上げない。
+
    ```bash
-   for d in citjson2 citcur citinf2 citinfo; do gsutil -m -q cp "C:/Folder/statja-data/city/out/$d/*.json" gs://statapi1/$d/; done
+   python data-pipeline/city/pack.py
+   for d in citjson2 citcur; do gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/city/pub/$d/*.json" gs://statapi1/$d/; done
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "C:/Folder/statja-data/city/out/citinf2/*.json" gs://statapi1/citinf2/
    ```
 
 3. 一覧をリポジトリに入れ、コミットして `main` に反映する。

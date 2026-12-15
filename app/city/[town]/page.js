@@ -39,7 +39,8 @@ export default async function CityTownPage({ params }) {
   const { town } = await params;
 
   const res1 = await fetch(`${server}/citcur/${town}.json`, { next: { revalidate: false } });
-  const json1 = await res1.json();
+  // ref（全市区町村の名簿）はページでは使っていないので入れない
+  const json1 = { cur: (await res1.json()).cur };
 
   return <CityTownClient json1={json1} town={town} array4={array4} />;
 }

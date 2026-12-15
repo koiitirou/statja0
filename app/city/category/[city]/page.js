@@ -45,12 +45,22 @@ export default async function CityCategoryPage({ params }) {
   if (!res.ok) {
     notFound();
   }
-  const ssg1 = await res.json();
+  const full = await res.json();
+  // ページには上位100件（最初に表示する分）だけを入れる。残りと過去の年は、開いた人のブラウザが読み込む。
+  // shi（全市区町村の名簿）はどのページも使っていないので入れない。
+  const tmx = full.def.tmx;
+  const ssg1 = {
+    def: full.def,
+    val: full.val,
+    ref: full.ref,
+    tab: { [tmx]: { columns: full.tab[tmx].columns, data: full.tab[tmx].data.slice(0, 100) } },
+  };
+  const total = full.tab[tmx].data.length;
 
   const thisParams = cit_path.path.find((v) => v.params.city == city);
   const thisRef1 = cit_path.refs[thisParams?.params?.c1];
 
   return (
-    <CityCategoryClient ssg1={ssg1} city={city} />
+    <CityCategoryClient ssg1={ssg1} city={city} total={total} />
   );
 }

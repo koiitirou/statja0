@@ -1,4 +1,4 @@
-"""市区町村データの更新をまとめて行う（取得 → JSON 作成）。アップロードはしない。
+"""市区町村データの更新をまとめて行う（取得 → JSON 作成 → 公開用に詰め直し）。アップロードはしない。
 
     python update.py
 終わったら README.md の「公開」の手順で反映する。
@@ -17,7 +17,7 @@ BASE = os.path.join(pu.DATA, 'city')
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    for step in ('download.py', 'build.py'):
+    for step in ('download.py', 'build.py', 'pack.py'):
         print('==', step, flush=True)
         subprocess.run([sys.executable, os.path.join(HERE, step)], check=True)
     pu.summary(BASE, 'citjson2')

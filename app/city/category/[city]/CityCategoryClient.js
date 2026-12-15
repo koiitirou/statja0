@@ -7,7 +7,7 @@ import Cit_windowed from '@/components/data/function/cit_windowed';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, Tag, LeadBox } from '@/components/ui';
 
-export default function CityCategoryClient({ ssg1, city }) {
+export default function CityCategoryClient({ ssg1, city, total }) {
   const did1 = city;
   const unit1 = ssg1.def.ut1;
   const title1 = `${ssg1.def.tl1}の市区町村ランキング${ssg1.def.tmn}〜${ssg1.def.tmx}年【順位】`;
@@ -82,7 +82,7 @@ export default function CityCategoryClient({ ssg1, city }) {
         </Box>
         <LeadBox id='point' title={`${ssg1.def.tmx}年の要点`} lines={lead} />
         <KpiRow items={kpiItems} />
-        <Retable did1={did1} ssg1={ssg1} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} />
+        <Retable did1={did1} ssg1={ssg1} total={total} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} />
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
       </Box>
     </Layout>

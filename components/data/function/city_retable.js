@@ -52,8 +52,9 @@ const IndeterminateCheckbox = React.forwardRef(({ indeterminate, ...rest }, ref)
 
 ///////////////////////////
 ////////////////////////////////
-function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) {
-  const count = preGlobalFilteredRows.length;
+function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter, total }) {
+  // 全件を読み込むまでは、全体の件数を出す
+  const count = Math.max(preGlobalFilteredRows.length, total || 0);
   const [value, setValue] = useState(globalFilter);
   const onChange = useAsyncDebounce((value) => {
     setGlobalFilter(value || undefined);
@@ -81,8 +82,25 @@ function fuzzyTextFilterFn(rows, id, filterValue) {
 // Let the table remove the filter if the string is empty
 fuzzyTextFilterFn.autoRemove = (val) => !val;
 
+// 詰めた形（data-pipeline/city/pack.py）を、表で使う形に戻す。古い形はそのまま返す。
+function unpack(c) {
+  if (!c || !c.codes) return c;
+  const tab = {};
+  Object.keys(c.tab).forEach((y) => {
+    const t = c.tab[y];
+    const ids = [];
+    for (let i = 0; i < c.codes.length; i++) if (t.r[i] != null) ids.push(i);
+    ids.sort((a, b) => t.r[a] - t.r[b] || a - b);
+    tab[y] = {
+      columns: c.cols,
+      data: ids.map((i) => ({ r: t.r[i], s: [c.codes[i], c.nm[i]], v: [t.v[i], t.p[i]], d: t.d[i] })),
+    };
+  });
+  return { def: c.def, val: c.val, tab, ref: c.ref };
+}
+
 ////////////////App ()
-const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
+const App = ({ ssg1, did1, marks, columns, graphList, time_list2, total }) => {
   const [graph, setGraph] = useState(graphList[1]);
 
   const [value, setValue] = useState(Number(ssg1.def.tmx));
@@ -95,7 +113,7 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
   }, [value]);
   useEffect(() => {
     json(`${server}/citjson2/${did1}_int.json`).then((collection) => {
-      setYdata(collection);
+      setYdata(unpack(collection));
     });
     setIsLoaded(true);
     var init2 = {
@@ -359,6 +377,7 @@ const App = ({ ssg1, did1, marks, columns, graphList, time_list2 }) => {
                   preGlobalFilteredRows={preGlobalFilteredRows}
                   globalFilter={state.globalFilter}
                   setGlobalFilter={setGlobalFilter}
+                  total={ydata ? 0 : total}
                 />
               </th>
             </tr>

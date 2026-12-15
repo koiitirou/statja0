@@ -12,6 +12,7 @@ import glob
 import gzip
 import importlib.util
 import json
+import math
 import os
 import re
 import statistics
@@ -186,12 +187,13 @@ def make_item(sid, name, kind, years, palette, tmax=None):
             d = f = n = None
             if prev:
                 pv, pr = prev
+                # 前年差の丸め方は都道府県と同じ（R の format2）：その年の前年差の平均が 1000 以上なら整数、未満なら有効3桁。
+                # 公開中の 21,031 個の前年差がすべてこの決まりで再現できる（+2576→2580、+111700 はそのまま、-226300→-226000）。
+                difs = [v[k] - pv[k] for k in range(1, 48) if v[k] is not None and pv[k] is not None]
+                dm = math.fsum(difs) / len(difs) if difs else 0.0
                 if v[i] is not None and pv[i] is not None:
-                    # 前年差は、大きく増えた場合を除いて有効3桁に丸める（減った場合は必ず丸まる）。
-                    # 公開中のデータでは +2576 は丸まり +111700 は丸まっていない。境目は 1万 と仮定している。
                     # 前年比はその丸めた差から計算する
-                    f = v[i] - pv[i]
-                    f = f if f >= 10000 else pb.signif3(f)
+                    f = pb.format2(v[i] - pv[i], dm)
                     d = pb.rround(f / pv[i] * 100, 2) if pv[i] != 0 else (float('nan') if f == 0 else float('inf') if f > 0 else float('-inf'))
                 n = rank[i] - pr[i]
             rows.append([p, v[i], pro, d, f, n, val[y]['s'][i], val[y]['a'][i], val[y]['h'][i]])

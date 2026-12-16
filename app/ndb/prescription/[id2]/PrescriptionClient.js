@@ -8,7 +8,8 @@ import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
 import CsvButtons from '@/components/CsvButtons';
 import DrugSupply, { SupplyLine } from '@/components/supply/DrugSupply';
 import { useSupply } from '@/components/supply/data';
-import { summarize } from '@/components/supply/status';
+import Guard from '@/components/supply/Guard';
+import { isDrugFile, summarize } from '@/components/supply/status';
 import { drugAgeRows, drugPrefRows, drugYearRows } from '@/components/data/function/ndb_csv';
 
 const Windowed = dynamic(
@@ -25,7 +26,8 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
   const insight = ndbDrugInsight(res2);
   const def = res2.def || {};
   // ページは作られたときの出荷状況で固定されるので、ブラウザで読んだ最新のものに差し替える
-  const live = useSupply(supply ? `item/${def.dc2}` : null);
+  const got = useSupply(supply ? `drug/${def.dc2}` : null);
+  const live = got && !isDrugFile(got) ? null : got;
   const cur = live ? summarize(live) : supply;
   const own = cur && def.ei2 === 'ind' ? cur.items.find((x) => x.id === def.i_1) : undefined;
   return (
@@ -40,7 +42,9 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
           {def.cls && <Tag tone='grey'>{def.cls}</Tag>}
           {def.enm && <Tag tone='grey'>{def.enm}</Tag>}
         </Box>
-        <SupplyLine cur={cur} own={own} name={con_name} />
+        <Guard>
+          <SupplyLine cur={cur} own={own} name={con_name} />
+        </Guard>
         <LeadBox title={`${insight.year}年度の要点`} lines={insight.lead} id='lead' />
         <KpiRow items={insight.kpi} />
         <CsvButtons
@@ -54,7 +58,9 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
         <Box className='st-card'>
           <Pyramid2 res2={res2} con_name={con_name} />
         </Box>
-        <DrugSupply cur={cur} gid={def.dc2} own={own} name={con_name} d={live} />
+        <Guard>
+          <DrugSupply cur={cur} gid={def.dc2} own={own} name={con_name} d={live} />
+        </Guard>
       </Box>
     </Layout>
   );

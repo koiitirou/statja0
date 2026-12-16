@@ -2,7 +2,7 @@
 
 now.json          最新の数字、処方数でみた影響、改善・悪化した成分、成分の一覧、直近の変化
 trend.json        日ごとの品目数と、now.json に出る成分の推移（ブラウザで読む）
-item/<成分>.json  品目ごとの状況の移り変わり（推移はブラウザで読み、今の状況だけページ作成時に使う。成分は処方薬ページの ID と同じ）
+drug/<成分>.json  品目ごとの状況の移り変わり（推移はブラウザで読み、今の状況だけページ作成時に使う。成分は処方薬ページの ID と同じ）
 
 状況の文字： 0 通常出荷 / 1 限定出荷 / 2 供給停止 / 3 薬価削除による限定・停止 / - 一覧に無い・記入なし
 「供給不足」は 1 と 2 の合計。3 は販売終了に向かう品目なので分けて数える。
@@ -229,7 +229,7 @@ def main():
             changes += len(items[-1][1]['h']) - 1
             exact += sum(x[2] for x in items[-1][1]['h'])
         items.sort(key=lambda x: (-x[0], x[1]['n']))
-        dump(os.path.join(OUT, 'item', f'{g}.json'), {'name': ings[g]['name'], 'days': [iso(d) for d in days], 'items': [x[1] for x in items], 'old': old[g]})
+        dump(os.path.join(OUT, 'drug', f'{g}.json'), {'name': ings[g]['name'], 'days': [iso(d) for d in days], 'items': [x[1] for x in items], 'old': old[g]})
         n += 1
 
     bad = [y for y, v in now.items() if short(v[0])]

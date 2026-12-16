@@ -38,6 +38,10 @@ export function byMaker(items) {
   return [...m];
 }
 
+/** 成分ファイルが今の画面の読める形か（更新の境目に、残っていた古い形を読んでも落ちないように） */
+export const isDrugFile = (d) =>
+  !!d && [d.days, d.items, d.old].every(Array.isArray) && d.days.length > 0 && [...d.items, ...d.old].every((x) => Array.isArray(x.h) && x.h.length > 0 && x.h.every((r) => Array.isArray(r) && r[1] in STATUS));
+
 /** 成分ファイルから、今の状況だけを取り出す（ページ作成時と、ブラウザでの差し替えで同じものを使う） */
 export function summarize(d) {
   return {

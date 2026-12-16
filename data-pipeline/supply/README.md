@@ -22,7 +22,7 @@
 
    ```bash
    cd C:/Folder/statja-data/supply/out/supply
-   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "item/*.json" gs://statapi1/supply/item/
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "drug/*.json" gs://statapi1/supply/drug/
    gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "*.json" gs://statapi1/supply/
    ```
 
@@ -35,3 +35,4 @@
 - 薬価削除を理由とする限定出荷・供給停止は販売終了に向かう品目なので、「供給不足」に数えず別に出す。
 - 状況が変わった日は、Excel の「更新した日」（2025年5月から記入）が記録の間に入っていればその日、無ければ変化に気づいた記録の日。
 - 列の名前は何度か変わっている。`build.py` は見出しの文字で列を探し、見つからなければ止まる。
+- JSON の形を変えるときは、置き場のフォルダ名も変える（`item/` → `drug/` のように）。バケットとブラウザに古いものが最長1時間残り、新しい画面が読んでしまうため。

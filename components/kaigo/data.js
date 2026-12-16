@@ -1,13 +1,12 @@
 // 介護DBオープンデータのページで共通に使う、読み込みと色・言葉
 import { server, ver, fetchOpts } from '@/components/config';
 
+/** データが無い（403・404）ときだけ null。通信の失敗は例外にして、「ページなし」が固定されるのを防ぐ */
 export async function kaigo(name) {
-  try {
-    const res = await fetch(`${server}/kaigo/${name}.json${ver}`, fetchOpts);
-    return res.ok ? await res.json() : null;
-  } catch (e) {
-    return null;
-  }
+  const res = await fetch(`${server}/kaigo/${name}.json${ver}`, fetchOpts);
+  if (res.ok) return res.json();
+  if (res.status === 403 || res.status === 404) return null;
+  throw new Error(`kaigo/${name}: ${res.status}`);
 }
 
 export const LEVELS = ['要支援1', '要支援2', '要介護1', '要介護2', '要介護3', '要介護4', '要介護5'];

@@ -38,6 +38,18 @@ export function byMaker(items) {
   return [...m];
 }
 
+/** 成分ファイルから、今の状況だけを取り出す（ページ作成時と、ブラウザでの差し替えで同じものを使う） */
+export function summarize(d) {
+  return {
+    date: d.days[d.days.length - 1],
+    first: d.days[0],
+    name: d.name,
+    // 一度も供給不足の記録が無い成分では、目立つ表示をしない
+    ever: [...d.items, ...d.old].some((x) => x.h.some((r) => isShort(r[1]))),
+    items: d.items.map(({ y, n, m, id, s, r, p, h }) => ({ y, n, m, id, s, r, p, c: h[h.length - 1][1] })),
+  };
+}
+
 /** 今の状況の数 */
 export function tally(items) {
   const t = { all: items.length, 0: 0, 1: 0, 2: 0, 3: 0, '-': 0 };

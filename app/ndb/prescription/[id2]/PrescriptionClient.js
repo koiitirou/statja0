@@ -7,6 +7,8 @@ import { KpiRow, LeadBox, Tag } from '@/components/ui';
 import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
 import CsvButtons from '@/components/CsvButtons';
 import DrugSupply, { SupplyLine } from '@/components/supply/DrugSupply';
+import { useSupply } from '@/components/supply/data';
+import { summarize } from '@/components/supply/status';
 import { drugAgeRows, drugPrefRows, drugYearRows } from '@/components/data/function/ndb_csv';
 
 const Windowed = dynamic(
@@ -22,7 +24,10 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
   // 見出しと要点はページ作成時に出す（表とグラフはブラウザで描く）
   const insight = ndbDrugInsight(res2);
   const def = res2.def || {};
-  const own = supply && def.ei2 === 'ind' ? supply.items.find((x) => x.id === def.i_1) : undefined;
+  // ページは作られたときの出荷状況で固定されるので、ブラウザで読んだ最新のものに差し替える
+  const live = useSupply(supply ? `item/${def.dc2}` : null);
+  const cur = live ? summarize(live) : supply;
+  const own = cur && def.ei2 === 'ind' ? cur.items.find((x) => x.id === def.i_1) : undefined;
   return (
     <Layout bare>
       <Box className='st-page'>
@@ -35,7 +40,7 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
           {def.cls && <Tag tone='grey'>{def.cls}</Tag>}
           {def.enm && <Tag tone='grey'>{def.enm}</Tag>}
         </Box>
-        <SupplyLine cur={supply} own={own} name={con_name} />
+        <SupplyLine cur={cur} own={own} name={con_name} />
         <LeadBox title={`${insight.year}年度の要点`} lines={insight.lead} id='lead' />
         <KpiRow items={insight.kpi} />
         <CsvButtons
@@ -49,7 +54,7 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
         <Box className='st-card'>
           <Pyramid2 res2={res2} con_name={con_name} />
         </Box>
-        <DrugSupply cur={supply} gid={def.dc2} own={own} name={con_name} />
+        <DrugSupply cur={cur} gid={def.dc2} own={own} name={con_name} d={live} />
       </Box>
     </Layout>
   );

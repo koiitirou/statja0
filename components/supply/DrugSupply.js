@@ -1,5 +1,5 @@
 'use client';
-// 処方薬ページの「出荷状況」。今の状況（cur）はページ作成時に文字で出し、推移はブラウザで読む。
+// 処方薬ページの「出荷状況」。今の状況（cur）はページ作成時に文字で出し、推移（d）はブラウザで読む。
 //   一般名のページ：成分全体の推移と、どの会社が出せているか
 //   商品のページ　：その品目の推移と、通常出荷の同成分品
 import { useEffect, useState } from 'react';
@@ -7,7 +7,7 @@ import Link from 'next/link';
 import CsvButtons from '@/components/CsvButtons';
 import ShareChart from './ShareChart';
 import Strip, { StripLegend } from './Strip';
-import { SOURCE_URL, STATUS, jaDate, jaMonth, useSupply } from './data';
+import { SOURCE_URL, STATUS, jaDate, jaMonth } from './data';
 import { byMaker, isShort, shortName, supplyTexts } from './status';
 
 const FOLD = 10;
@@ -65,8 +65,7 @@ const FILTERS = [
 ];
 
 /** 一般名のページ：推移と、品目ごとの帯 */
-function General({ cur, gid }) {
-  const d = useSupply(`item/${gid}`);
+function General({ cur, d }) {
   const [f, setF] = useState('all');
   const [open, setOpen] = useState(false);
   const runs = new Map((d ? d.items : []).map((x) => [x.y, x.h]));
@@ -114,8 +113,7 @@ function General({ cur, gid }) {
 }
 
 /** 商品のページ：この品目の帯と、通常出荷の同成分品 */
-function Own({ cur, gid, own }) {
-  const d = useSupply(`item/${gid}`);
+function Own({ cur, gid, own, d }) {
   const me = d && d.items.find((x) => x.y === own.y);
   const form = (x) => shortName(x.n);
   const ok = cur.items.filter((x) => x !== own && x.c === '0').sort((a, b) => (form(b) === form(own)) - (form(a) === form(own)));
@@ -167,7 +165,7 @@ function useStayAtHash() {
   }, []);
 }
 
-export default function DrugSupply({ cur, gid, own, name }) {
+export default function DrugSupply({ cur, gid, own, name, d }) {
   useStayAtHash();
   if (!cur) return null;
   const t = supplyTexts(cur, own, name);
@@ -175,8 +173,8 @@ export default function DrugSupply({ cur, gid, own, name }) {
     <section className='st-card' id='supply'>
       <h2 className='st-h2'>{name}の出荷状況と推移</h2>
       <p>{t.text}{!cur.ever && `${jaMonth(cur.first)}からの記録でも、供給不足になった品目はありません。`}</p>
-      {own && (cur.ever || own.c !== '0') && <Own cur={cur} gid={gid} own={own} />}
-      {!own && cur.ever && <General cur={cur} gid={gid} />}
+      {own && (cur.ever || own.c !== '0') && <Own cur={cur} gid={gid} own={own} d={d} />}
+      {!own && cur.ever && <General cur={cur} d={d} />}
       <p className='sp-note'>
         {cur.ever && '変わった日は、厚生労働省の資料に更新日があるものはその日、無いものは変化に気づいた記録日です。'}
         薬の変更は医師・薬剤師に相談してください。出典：<a href={SOURCE_URL}>厚生労働省「医療用医薬品供給状況」</a>を加工。

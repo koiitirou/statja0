@@ -5,11 +5,11 @@ import { KpiRow, LeadBox } from '@/components/ui';
 import { server } from '@/components/config';
 import { ImpactTable, LatestLists, MovedTable, TrendCard } from '@/components/supply/SupplyClient';
 
-// 最新の数字だけをページ作成時に出す。推移と一覧はブラウザで読む。データは日々変わるので1時間ごとに作り直す
-export const revalidate = 3600;
+// 最新の数字だけをページ作成時に出す。推移と一覧はブラウザで読む。費用を抑えるため、作り直しは1日に1回まで
+export const revalidate = 86400;
 
 const getNow = async () => {
-  const res = await fetch(`${server}/supply/now.json`, { next: { revalidate: 3600 } });
+  const res = await fetch(`${server}/supply/now.json`, { next: { revalidate: 86400 } });
   if (res.status === 404) return null;
   // 一時的な失敗は例外にする（前に作ったページがそのまま使われる）
   if (!res.ok) throw new Error(`supply/now.json: HTTP ${res.status}`);

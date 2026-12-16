@@ -1584,3 +1584,38 @@ table.st-mini.kg-tbl tr.me td {
     column-gap: 14px;
   }
 }
+
+/* ---- 都道府県ランキングの表の「推移」 */
+.st-spark {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+}
+table.st-prank td.trend {
+  width: 92px;
+  min-width: 92px;
+  height: 27px;
+}
+table.st-prank:has(td.trend) td:nth-child(4) {
+  width: 32%;
+  min-width: 112px;
+}
+table.st-prank:has(td.trend) .st-vbar .track {
+  min-width: 36px;
+}
+table.st-prank:has(td.trend) td,
+table.st-prank:has(td.trend) th {
+  padding-left: 5px;
+  padding-right: 5px;
+}
+table.st-prank.wide:has(td.trend) th {
+  white-space: normal;
+}
+table.st-prank.wide:has(td.trend) td:nth-child(4) {
+  width: auto;
+}
+table.st-prank.wide:has(td.trend) td,
+table.st-prank.wide:has(td.trend) th {
+  padding-left: 4px;
+  padding-right: 4px;
+}

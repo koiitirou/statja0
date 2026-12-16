@@ -1,12 +1,13 @@
 // ページの説明文（要点・推移・都道府県別の文章）を前もって作り、GCS に置く JSON にする。
 //   node scripts/build-insights.mjs            （全部）
-//   node scripts/build-insights.mjs dpc        （dpc / pref / yasai のどれかだけ）
+//   node scripts/build-insights.mjs dpc        （dpc / pref / city / yasai のどれかだけ）
 // ページは作られるときにこの JSON を1つ読むだけにする（全年度データはサーバー側で読まない）。
 // 入力：このPCのデータ置き場（STATJA_DATA_DIR、既定 C:/Folder/statja-data）
 //   dpc/out/retable/<did>_ssg.json, <did>_all.json
+//   city/out/citjson2/<id>_int.json
 //   prefecture/out/pr2json2/<id>_int.json（無ければ live）, prefecture/live/yasaijson/<id>_int.json
-// 出力：<置き場>/insight/out/insight/{dpc,dpc_pref,pref,yasai}/*.json → gs://statapi1/insight/ へアップロード
-// データ（DPC・都道府県・野菜）を更新したら実行し直す。
+// 出力：<置き場>/insight/out/insight/{dpc,dpc_pref,pref,city,yasai}/*.json → gs://statapi1/insight/ へアップロード
+// データ（DPC・都道府県・市区町村・野菜）を更新したら実行し直す。
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -30,7 +31,7 @@ const load = async (rel) => {
 };
 const { buildDpcInsight, buildDpcPrefInsight } = await load('components/data/function/dpc_insight.js');
 const { buildPrefInsight, normalizeYasai } = await load('components/data/function/pref_insight.js');
-const { buildPrefInsightV2 } = await load('components/data/function/pref_insight_v2.js');
+const { buildPrefInsightV2, buildCityInsight } = await load('components/data/function/pref_insight_v2.js');
 
 const pr2_path = rj('components/pr2_path/pr2_path.json');
 const regions = {};
@@ -95,6 +96,27 @@ if (!only || only === 'pref') {
       }
     } catch (e) {
       fail.push(`pref ${id}: ${e.message}`);
+    }
+  }
+}
+
+if (!only || only === 'city') {
+  const dir = path.join(DATA, 'city', 'out', 'citjson2');
+  // 人口あたりの計算に使う人口（総人口と、住民基本台帳人口の総数）。年の近いほうを使う
+  const pops = ['A1101', 'A2301'].map((i) => read(path.join(dir, `${i}_int.json`)));
+  count.city = 0;
+  for (const s of rj('components/cit_path/cit_path.json').path) {
+    const id = s.params.city;
+    try {
+      const p = path.join(dir, `${id}_int.json`);
+      if (!fs.existsSync(p)) continue;
+      const insight = buildCityInsight(read(p), { pops, c1: s.params.c1 });
+      if (insight) {
+        write('city', id, insight);
+        count.city++;
+      }
+    } catch (e) {
+      fail.push(`city ${id}: ${e.message}`);
     }
   }
 }

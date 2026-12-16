@@ -1,7 +1,18 @@
 import CityCategoryClient from './CityCategoryClient';
-import { server } from '@/components/config';
+import { server, ver } from '@/components/config';
 import cit_path from '@/components/cit_path/cit_path.json';
 import { notFound } from 'next/navigation';
+import { plain } from '@/components/data/function/pref_insight_v2';
+
+// 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）。無ければ説明文なしで表示する。
+async function getInsight(name) {
+  try {
+    const res = await fetch(`${server}/insight/${name}.json${ver}`, { next: { revalidate: false } });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 export async function generateStaticParams() {
   return [];
@@ -15,8 +26,9 @@ export async function generateMetadata({ params }) {
   }
   const ssg1 = await res.json();
 
-  const title1 = `${ssg1.def.tl1}の市区町村ランキング${ssg1.def.tmn}〜${ssg1.def.tmx}年【順位】`;
-  const description1 = ` ${ssg1.def.tmx}年の1位は${
+  const title1 = `${ssg1.def.tl1}の市区町村ランキング${ssg1.def.tmn == ssg1.def.tmx ? '' : `${ssg1.def.tmn}〜`}${ssg1.def.tmx}年【順位】`;
+  const insight = await getInsight(`city/${city}`);
+  const description1 = insight ? `${plain(insight.lead.join(''))}出典は政府統計（e-Stat）です。` : ` ${ssg1.def.tmx}年の1位は${
     ssg1.def.pre[0]
   }で${ssg1.def.val[0].toLocaleString()}${ssg1.def.ut1}、2位は${
     ssg1.def.pre[1]
@@ -56,11 +68,12 @@ export default async function CityCategoryPage({ params }) {
     tab: { [tmx]: { columns: full.tab[tmx].columns, data: full.tab[tmx].data.slice(0, 100) } },
   };
   const total = full.tab[tmx].data.length;
+  const insight = await getInsight(`city/${city}`);
 
   const thisParams = cit_path.path.find((v) => v.params.city == city);
   const thisRef1 = cit_path.refs[thisParams?.params?.c1];
 
   return (
-    <CityCategoryClient ssg1={ssg1} city={city} total={total} />
+    <CityCategoryClient ssg1={ssg1} city={city} total={total} insight={insight} />
   );
 }

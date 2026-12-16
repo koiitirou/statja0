@@ -48,5 +48,5 @@ export default async function CityInfoPage({ params }) {
     notFound();
   }
 
-  return <CityInfoClient cinfo={cinfo} res2={res2} />;
+  return <CityInfoClient res2={res2} th_prefec={ref2[cinfo]} />;
 }

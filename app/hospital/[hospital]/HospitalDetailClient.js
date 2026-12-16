@@ -11,10 +11,9 @@ import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox, NextLinks, Tag, fmtNum } from '@/components/ui';
 import { hospitalInsight } from '@/components/data/function/hospital_insight';
 import { tokens } from '@/theme';
-import hospitalList from '@/public/comp/data/link/hospital_ssg_list.json';
 import popularHospital from '@/components/ga_popular/hospital.json';
 
-export default function HospitalDetailClient({ ssg2, hospital1 }) {
+export default function HospitalDetailClient({ ssg2, hospital1, near }) {
   const [ydata, setYdata] = useState(null);
   const [isLoaded, setIsLoaded] = useState(false);
   useEffect(() => {
@@ -56,11 +55,7 @@ export default function HospitalDetailClient({ ssg2, hospital1 }) {
     .sort((a, b) => Number(a.ark) - Number(b.ark) || Number(b.kll) - Number(a.kll))
     .slice(0, 6)
     .map((c) => ({ href: `/dpc/${c.did}`, label: c.dis, meta: `全国${c.ark}位` }));
-  const samePref = hospitalList
-    .filter((s) => s.params.td_sq == ssg2.def.td_sq && s.params.hospital != hospital1)
-    .sort((a, b) => Number(b.params.apn) - Number(a.params.apn))
-    .slice(0, 6)
-    .map((s) => ({ href: `/hospital/${s.params.hospital}`, label: s.params.hsn, meta: `月${fmtNum(s.params.apn)}件` }));
+  const samePref = near.map((s) => ({ href: `/hospital/${s.id}`, label: s.name, meta: `月${fmtNum(s.apn)}件` }));
   const popular = popularHospital
     .filter((v) => !v.p.includes(`/hospital/${hospital1}`))
     .slice(0, 6)

@@ -4,18 +4,13 @@ import { Box, Typography } from '@mui/material';
 import theme from '@/theme';
 import Cit_windowed from '@/components/data/function/cit_windowed';
 import Retable from '@/components/data/function/city_retable_cinfo';
-import cit_path from '@/components/cit_path/cit_path.json';
 import Breadcrumb from '@/components/Breadcrumb';
 
-const ref2 = cit_path.pref;
-
-export default function CityInfoClient({ cinfo, res2 }) {
-  const prefec = cinfo;
+export default function CityInfoClient({ res2, th_prefec }) {
   const ssg1 = res2;
   const columns = ssg1.columns;
   const data = ssg1.data;
   const category1 = ssg1.category;
-  const th_prefec = ref2[prefec];
   const title1 = th_prefec ? th_prefec.jln + 'の統計ランキング' : '統計ランキング';
   const description1 = th_prefec
     ? th_prefec.jln +

@@ -8,26 +8,16 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Typography, Box, Grid } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import Link from 'next/link';
-import cit_path from '@/components/cit_path/cit_path.json';
-var options = [];
+import { emptyText, lazyList, useList } from '@/components/data/lists/useList';
+const LISTS = lazyList(
+  () =>
+    import('@/components/cit_path/cit_path.json').then(({ default: j }) => ({
+      options: j.path.map(({ params: p }) => ({ value: p.city, label: p.nm, c: p.c1, l: 'category' })),
+      option2: Object.values(j.pref).map((x) => ({ value: x.jis, label: x.jln })),
+    })),
+  { options: [], option2: [] },
+);
 
-cit_path.path.map((s, i) => {
-  var child1 = {};
-  child1['value'] = s.params.city;
-  child1['label'] = s.params.nm;
-  child1['c'] = s.params.c1;
-  child1['l'] = 'category';
-  options.push(child1);
-});
-
-var option2 = [];
-Object.keys(cit_path.pref).map((s0, i) => {
-  var s = cit_path.pref[s0];
-  var child1 = {};
-  child1['value'] = s.jis;
-  child1['label'] = s.jln;
-  option2.push(child1);
-});
 const customFilter = createFilter({ ignoreAccents: false });
 const customComponents = {
   ClearIndicator: (props) => (
@@ -67,6 +57,9 @@ const App = () => {
     setQuery2(i2 || '');
   }, [searchParams]);
 
+  const [{ options, option2 }, needoptions] = useList(LISTS, !!query0 || !!query2);
+  const needoption2 = needoptions;
+
   return (
     <>
       <Box
@@ -98,13 +91,18 @@ const App = () => {
                   }
                   value={inputSave}
                   inputValue={input}
-                  onInputChange={setInput}
+                  onInputChange={(v) => {
+                if (v) needoptions();
+                setInput(v);
+              }}
+              noOptionsMessage={emptyText(options)}
                   onChange={(e) => {
                     window.location.assign(`/city/${e.l}/${e.value}`);
                   }}
                   onMenuClose={() => setSave(input)}
                   onFocus={() => {
-                    setInput(inputSave);
+                    needoptions();
+                setInput(inputSave);
                     setSave('');
                   }}
                   blurInputOnSelect
@@ -153,13 +151,18 @@ const App = () => {
                   }
                   value={inputSav2}
                   inputValue={inpu2}
-                  onInputChange={setInpu2}
+                  onInputChange={(v) => {
+                if (v) needoption2();
+                setInpu2(v);
+              }}
+              noOptionsMessage={emptyText(option2)}
                   onChange={(e) => {
                     window.location.assign(`/city/cinfo/${e.value}`);
                   }}
                   onMenuClose={() => setSav2(inpu2)}
                   onFocus={() => {
-                    setInpu2(inputSav2);
+                    needoption2();
+                setInpu2(inputSav2);
                     setSav2('');
                   }}
                   blurInputOnSelect
@@ -204,7 +207,7 @@ const Result1 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(options.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -224,7 +227,7 @@ const Result1 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました
@@ -252,7 +255,7 @@ const Result2 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(option2.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, option2]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -272,7 +275,7 @@ const Result2 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && option2.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました

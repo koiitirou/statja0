@@ -6,27 +6,27 @@ const WindowedSelect = dynamic(() => import('react-windowed-select').then((mod) 
   ssr: false,
   loading: () => null,
 });
-import array3 from '@/components/path_ndb/medical_path.json';
+import { emptyText, lazyList, useList } from '@/components/data/lists/useList';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import SearchIcon from '@mui/icons-material/Search';
 import { Typography, Box, Grid, Chip } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import Link from 'next/link';
 
-const array4 = array3.path;
-const options = array4.map((s) => ({
-  value: s.params.mid,
-  label: s.params.nm,
-  sec: s.params.sec,
-}));
-
-const cats = (array3.epath || []).map((s) => s.params); // [{sec, cat}]
-const subsAll = (array3.subpath || []).map((s) => s.params); // [{sub, bnm, sec, cat}]
-const subsBySec = {};
-subsAll.forEach((s) => {
-  (subsBySec[s.sec] = subsBySec[s.sec] || []).push(s);
-});
-Object.values(subsBySec).forEach((arr) => arr.sort((a, b) => String(a.sub).localeCompare(String(b.sub))));
+const LISTS = lazyList(
+  () =>
+    import('@/components/path_ndb/medical_path.json').then(({ default: j }) => {
+      const subsBySec = {}; // 区分ごとの [{sub, bnm, sec, cat}]
+      (j.subpath || []).forEach(({ params: p }) => (subsBySec[p.sec] ||= []).push(p));
+      Object.values(subsBySec).forEach((arr) => arr.sort((a, b) => String(a.sub).localeCompare(String(b.sub))));
+      return {
+        options: j.path.map(({ params: p }) => ({ value: p.mid, label: p.nm, sec: p.sec })),
+        cats: (j.epath || []).map((x) => x.params), // [{sec, cat}]
+        subsBySec,
+      };
+    }),
+  { options: [], cats: [], subsBySec: {} },
+);
 
 const customFilter = createFilter({ ignoreAccents: false });
 const customComponents = {
@@ -48,6 +48,9 @@ const App = () => {
     setSave(i);
     setQuery0(i);
   }, [searchParams]);
+
+  // 分類の一覧を画面に出す /medical では、すぐ読む
+  const [{ options, cats, subsBySec }, needoptions] = useList(LISTS, pathname == '/medical' || !!query0);
 
   return (
     <>
@@ -77,12 +80,17 @@ const App = () => {
               }
               value={inputSave}
               inputValue={input}
-              onInputChange={setInput}
+              onInputChange={(v) => {
+                if (v) needoptions();
+                setInput(v);
+              }}
+              noOptionsMessage={emptyText(options)}
               onChange={(e) => {
                 window.location.assign(`/medical/${e.value}`);
               }}
               onMenuClose={() => setSave(input)}
               onFocus={() => {
+                needoptions();
                 setInput(inputSave);
                 setSave('');
               }}
@@ -115,7 +123,7 @@ const App = () => {
             ></SearchIcon>
           </Grid>
         </Grid>
-        <Result1 query0={query0} />
+        <Result1 query0={query0} options={options} />
       </Box>
 
       {pathname == '/medical' && (
@@ -159,11 +167,11 @@ const App = () => {
 };
 export default App;
 
-const Result1 = memo(function Foo({ query0 }) {
+const Result1 = memo(function Foo({ query0, options }) {
   const [res0, setRes0] = useState(options);
   useEffect(() => {
     setRes0(options.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) return <span>{text}</span>;
@@ -181,7 +189,7 @@ const Result1 = memo(function Foo({ query0 }) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました

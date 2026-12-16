@@ -40,7 +40,6 @@ import {
   Symbols,
 } from 'recharts';
 import palette1 from '@/components/dpc/palette.json';
-import dpcList from '@/public/comp/data/link/dpc_ssg_list2.json';
 import popularDpc from '@/components/ga_popular/dpc.json';
 import { KpiRow, NextLinks, Tag, fmtNum, rich, LeadBox, YearTable, DpcAbout } from '@/components/ui';
 import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
@@ -112,7 +111,7 @@ fuzzyTextFilterFn.autoRemove = (val) => !val;
 
 //////////////////////////
 ////////////////App ()
-const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArray, icdis, insight }) => {
+const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArray, icdis, insight, same = [] }) => {
   /////////////////
   const tDis = dhsh ? tArray.params.dext : ssg1.definition.dis;
   const DisDes = ({ tDis, ssg1, did1 }) => {
@@ -347,11 +346,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
   ];
 
   // 次に見る
-  const sameDept = dpcList
-    .filter((s) => s.params.nid == ssg1.definition.nid && s.params.did != ssg1.definition.did)
-    .sort((a, b) => Number(b.params.kll) - Number(a.params.kll))
-    .slice(0, 6)
-    .map((s) => ({ href: `/dpc/${s.params.did}`, label: s.params.dis, meta: `${fmtNum(s.params.kll)}件` }));
+  const sameDept = same.map((s) => ({ href: `/dpc/${s.did}`, label: s.dis, meta: `${fmtNum(s.kll)}件` }));
   const popular = popularDpc
     .filter((v) => !v.p.includes(`/dpc/${ssg1.definition.did}`))
     .slice(0, 6)

@@ -1,6 +1,4 @@
-'use client';
 import { Layout } from '@/components/layout';
-import theme from '@/theme';
 import React from 'react';
 import Pr2_windowed from '@/components/data/function/pr2_windowed';
 import PopularClient from '@/components/data/function/popularClient';

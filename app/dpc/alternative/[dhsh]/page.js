@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { server } from '@/components/config';
 import DpcAltDetailClient from './DpcAltDetailClient';
 import JsonLd from '@/components/JsonLd';
+import { sameDept } from '@/components/data/function/dpc_same_dept';
 import array44 from '@/public/comp/data/link/dpc_alternative_path.json';
 
 export const dynamic = 'force-static';
@@ -113,6 +114,7 @@ export default async function DpcAltDetailPage({ params }) {
         dhsh={dhsh}
         tArray={tArray}
         icdis={icdis}
+        same={sameDept(ssg1.definition)}
       />
     </>
   );

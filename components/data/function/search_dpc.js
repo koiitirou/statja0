@@ -1,7 +1,5 @@
 'use client';
 import React, { useState, useEffect, memo, Suspense } from 'react';
-import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
-import array44 from '@/public/comp/data/link/dpc_alternative_path.json';
 import { Typography, Box, Grid } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import SearchIcon from '@mui/icons-material/Search';
@@ -9,33 +7,23 @@ import Link from '@mui/material/Link';
 import WindowedSelect from 'react-windowed-select';
 import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { components } from 'react-windowed-select';
-import array5 from '@/public/comp/data/link/hospital_ssg_list.json';
+import { emptyText, lazyList, useList } from '@/components/data/lists/useList';
 
-var options2 = [];
-array5.map((s) => {
-  var child2 = {};
-  child2['value'] = s.params.hospital;
-  child2['label'] = s.params.hsn;
-  child2['td_sq'] = s.params.td_sq;
-  options2.push(child2);
-});
-
-var options1 = [];
-array4.map((s) => {
-  var child1 = {};
-  child1['value'] = s.params.did;
-  child1['label'] = s.params.dis;
-  child1['icd'] = s.params.icd;
-  options1.push(child1);
-});
-var options11 = [];
-array44.map((s) => {
-  var child1 = {};
-  child1['value'] = 'alternative/' + s.params.dhsh;
-  child1['label'] = s.params.dext;
-  options11.push(child1);
-});
-options1 = options1.concat(options11);
+const DISEASES = lazyList(
+  () =>
+    Promise.all([import('@/public/comp/data/link/dpc_ssg_list2.json'), import('@/public/comp/data/link/dpc_alternative_path.json')]).then(([a, b]) => [
+      ...a.default.map(({ params: p }) => ({ value: p.did, label: p.dis, icd: p.icd })),
+      ...b.default.map(({ params: p }) => ({ value: 'alternative/' + p.dhsh, label: p.dext })),
+    ]),
+  [],
+);
+const HOSPITALS = lazyList(
+  () =>
+    import('@/public/comp/data/link/hospital_ssg_list.json').then((j) =>
+      j.default.map(({ params: p }) => ({ value: p.hospital, label: p.hsn, td_sq: p.td_sq })),
+    ),
+  [],
+);
 
 const customFilter = (option, searchText) => {
   const labelBoo = option.data.label.toLowerCase().includes(searchText.toLowerCase());
@@ -78,6 +66,9 @@ const SearchDpcInner = () => {
     setQuery2(i2);
   }, [searchParams.get('i2')]);
 
+  const [options1, needoptions1] = useList(DISEASES, !!query1);
+  const [options2, needoptions2] = useList(HOSPITALS, !!query2);
+
   return (
     <>
       <Box
@@ -115,10 +106,15 @@ const SearchDpcInner = () => {
                   }
                   value={inputSave1}
                   inputValue={input1}
-                  onInputChange={setInput1}
+                  onInputChange={(v) => {
+                if (v) needoptions1();
+                setInput1(v);
+              }}
+              noOptionsMessage={emptyText(options1)}
                   onMenuClose={() => setSave1(input1)}
                   onFocus={() => {
-                    setInput1(inputSave1);
+                    needoptions1();
+                setInput1(inputSave1);
                     setSave1('');
                   }}
                   blurInputOnSelect
@@ -171,10 +167,15 @@ const SearchDpcInner = () => {
                   }
                   value={inputSave2}
                   inputValue={input2}
-                  onInputChange={setInput2}
+                  onInputChange={(v) => {
+                if (v) needoptions2();
+                setInput2(v);
+              }}
+              noOptionsMessage={emptyText(options2)}
                   onMenuClose={() => setSave2(input2)}
                   onFocus={() => {
-                    setInput2(inputSave2);
+                    needoptions2();
+                setInput2(inputSave2);
                     setSave2('');
                   }}
                   blurInputOnSelect
@@ -230,7 +231,7 @@ const Result1 = memo(function Foo(props) {
     setRes0(
       options.filter((s) => s.label.includes(query0) || (s.icd ? s.icd.includes(query0) : false)),
     );
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -250,7 +251,7 @@ const Result1 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました
@@ -278,7 +279,7 @@ const Result2 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(options.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -298,7 +299,7 @@ const Result2 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました

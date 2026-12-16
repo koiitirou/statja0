@@ -38,6 +38,12 @@ export default async function HospitalDetailPage({ params }) {
   const res = await fetch(`${server}/hospital3/${hospital}_ssg.json`, { next: { revalidate: false } });
   if (!res.ok) notFound();
   const ssg2 = await res.json();
+  // 同じ都道府県で入院の多い病院（一覧全体をブラウザに送らないよう、ここで6件に絞る）
+  const near = array4
+    .filter((s) => s.params.td_sq == ssg2.def.td_sq && s.params.hospital != hospital)
+    .sort((a, b) => Number(b.params.apn) - Number(a.params.apn))
+    .slice(0, 6)
+    .map(({ params: p }) => ({ id: p.hospital, name: p.hsn, apn: p.apn }));
 
   return (
     <>
@@ -50,7 +56,7 @@ export default async function HospitalDetailPage({ params }) {
           description: `${ssg2.def.hospital}の手術件数・入院数・治療実績ランキング`,
         }}
       />
-      <HospitalDetailClient ssg2={ssg2} hospital1={hospital} />
+      <HospitalDetailClient ssg2={ssg2} hospital1={hospital} near={near} />
     </>
   );
 }

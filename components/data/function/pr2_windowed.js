@@ -8,27 +8,16 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Typography, Box } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import Link from 'next/link';
-import pr2_path from '@/components/pr2_path/pr2_path.json';
-import yasai_path from '@/components/pr2_path/yasai_path.json';
+import { emptyText, lazyList, useList } from '@/components/data/lists/useList';
 
-var options = [];
-
-pr2_path.path.map((s, i) => {
-  var child1 = {};
-  child1['value'] = s.params.id;
-  child1['label'] = s.params.nm;
-  child1['c'] = s.params.c1;
-  child1['l'] = 'category';
-  options.push(child1);
-});
-yasai_path.path.map((s, i) => {
-  var child1 = {};
-  child1['value'] = s.params.yasai;
-  child1['label'] = s.params.nm;
-  child1['c'] = s.params.c1;
-  child1['l'] = 'vegetable';
-  options.push(child1);
-});
+const ITEMS = lazyList(
+  () =>
+    Promise.all([import('@/components/pr2_path/pr2_path.json'), import('@/components/pr2_path/yasai_path.json')]).then(([a, b]) => [
+      ...a.default.path.map(({ params: p }) => ({ value: p.id, label: p.nm, c: p.c1, l: 'category' })),
+      ...b.default.path.map(({ params: p }) => ({ value: p.yasai, label: p.nm, c: p.c1, l: 'vegetable' })),
+    ]),
+  [],
+);
 
 const customFilter = createFilter({ ignoreAccents: false });
 const customComponents = {
@@ -59,6 +48,8 @@ const App = () => {
     setQuery0(i || '');
   }, [searchParams]);
 
+  const [options, needoptions] = useList(ITEMS, !!query0);
+
   return (
     <>
       <Box
@@ -88,12 +79,17 @@ const App = () => {
               }
               value={inputSave}
               inputValue={input}
-              onInputChange={setInput}
+              onInputChange={(v) => {
+                if (v) needoptions();
+                setInput(v);
+              }}
+              noOptionsMessage={emptyText(options)}
               onChange={(e) => {
                 window.location.assign(`/prefecture/${e.l}/${e.value}`);
               }}
               onMenuClose={() => setSave(input)}
               onFocus={() => {
+                needoptions();
                 setInput(inputSave);
                 setSave('');
               }}
@@ -139,7 +135,7 @@ const Result1 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(options.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -159,7 +155,7 @@ const Result1 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました

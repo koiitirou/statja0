@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { server, ver } from '@/components/config';
 import DpcDidClient from './DpcDidClient';
 import JsonLd from '@/components/JsonLd';
+import { sameDept } from '@/components/data/function/dpc_same_dept';
 import { buildDpcInsight, plainText } from '@/components/data/function/dpc_insight';
 import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
 
@@ -131,6 +132,7 @@ export default async function DpcDidPage({ params }) {
         columns={columns}
         dhsh={null}
         icdis={icdis}
+        same={sameDept(ssg1.definition)}
         insight={insight}
       />
     </>

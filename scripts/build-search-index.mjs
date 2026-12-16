@@ -106,3 +106,6 @@ for (const [name, groups] of Object.entries(files)) {
   console.log(`search index: ${name}.json ${n} 件`);
 }
 console.log(`search index: 合計 ${total} 件 → public/search/`);
+
+// 世界ランキングのページが国のタブに使う、国だけの一覧（wor_path.json 全体は検索欄に触れたときに読む）
+writeFileSync(join(root, 'components/wor/country_list.json'), JSON.stringify(wor.country));

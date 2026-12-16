@@ -11,28 +11,19 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Typography, Box, Grid } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import Link from 'next/link';
-import wor_path from '@/components/wor/wor_path.json';
+import { emptyText, lazyList, useList } from '@/components/data/lists/useList';
+import countries from '@/components/wor/country_list.json';
 
-var options = [];
-
-wor_path.path.map((s, i) => {
-  var child1 = {};
-  child1['value'] = s.params.category;
-  child1['label'] = s.params.nm2;
-  child1['c'] = s.params.oid[0];
-  child1['l'] = 'category';
-  options.push(child1);
-});
-
-var option2 = [];
-Object.keys(wor_path.country).map((s0, i) => {
-  var s = wor_path.country[s0];
-  var child1 = {};
-  child1['value'] = s.is2;
-  child1['label'] = s.jpn;
-  option2.push(child1);
-});
-const country_array = Object.entries(wor_path.country).sort((a, b) =>
+const LISTS = lazyList(
+  () =>
+    import('@/components/wor/wor_path.json').then(({ default: j }) => ({
+      options: j.path.map(({ params: p }) => ({ value: p.category, label: p.nm2, c: p.oid[0], l: 'category' })),
+    })),
+  { options: [] },
+);
+// 国名は検索欄の下のタブにも出すので、小さい一覧（scripts/build-search-index.mjs が作る）を最初から持つ
+const option2 = Object.values(countries).map((c) => ({ value: c.is2, label: c.jpn }));
+const country_array = Object.entries(countries).sort((a, b) =>
   a[1].jpn.localeCompare(b[1].jpn, 'ja-JP'),
 );
 const akas = country_array.map((v, i) => {
@@ -90,6 +81,8 @@ const App = () => {
   const handleChange = (event, newValue) => {
     setValue(newValue);
   };
+  const [{ options }, needoptions] = useList(LISTS, !!query0);
+
   return (
     <>
       <Box
@@ -121,13 +114,18 @@ const App = () => {
                   }
                   value={inputSave}
                   inputValue={input}
-                  onInputChange={setInput}
+                  onInputChange={(v) => {
+                if (v) needoptions();
+                setInput(v);
+              }}
+              noOptionsMessage={emptyText(options)}
                   onChange={(e) => {
                     window.location.assign(`/world/${e.value}`);
                   }}
                   onMenuClose={() => setSave(input)}
                   onFocus={() => {
-                    setInput(inputSave);
+                    needoptions();
+                setInput(inputSave);
                     setSave('');
                   }}
                   blurInputOnSelect
@@ -279,7 +277,7 @@ const Result1 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(options.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -299,7 +297,7 @@ const Result1 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました

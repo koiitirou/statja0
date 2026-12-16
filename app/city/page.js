@@ -1,6 +1,4 @@
-'use client';
 import { Layout } from '@/components/layout';
-import theme from '@/theme';
 import React from 'react';
 import Cit_windowed from '@/components/data/function/cit_windowed';
 import { Typography, Box, Grid } from '@mui/material';

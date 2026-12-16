@@ -11,23 +11,17 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Typography, Box, Grid } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import Link from 'next/link';
+import { emptyText, lazyList, useList } from '@/components/data/lists/useList';
 
-// 薬の一覧（圧縮しても約370KB）は、検索欄に触れたときに読む。
-const NONE = { options: [], option2: [], epath: [] };
-let lists = null;
-const loadLists = () => {
-  lists ||= import('@/components/path_ndb/sum_prescription_path.json')
-    .then(({ default: j }) => ({
+const LISTS = lazyList(
+  () =>
+    import('@/components/path_ndb/sum_prescription_path.json').then(({ default: j }) => ({
       options: j.path.map(({ params: p }) => ({ value: p.id2, label: (p.ei2 == 'gen' ? '【一般名】' : '') + p.dn2, eid: p.eid })),
       option2: j.epath.map(({ params: p }) => ({ value: p.eid, label: p.enm })),
       epath: j.epath,
-    }))
-    .catch(() => {
-      lists = null; // 次に触れたときに取り直す
-      return NONE;
-    });
-  return lists;
-};
+    })),
+  { options: [], option2: [], epath: [] },
+);
 
 const customFilter = createFilter({ ignoreAccents: false });
 const customComponents = {
@@ -40,13 +34,8 @@ const App = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const [{ options, option2, epath }, setLists] = useState(NONE);
-  const need = () => loadLists().then(setLists);
   // 一覧や検索結果を画面に出すときは、すぐ読む
-  const now = pathname == '/ndb' || !!searchParams.get('i') || !!searchParams.get('i2');
-  useEffect(() => {
-    if (now) loadLists().then(setLists);
-  }, [now]);
+  const [{ options, option2, epath }, need] = useList(LISTS, pathname == '/ndb' || !!searchParams.get('i') || !!searchParams.get('i2'));
   const [input, setInput] = useState('');
   const [inputSave, setSave] = useState('');
   const [query0, setQuery0] = useState('');
@@ -110,8 +99,7 @@ const App = () => {
                     window.location.assign(`/ndb/prescription/${e.value}`);
                   }}
                   onMenuClose={() => setSave(input)}
-                  isLoading={!options.length && !!input}
-                  noOptionsMessage={() => (options.length ? '見つかりません' : '読み込み中…')}
+                  noOptionsMessage={emptyText(options)}
                   onFocus={() => {
                     need();
                     setInput(inputSave);
@@ -173,7 +161,7 @@ const App = () => {
                     window.location.assign(`/ndb/${e.value}`);
                   }}
                   onMenuClose={() => setSav2(inpu2)}
-                  noOptionsMessage={() => (option2.length ? '見つかりません' : '読み込み中…')}
+                  noOptionsMessage={emptyText(option2)}
                   onFocus={() => {
                     need();
                     setInpu2(inputSav2);

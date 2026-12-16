@@ -1,0 +1,134 @@
+"""取得・変換・アップロードを1回で行う。Cloud Run ジョブから平日に1日1回動かす（手順は README.md）。
+
+環境変数
+  STATE_BUCKET   Excel の原本と控えを貯める非公開のバケット
+  PUBLIC_BUCKET  サイトが読むバケット（supply/ の下だけに書く）
+  SHARED_DAYS    1 なら、記録日が増えただけの成分ファイルは上げない（画面が days.json を読む版になってから 1 にする）
+  DRY_RUN        1 なら公開側に書かない
+
+おかしいときは公開側を書き換えずに終了コード1で止まる（通知が届く）。
+"""
+import gzip
+import hashlib
+import json
+import os
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+
+os.environ.setdefault('STATJA_DATA_DIR', tempfile.mkdtemp())
+
+from google.cloud import storage  # noqa: E402
+
+import build  # noqa: E402
+import download  # noqa: E402
+
+on = lambda k: os.environ.get(k) == '1'
+JST = timezone(timedelta(hours=9))
+to_date = lambda d: date(2000 + int(d[:2]), int(d[2:4]), int(d[4:]))
+
+
+def check(r, prev):
+    """前回と比べて不自然なら止める"""
+    last = r['trend'][-1]
+    if r['linked'] < 0.85:
+        raise RuntimeError(f"成分ページへの対応が {r['linked']:.1%} しか無い（いつもは約90%）")
+    if len(r['trend']) < 2:
+        raise RuntimeError('比べる過去の記録が無い')
+    was = r['trend'][-2]
+    if abs(last[4] / was[4] - 1) > 0.05:
+        raise RuntimeError(f'品目数が急に変わった: {was[4]} → {last[4]}')
+    a, b = was[1] + was[2], last[1] + last[2]
+    if abs(b / a - 1) > 0.3:
+        raise RuntimeError(f'供給不足の品目数が急に変わった: {a} → {b}')
+    if prev and r['files'] < prev * 0.97:
+        raise RuntimeError(f"成分ファイルが急に減った: {prev} → {r['files']}")
+
+
+def main():
+    cl = storage.Client()
+    keep, pub = cl.bucket(os.environ['STATE_BUCKET']), cl.bucket(os.environ['PUBLIC_BUCKET'])
+    blobs = {b.name: b for b in cl.list_blobs(keep)}
+    state = json.loads(blobs['state.json'].download_as_bytes()) if 'state.json' in blobs else {}
+
+    # 1. 新しい Excel は、変換の成否にかかわらず先に貯める（公表ページからは消えるため）
+    for d, url in download.latest():
+        if f'raw/{d}.xlsx' in blobs:
+            continue
+        b = download.get(url)
+        if b[:2] != b'PK':
+            raise RuntimeError(f'Excel ではない応答: {url}')
+        keep.blob(f'raw/{d}.xlsx').upload_from_string(b, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        blobs[f'raw/{d}.xlsx'] = keep.blob(f'raw/{d}.xlsx')
+        print('新しい Excel', d)
+    raw = {n[4:10] for n in blobs if n.startswith('raw/')}
+    newest = max(raw)
+    age = (datetime.now(JST).date() - to_date(newest)).days
+    if age > 14:
+        raise RuntimeError(f'{age}日間、新しい Excel が出ていない。公表のしかたが変わっていないか確かめること')
+    if state.get('last') == newest and state.get('shared') == on('SHARED_DAYS'):
+        print('新しい記録は無い。最新は', newest)
+        return
+
+    # 2. 控えを手元に揃えて変換する
+    ver = os.path.basename(build.PARSED)
+    os.makedirs(build.RAW, exist_ok=True)
+    os.makedirs(build.PARSED, exist_ok=True)
+    have = {n.split('/')[-1][:6] for n in blobs if n.startswith(f'parsed/{ver}/')}
+    need = [(f'parsed/{ver}/{d}.json.gz', os.path.join(build.PARSED, f'{d}.json.gz')) for d in have]
+    need += [(f'raw/{d}.xlsx', os.path.join(build.RAW, f'{d}.xlsx')) for d in raw - have]
+    need.append(('ndb_map.json', build.NDB_MAP))
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda x: blobs[x[0]].download_to_filename(x[1], raw_download=True), need))
+    r = build.main()
+    check(r, len(state.get('hash', {})))
+
+    # 3. 中身が変わったものだけ上げる。まとめの now.json などは、成分ファイルが揃った後に上げる
+    old = state.get('hash', {})
+    new, jobs = {}, []
+    folder = os.path.join(build.OUT, 'drug')
+    for f in sorted(os.listdir(folder)):
+        o = json.load(open(os.path.join(folder, f), encoding='utf-8'))
+        body = json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode()
+        if on('SHARED_DAYS'):
+            o.pop('days')
+        new[f] = hashlib.md5(json.dumps(o, ensure_ascii=False).encode()).hexdigest()
+        if old.get(f) != new[f]:
+            jobs.append((f'supply/drug/{f}', body))
+    gone = sorted(set(old) - set(new))
+    print(f'上げる成分ファイル {len(jobs)} / {len(new)}、無くなった成分 {len(gone)}')
+
+    def put(x):
+        b = pub.blob(x[0])
+        b.cache_control = 'public, max-age=3600,no-transform'
+        b.content_encoding = 'gzip'
+        b.upload_from_string(gzip.compress(x[1], mtime=0), content_type='application/json')
+
+    def drop(f):
+        b = pub.blob(f'supply/drug/{f}')
+        if b.exists():
+            b.delete()
+
+    if on('DRY_RUN'):
+        print('DRY_RUN なので公開側には書かない')
+        return
+    with ThreadPoolExecutor(16) as ex:
+        list(ex.map(put, jobs))
+        list(ex.map(drop, gone))
+    for f in ('days.json', 'trend.json', 'now.json'):
+        put((f'supply/{f}', open(os.path.join(build.OUT, f), 'rb').read()))
+
+    # 4. 全部上がってから記録する（途中で失敗したら、次の回が同じ差分をやり直す）
+    for d in raw - have:
+        keep.blob(f'parsed/{ver}/{d}.json.gz').upload_from_filename(os.path.join(build.PARSED, f'{d}.json.gz'), content_type='application/gzip')
+    keep.blob('state.json').upload_from_string(json.dumps({'last': newest, 'shared': on('SHARED_DAYS'), 'hash': new}), content_type='application/json')
+    print('公開した', newest, r['trend'][-1])
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as e:
+        print(f'失敗: {e}', file=sys.stderr)
+        raise

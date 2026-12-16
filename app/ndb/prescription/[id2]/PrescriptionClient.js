@@ -1,6 +1,7 @@
 'use client';
 import { Layout } from '@/components/layout';
 import { Box, Typography } from '@mui/material';
+import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox, Tag } from '@/components/ui';
@@ -9,7 +10,7 @@ import CsvButtons from '@/components/CsvButtons';
 import DrugSupply, { SupplyLine } from '@/components/supply/DrugSupply';
 import { useSupply } from '@/components/supply/data';
 import Guard from '@/components/supply/Guard';
-import { isDrugFile, summarize } from '@/components/supply/status';
+import { isDrugFile, summarize, withDays } from '@/components/supply/status';
 import { drugAgeRows, drugPrefRows, drugYearRows } from '@/components/data/function/ndb_csv';
 
 const Windowed = dynamic(
@@ -27,7 +28,11 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
   const def = res2.def || {};
   // ページは作られたときの出荷状況で固定されるので、ブラウザで読んだ最新のものに差し替える
   const got = useSupply(supply ? `drug/${def.dc2}` : null);
-  const live = got && !isDrugFile(got) ? null : got;
+  const days = useSupply(supply ? 'days' : null);
+  const live = useMemo(() => {
+    if (got === undefined || days === undefined) return undefined;
+    return isDrugFile(got) ? withDays(got, days) : null;
+  }, [got, days]);
   const cur = live ? summarize(live) : supply;
   const own = cur && def.ei2 === 'ind' ? cur.items.find((x) => x.id === def.i_1) : undefined;
   return (

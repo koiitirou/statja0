@@ -35,13 +35,18 @@ def save(day, url):
     return True
 
 
-def main():
-    os.makedirs(RAW, exist_ok=True)
+def latest():
+    """公表ページにある Excel の [(yymmdd, URL)]"""
     s = get(PAGE).decode('utf-8', 'replace')
     found = re.findall(r'href="([^"]*/(\d{6})iyakuhinkyoukyu[^"]*\.xlsx)"', s)
     if not found:
         sys.exit('公表ページに Excel のリンクが見つからない。ページの作りが変わっていないか確かめること')
-    n = sum(save(day, urllib.parse.urljoin(PAGE, u)) for u, day in found)
+    return [(day, urllib.parse.urljoin(PAGE, u)) for u, day in found]
+
+
+def main():
+    os.makedirs(RAW, exist_ok=True)
+    n = sum(save(day, u) for day, u in latest())
     if '--archive' in sys.argv:
         for line in get(CDX).decode().split('\n'):
             m = re.match(r'(\d{14}) (\S+/(\d{6})iyakuhinkyoukyu\S*\.xlsx)$', line.strip())

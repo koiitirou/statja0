@@ -58,6 +58,10 @@ export function statusAt(runs, d) {
 export const isDrugFile = (d) =>
   !!d && [d.days, d.items, d.old].every(Array.isArray) && d.days.length > 0 && [...d.items, ...d.old].every((x) => Array.isArray(x.h) && x.h.length > 0 && x.h.every((r) => Array.isArray(r) && r[1] in STATUS));
 
+/** 記録日は共通の days.json を使う（変わらない成分のファイルは上げ直さないため、中の日付が古いことがある）。読めなければ中のものを使う */
+export const withDays = (d, days) =>
+  Array.isArray(days) && days.length >= d.days.length && days.every((x) => /^\d{4}-\d\d-\d\d$/.test(x)) ? { ...d, days } : d;
+
 /** 成分ファイルから、今の状況だけを取り出す（ページ作成時と、ブラウザでの差し替えで同じものを使う） */
 export function summarize(d) {
   return {

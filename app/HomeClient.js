@@ -27,10 +27,10 @@ const groups = [
     key: 'region',
     title: '地域の統計',
     cards: [
-      { href: '/pyramid/JP/', title: '人口ピラミッド', sub: '世界各国、日本、都道府県、市区町村の人口ピラミッド', Icon: EqualizerIcon },
-      { href: '/world/', title: '世界ランキング', sub: '世界各国の統計データランキング', Icon: PublicIcon },
       { href: '/prefecture/', title: '都道府県ランキング', sub: '都道府県の統計データランキング', Icon: PlaceIcon },
       { href: '/city/', title: '市区町村ランキング', sub: '市区町村の統計データランキング', Icon: PinDropIcon },
+      { href: '/world/', title: '世界ランキング', sub: '世界各国の統計データランキング', Icon: PublicIcon },
+      { href: '/pyramid/JP/', title: '人口ピラミッド', sub: '世界各国、日本、都道府県、市区町村の人口ピラミッド', Icon: EqualizerIcon },
     ],
   },
   {

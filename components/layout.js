@@ -24,10 +24,10 @@ export const navGroups = [
     key: 'region',
     label: '地域の統計',
     links: [
-      { href: '/pyramid/JP', label: '人口ピラミッド' },
-      { href: '/world/', label: '世界ランキング' },
       { href: '/prefecture/', label: '都道府県ランキング' },
       { href: '/city/', label: '市区町村ランキング' },
+      { href: '/world/', label: '世界ランキング' },
+      { href: '/pyramid/JP', label: '人口ピラミッド' },
     ],
   },
   {

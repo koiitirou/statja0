@@ -1,7 +1,7 @@
 // 出荷状況の共通部品。サーバー側（ページ作成時）とブラウザの両方で使う。
 // 状況の1文字（data-pipeline/supply/build.py と同じ）
 export const STATUS = {
-  0: { name: '通常出荷', color: '#dfe5ee' },
+  0: { name: '通常出荷', color: '#5cb583' },
   1: { name: '限定出荷', color: '#d98200' },
   2: { name: '供給停止', color: '#c22f3d' },
   3: { name: '薬価削除（販売終了へ）', color: '#8a93a3' },

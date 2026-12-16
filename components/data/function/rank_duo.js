@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Box } from '@mui/material';
 import Slider from '@mui/material/Slider';
 import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
+import TrendSpark from '@/components/data/function/trend_spark';
 
 const REGIONS = ['北海道・東北', '関東', '中部', '関西', '中国・四国', '九州・沖縄'];
 
@@ -61,6 +62,23 @@ export default function RankDuo({ ssg1, initial, marks, graphList, regions, extr
     return o;
   }, [src]);
 
+  // 表の「推移」：都道府県ごとの全部の年の値と順位（全年度のデータを読み込んだ後に出る）
+  const trend = useMemo(() => {
+    const o = {};
+    if (!full) return o;
+    const ys = full.def.tml.map(Number).filter((y) => full.tab[y]);
+    ys.forEach((y, i) =>
+      full.tab[y].data.forEach((r) => {
+        const v = r.v[0];
+        const ok = v !== '' && v != null && Number.isFinite(Number(v));
+        const a = o[r.p[1]] || (o[r.p[1]] = ys.map((k) => ({ y: k, v: null, r: null })));
+        if (ok) a[i] = { y, v: Number(v), r: r.r };
+      }),
+    );
+    return o;
+  }, [full]);
+  const hasTrend = def.tmn != def.tmx;
+
   const chartData = useMemo(() => {
     if (!full) return [];
     return full.def.tml
@@ -89,6 +107,7 @@ export default function RankDuo({ ssg1, initial, marks, graphList, regions, extr
     { key: 'r', label: '順位' },
     { key: 'p', label: '都道府県' },
     { key: 'v', label: (tab.columns && tab.columns[2] && tab.columns[2].Header) || def.tl1 },
+    ...(hasTrend ? [{ key: 'trend', label: '推移', fixed: true }] : []),
     { key: 'd', label: '前年比' },
     { key: 'f', label: '前年差' },
     { key: 'n', label: '順位差' },
@@ -190,7 +209,7 @@ export default function RankDuo({ ssg1, initial, marks, graphList, regions, extr
             <tr>
               <th />
               {cols.map((c) => (
-                <th key={c.key} onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? -s.dir : c.key === 'r' || c.key === 'p' ? 1 : -1 }))} style={{ cursor: 'pointer' }}>
+                <th key={c.key} onClick={c.fixed ? undefined : () => setSort((s) => ({ key: c.key, dir: s.key === c.key ? -s.dir : c.key === 'r' || c.key === 'p' ? 1 : -1 }))} style={c.fixed ? { textAlign: 'left' } : { cursor: 'pointer' }}>
                   {c.label}
                   <span className='st-sort'>{sort.key === c.key ? (sort.dir > 0 ? '▲' : '▼') : ''}</span>
                 </th>
@@ -228,6 +247,11 @@ export default function RankDuo({ ssg1, initial, marks, graphList, regions, extr
                       </span>
                     </div>
                   </td>
+                  {hasTrend && (
+                    <td className='trend'>
+                      {trend[sq] && <TrendSpark points={trend[sq]} year={Number(year)} name={r.p[0]} unit={unit1} color={on ? seriesColor(picked.indexOf(sq)) : undefined} />}
+                    </td>
+                  )}
                   <td className={tone(d)}>{isFirst || blank(r.d) ? '' : `${d < 0 ? '' : '+'}${d.toFixed(2)}%`}</td>
                   <td className={tone(f)}>{isFirst || blank(r.f) ? '' : `${f < 0 ? '' : '+'}${f.toLocaleString()}`}</td>
                   <td className={tone(n)}>{isFirst || n === 0 ? '' : `${n < 0 ? '' : '+'}${n}`}</td>
@@ -240,6 +264,7 @@ export default function RankDuo({ ssg1, initial, marks, graphList, regions, extr
           </tbody>
         </table>
         {meanPos != null && <p className='st-note'>棒はその年の最小〜最大を端から端までにした長さ、縦の線は平均の位置です。</p>}
+        {hasTrend && <p className='st-note'>「推移」は{def.tmn}〜{def.tmx}年の動きです。触ると年ごとの数と順位が出ます。線の高さは都道府県ごとに合わせているので、行どうしでは比べられません。</p>}
       </Box>
     </Box>
   );

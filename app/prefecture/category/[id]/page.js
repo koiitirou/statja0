@@ -2,6 +2,7 @@ import CategoryClient from './CategoryClient';
 import { server, ver } from "@/components/config";
 import pr2_path from '@/components/pr2_path/pr2_path.json';
 import { notFound } from 'next/navigation';
+import { plain } from '@/components/data/function/pref_insight_v2';
 
 const regions = {};
 Object.values(pr2_path.pref).forEach((x) => (regions[x.td_sq] = x.region));
@@ -50,6 +51,9 @@ export async function generateMetadata({ params }) {
     }
   });
   description1 = `${description1}でした。`;
+  // 説明文があれば、検索結果に出る紹介文にも同じ要点を使う
+  const insight = await getInsight(`pref/${id}`);
+  if (insight && insight.lead.length) description1 = `${plain(insight.lead.join(''))}出典は政府統計（e-Stat）です。`;
 
   return {
     title: title1,

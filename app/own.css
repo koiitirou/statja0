@@ -1375,3 +1375,12 @@ table.st-ck-sum td {
 .st-ck-detail h2.st-h2 {
   margin-bottom: 8px;
 }
+/* ---- 都道府県ランキング：人口あたり・地方別の表 */
+table.st-pper th:nth-child(2),
+table.st-pper td:nth-child(2) {
+  text-align: left;
+}
+table.st-pper th:nth-child(4):not(:last-child),
+table.st-pper td:nth-child(4) {
+  text-align: right;
+}

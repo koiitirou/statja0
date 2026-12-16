@@ -30,6 +30,7 @@ const load = async (rel) => {
 };
 const { buildDpcInsight, buildDpcPrefInsight } = await load('components/data/function/dpc_insight.js');
 const { buildPrefInsight, normalizeYasai } = await load('components/data/function/pref_insight.js');
+const { buildPrefInsightV2 } = await load('components/data/function/pref_insight_v2.js');
 
 const pr2_path = rj('components/pr2_path/pr2_path.json');
 const regions = {};
@@ -80,13 +81,14 @@ if (!only || only === 'pref') {
   // 作り直したデータ（out）があればそれを使う。無ければ公開中の控え（live）
   const outDir = path.join(DATA, 'prefecture', 'out', 'pr2json2');
   const dir = fs.existsSync(outDir) ? outDir : path.join(DATA, 'prefecture', 'live', 'pr2json2');
+  const pop = read(path.join(dir, 'A1101_int.json')); // 人口あたりの計算に使う総人口
   count.pref = 0;
   for (const s of pr2_path.path) {
     const id = s.params.id;
     try {
       const p = path.join(dir, `${id}_int.json`);
       if (!fs.existsSync(p)) continue;
-      const insight = buildPrefInsight(read(p), regions);
+      const insight = buildPrefInsightV2(read(p), { regions, pop, c1: s.params.c1 });
       if (insight) {
         write('pref', id, insight);
         count.pref++;

@@ -109,6 +109,13 @@ function buildAll() {
   const mdcs = ['m00','m01','m02','m03','m04','m05','m06','m07','m08','m09','m10','m11','m12','m13','m14','m15','m16','m17','m18'];
   mdcs.forEach((m) => { urls.push(entry(`/patient/${m}`)); urls.push(entry(`/zaiin/${m}`)); });
 
+  // /kaigo - 入口・追跡・施設、項目、都道府県、市区町村（保険者）
+  const kaigo = readJson('components/kaigo/kaigo_path.json');
+  ['/kaigo', '/kaigo/flow', '/kaigo/facility'].forEach((p) => urls.push(entry(p)));
+  kaigo.items.forEach(([id]) => urls.push(entry(`/kaigo/item/${id}`)));
+  Object.keys(kaigo.prefs).forEach((c) => urls.push(entry(`/kaigo/pref/${c}`)));
+  kaigo.areas.forEach(([c]) => urls.push(entry(`/kaigo/area/${c}`)));
+
   return urls;
 }
 

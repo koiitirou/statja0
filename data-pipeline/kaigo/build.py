@@ -16,6 +16,7 @@ import openpyxl
 DATA = os.environ.get('STATJA_DATA_DIR', 'C:/Folder/statja-data')
 RAW = os.path.join(DATA, 'kaigo', 'raw')
 OUT = os.path.join(DATA, 'kaigo', 'out', 'kaigo')
+PATH_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'components', 'kaigo', 'kaigo_path.json')
 Z = str.maketrans('０１２３４５６７８９', '0123456789')
 
 
@@ -311,6 +312,15 @@ def main():
         write(f"area/{a['code']}.json", {**a, 'cols': cols, 'years': years})
     write('areas.json', {'cols': cols, 'years': years, 'list': [{'c': a['code'], 'n': a['name'], 'p': a['pref'], 'v': [(a.get('level', {}).get(str(y)) or [None])[0] for y in years]} for a in areas.values()]})
     write('index.json', {'years': years, 'prefs': prefs, 'groups': [{'id': a, 'name': b, 'desc': c} for a, b, c, _ in GROUPS], 'items': items})
+    # サイト内検索とサイトマップ用の一覧（リポジトリに入れる）
+    gn = {g[0]: g[1] for g in GROUPS}
+    path = {
+        'items': [[x['id'], x['name'], gn[x['g']]] for x in items],
+        'prefs': {c: n for c, n in prefs.items() if c != '00'},
+        'areas': [[a['code'], a['name'], a['pref']] for a in areas.values()],
+    }
+    with open(PATH_JSON, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(path, f, ensure_ascii=False, separators=(',', ':'))
     print('保険者', len(areas), '施設', list(fac))
 
 

@@ -82,7 +82,7 @@ function LevelTable({ d }) {
               <span className='kg-bar' style={{ width: ((r.s[L] || 0) / max) * 70, background: LEVEL_COLOR[r.l] }} /> {pct(r.s[L])}
             </td>
             <td>
-              <Spark values={r.s} color={LEVEL_COLOR[r.l]} />
+              <Spark values={r.s} years={d.years} name={r.l} color={LEVEL_COLOR[r.l]} />
             </td>
             <td>{signed(gap(r.s), '')}</td>
           </tr>
@@ -188,7 +188,7 @@ export default async function ItemPage({ params }) {
                     <span className='kg-bar' style={{ width: (r.s[L] / max) * 120, background: i === 0 ? '#5b6474' : undefined }} /> {pct(r.s[L])}
                   </td>
                   <td>
-                    <Spark values={r.s} color={i === 0 ? '#5b6474' : '#257de0'} />
+                    <Spark values={r.s} years={d.years} name={r.name} color={i === 0 ? '#5b6474' : '#257de0'} />
                   </td>
                   <td>{signed(gap(r.s), '')}</td>
                   <td>{nf(r.n)}</td>

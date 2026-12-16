@@ -18,7 +18,7 @@ import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
 import GlobalSearch from '@/components/GlobalSearch';
 import { tokens } from '@/theme';
 
-// ナビは3グループ。リンク先と項目数は改修前と同じ（並べ方だけ変えている）。
+// ナビは4グループ。並びはトップページと同じ（地域・病院＝DPC・医療＝NDB・介護）。
 export const navGroups = [
   {
     key: 'region',
@@ -28,16 +28,6 @@ export const navGroups = [
       { href: '/world/', label: '世界ランキング' },
       { href: '/prefecture/', label: '都道府県ランキング' },
       { href: '/city/', label: '市区町村ランキング' },
-    ],
-  },
-  {
-    key: 'medical',
-    label: '医療の統計',
-    links: [
-      { href: '/ndb/', label: '処方薬ランキング' },
-      { href: '/medical/', label: '医科診療行為データ' },
-      { href: '/ndb/checkup/', label: '特定健診データ' },
-      { href: '/kaigo', label: '介護の統計' },
     ],
   },
   {
@@ -59,13 +49,32 @@ export const navGroups = [
       { href: '/bed/readmission', label: '再入院の状況' },
     ],
   },
+  {
+    key: 'medical',
+    label: '医療の統計',
+    links: [
+      { href: '/ndb/', label: '処方薬ランキング' },
+      { href: '/medical/', label: '医科診療行為データ' },
+      { href: '/ndb/checkup/', label: '特定健診データ' },
+    ],
+  },
+  {
+    key: 'kaigo',
+    label: '介護の統計',
+    links: [
+      { href: '/kaigo', label: '介護の統計（全項目）' },
+      { href: '/kaigo/flow', label: '要介護度のその後' },
+      { href: '/kaigo/facility', label: '介護施設の利用者数' },
+    ],
+  },
 ];
 
 // 今いるページがどのグループか（ナビの強調に使う）
 function groupOf(pathname) {
   if (!pathname) return null;
   if (/^\/(pyramid|world|country|prefecture|city)(\/|$)/.test(pathname)) return 'region';
-  if (/^\/(ndb|medical|kaigo)(\/|$)/.test(pathname)) return 'medical';
+  if (/^\/(ndb|medical)(\/|$)/.test(pathname)) return 'medical';
+  if (/^\/kaigo(\/|$)/.test(pathname)) return 'kaigo';
   if (/^\/(hospital|dpc|patient|zaiin|bed)(\/|$)/.test(pathname)) return 'hospital';
   return null;
 }
@@ -278,7 +287,7 @@ const SiteHeader = ({ hideSearch }) => {
 const SiteFooter = () => (
   <Box component='footer' sx={{ bgcolor: '#fff', borderTop: `1px solid ${tokens.border}`, color: tokens.sub, fontSize: 13 }}>
     <Box sx={{ maxWidth: 1348, mx: 'auto', px: { xs: 2, md: 3 }, pt: 3.5, pb: 4 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 2fr' }, gap: 3 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 2fr 1fr 1fr' }, gap: 3 }}>
         {navGroups.map((g) => (
           <Box key={g.key} sx={{ gridColumn: g.key === 'hospital' ? { xs: '1 / -1', md: 'auto' } : 'auto' }}>
             <Box sx={{ fontSize: 12.5, fontWeight: 700, color: tokens.text, mb: 0.75 }}>{g.label}</Box>

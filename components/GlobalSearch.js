@@ -12,10 +12,11 @@ import PlaceIcon from '@mui/icons-material/Place';
 import PinDropIcon from '@mui/icons-material/PinDrop';
 import PublicIcon from '@mui/icons-material/Public';
 import EqualizerIcon from '@mui/icons-material/Equalizer';
+import ElderlyIcon from '@mui/icons-material/Elderly';
 import { tokens } from '@/theme';
 
 // 索引は scripts/build-search-index.mjs が public/search/*.json に書き出す。
-const FILES = ['hospital', 'region', 'medical', 'drug'];
+const FILES = ['hospital', 'region', 'medical', 'drug', 'kaigo'];
 const GROUPS = [
   { key: 'dpc', label: '病気（病院ランキング）', Icon: LocalHospitalIcon, tint: 'hospital' },
   { key: 'hospital', label: '病院', Icon: DomainIcon, tint: 'hospital' },
@@ -26,6 +27,7 @@ const GROUPS = [
   { key: 'city', label: '市区町村', Icon: PinDropIcon, tint: 'region' },
   { key: 'world', label: '世界', Icon: PublicIcon, tint: 'region' },
   { key: 'pyramid', label: '人口ピラミッド', Icon: EqualizerIcon, tint: 'region' },
+  { key: 'kaigo', label: '介護', Icon: ElderlyIcon, tint: 'kaigo' },
 ];
 const PER_GROUP = 5;
 const PER_GROUP_MORE = 50;

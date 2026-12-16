@@ -1400,6 +1400,38 @@ table.st-pper td:nth-child(4) {
   font-weight: 700;
   pointer-events: none;
 }
+.kg-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1300;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(88vw, 360px);
+}
+.kg-tip .st-tip-r.on {
+  margin: 0 -5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #eef3fc;
+  font-weight: 700;
+}
+.kg-tip .st-tip-r small {
+  color: #5b6474;
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kg-tip .st-tip-r b {
+  white-space: nowrap;
+}
+.kg-tip-f {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #e7eaf0;
+  color: #4b5563;
+}
 .kg-legend,
 .kg-read {
   display: flex;
@@ -1471,7 +1503,7 @@ table.st-pper td:nth-child(4) {
 .kg-dots i {
   aspect-ratio: 1;
   border-radius: 50%;
-  transition: background 0.5s;
+  transition: background 0.5s, opacity 0.15s;
 }
 @media (prefers-reduced-motion: reduce) {
   .kg-dots i {

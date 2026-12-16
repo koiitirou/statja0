@@ -21,6 +21,7 @@ export const tokens = {
     region: ['#eef1fd', '#3451d1'],
     medical: ['#e6f6f4', '#0d8577'],
     hospital: ['#fdecec', '#c53030'],
+    kaigo: ['#fdf1e2', '#a9560a'],
   },
 };
 

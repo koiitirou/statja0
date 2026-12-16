@@ -3,12 +3,18 @@
 import * as React from 'react';
 import { LEVELS, LEVEL_NOTE, nf } from './data';
 import { Stack } from './charts';
+import { Tip, useTip } from './Tip';
 import { ORDER, KEYS, to100, series } from './track';
 
 export default function People100({ flow, base = 2017, start = '要介護1' }) {
   const [lv, setLv] = React.useState(start);
   const data = series(flow, lv);
   const last = data.length - 1;
+  const { box, tip, setTip, onPointerLeave } = useTip();
+  const point = (e) => {
+    const k = e.target.dataset && e.target.dataset.k;
+    if (k != null) setTip({ k: Number(k), x: e.clientX, y: e.clientY });
+  };
   const [n, setN] = React.useState(last);
   const [play, setPlay] = React.useState(false);
   React.useEffect(() => {
@@ -50,11 +56,19 @@ export default function People100({ flow, base = 2017, start = '要介護1' }) {
       </div>
       <div className='st-two'>
         <div>
-          <div className='kg-dots' role='img' aria-label={`100人にたとえると、${KEYS.map((k, i) => `${k.name}${cnt[i]}人`).join('、')}`}>
+          <div className='kg-dots' ref={box} onPointerDown={point} onPointerMove={point} onPointerLeave={onPointerLeave} role='img' aria-label={`100人にたとえると、${KEYS.map((k, i) => `${k.name}${cnt[i]}人`).join('、')}`}>
             {dots.map((i, k) => (
-              <i key={k} style={{ background: KEYS[i].color }} />
+              <i key={k} data-k={i} style={{ background: KEYS[i].color, opacity: tip && tip.k !== i ? 0.3 : 1 }} />
             ))}
           </div>
+          {tip && (
+            <Tip
+              at={tip}
+              title={n === 0 ? `はじめ（${base}年度）` : `${n}年後（${base + n}年度）`}
+              rows={[{ name: KEYS[tip.k].name, color: KEYS[tip.k].color, value: `100人中 ${cnt[tip.k]}人` }]}
+              foot={n > 0 && `${n - 1 === 0 ? 'はじめ' : `${n - 1}年後`}は ${to100(data[n - 1])[tip.k]}人`}
+            />
+          )}
           <div className='kg-sum'>
             <span>
               軽くなった<b>{s(0, me)}</b>人
@@ -72,6 +86,9 @@ export default function People100({ flow, base = 2017, start = '要介護1' }) {
             </span>
           </div>
           <p className='kg-note'>「認定が終わった」は、亡くなった人と、更新をしなかった人などの合計です。元の表では分けられていません。</p>
+          <p className='kg-note'>
+            国が1人ずつ記録をつないで、はじめの年と、それぞれの年の要介護度を数えた表から作りました。公表されているのは人数だけなので、丸の1つ1つは決まった1人ではなく、途中でどの要介護度を通ったかも分かりません。申請がなかった年は、前と同じ要介護度として数えられています。
+          </p>
         </div>
         <Stack
           share

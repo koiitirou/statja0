@@ -23,6 +23,7 @@ const pop2 = J('components/pop/jpop_path2.json');
 const medical = J('components/path_ndb/medical_path.json');
 const drug = J('components/path_ndb/sum_prescription_path.json');
 const checkup = J('components/mdc/exp/checkup_path.json');
+const kaigo = J('components/kaigo/kaigo_path.json');
 
 // g: グループのキー（components/GlobalSearch.js の GROUPS と対応）
 const files = {
@@ -66,6 +67,20 @@ const files = {
       ]),
     },
     { g: 'drug', items: drug.epath.map((s) => [s.params.enm, `/ndb/${s.params.eid}`, '薬効分類']) },
+  ],
+  // 介護の統計
+  kaigo: [
+    {
+      g: 'kaigo',
+      items: [
+        ['介護の統計（要介護認定・認知症・施設）', '/kaigo', ''],
+        ['要介護度のその後（6年後までの追跡）', '/kaigo/flow', ''],
+        ['介護施設の利用者数（特養・老健・介護医療院）', '/kaigo/facility', ''],
+      ],
+    },
+    { g: 'kaigo', items: kaigo.items.map(([id, nm, grp]) => [nm, `/kaigo/item/${id}`, grp]) },
+    { g: 'kaigo', items: Object.entries(kaigo.prefs).map(([c, nm]) => [`${nm}の介護`, `/kaigo/pref/${c}`, '都道府県']) },
+    { g: 'kaigo', items: kaigo.areas.map(([c, nm, pref]) => [`${nm}の介護`, `/kaigo/area/${c}`, pref]) },
   ],
 };
 

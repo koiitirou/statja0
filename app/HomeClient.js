@@ -11,6 +11,9 @@ import DomainIcon from '@mui/icons-material/Domain';
 import VaccinesIcon from '@mui/icons-material/Vaccines';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
+import ElderlyIcon from '@mui/icons-material/Elderly';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import HomeWorkIcon from '@mui/icons-material/HomeWork';
 import GlobalSearch from '@/components/GlobalSearch';
 import { tokens } from '@/theme';
 import popDpc from '@/components/ga_popular/dpc.json';
@@ -18,8 +21,18 @@ import popHospital from '@/components/ga_popular/hospital.json';
 import popPrefecture from '@/components/ga_popular/prefecture.json';
 import popNdb from '@/components/ga_popular/ndb.json';
 
-// 入口カード。リンク先・説明文は改修前の8枚と同じ（病院だけ「病気から」「病院から」の2枚に分けた）。
+// 入口カード。並びは 地域・病院（DPC）・医療（NDB）・介護。ヘッダーのメニュー（components/layout.js）とそろえる。
 const groups = [
+  {
+    key: 'region',
+    title: '地域の統計',
+    cards: [
+      { href: '/pyramid/JP/', title: '人口ピラミッド', sub: '世界各国、日本、都道府県、市区町村の人口ピラミッド', Icon: EqualizerIcon },
+      { href: '/world/', title: '世界ランキング', sub: '世界各国の統計データランキング', Icon: PublicIcon },
+      { href: '/prefecture/', title: '都道府県ランキング', sub: '都道府県の統計データランキング', Icon: PlaceIcon },
+      { href: '/city/', title: '市区町村ランキング', sub: '市区町村の統計データランキング', Icon: PinDropIcon },
+    ],
+  },
   {
     key: 'hospital',
     title: '病院の統計',
@@ -40,22 +53,22 @@ const groups = [
     ],
   },
   {
-    key: 'region',
-    title: '地域の統計',
+    key: 'kaigo',
+    title: '介護の統計',
+    note: '介護DBオープンデータ',
     cards: [
-      { href: '/pyramid/JP/', title: '人口ピラミッド', sub: '世界各国、日本、都道府県、市区町村の人口ピラミッド', Icon: EqualizerIcon },
-      { href: '/world/', title: '世界ランキング', sub: '世界各国の統計データランキング', Icon: PublicIcon },
-      { href: '/prefecture/', title: '都道府県ランキング', sub: '都道府県の統計データランキング', Icon: PlaceIcon },
-      { href: '/city/', title: '市区町村ランキング', sub: '市区町村の統計データランキング', Icon: PinDropIcon },
+      { href: '/kaigo/', title: '介護の統計', sub: '要介護認定・認知症・体の動きなど88項目を、都道府県別・年齢別・市区町村別に比較（推移）', Icon: ElderlyIcon },
+      { href: '/kaigo/flow/', title: '要介護度のその後', sub: '要介護度が、1年後から6年後までにどう変わったかを追跡', Icon: TimelineIcon },
+      { href: '/kaigo/facility/', title: '介護施設の利用者数', sub: '特養・老健・介護医療院などの利用者数の推移と都道府県比較', Icon: HomeWorkIcon },
     ],
   },
 ];
 
 const popular = [
+  { title: '都道府県ランキング', list: popPrefecture },
   { title: '病気別の病院ランキング', list: popDpc },
   { title: '病院', list: popHospital },
   { title: '処方薬', list: popNdb },
-  { title: '都道府県ランキング', list: popPrefecture },
 ];
 
 const EntryCard = ({ card, tint }) => (
@@ -163,7 +176,7 @@ export default function HomeClient() {
         </Box>
 
         <Box sx={{ mt: 3, fontSize: 12, color: tokens.muted }}>
-          出典：厚生労働省「DPC導入の影響評価に係る調査（退院患者調査）」、NDBオープンデータ ほか
+          出典：厚生労働省「DPC導入の影響評価に係る調査（退院患者調査）」、NDBオープンデータ、介護DBオープンデータ ほか
         </Box>
       </Box>
     </Layout>

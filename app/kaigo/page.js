@@ -122,7 +122,7 @@ export default async function KaigoPage() {
                 .map((i) => (
                   <Link key={i.id} href={`/kaigo/item/${i.id}`} prefetch={false} className='kg-item' title={`${i.focus}の割合`}>
                     <span>{i.name.replace('（主治医意見書）', '')}</span>
-                    <Spark values={i.f} w={56} h={20} />
+                    <Spark values={i.f} years={ys} name={i.focus} w={56} h={20} />
                     <b>{pct(i.f[L])}</b>
                     <small>{signed(gap(i.f), '')}</small>
                   </Link>

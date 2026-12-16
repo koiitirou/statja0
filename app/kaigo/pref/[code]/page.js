@@ -89,7 +89,7 @@ export default async function PrefPage({ params }) {
                   <td>{pct(r.i.f[L])}</td>
                   <td>{r.rank}位</td>
                   <td>
-                    <Spark values={r.s} />
+                    <Spark values={r.s} years={ix.years} name={r.i.focus} />
                   </td>
                   <td>{signed(gap(r.s), '')}</td>
                 </tr>

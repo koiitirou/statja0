@@ -80,6 +80,7 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
     { value: 'n', label: '順位差', unit: '位', rev: false },
   ];
 
+  const perFmt = (v) => new Intl.NumberFormat('ja-JP', { minimumFractionDigits: insight.per.digits, maximumFractionDigits: insight.per.digits }).format(v);
   const kpiItems = insight
     ? [
         { label: `1位（${insight.year}年）`, value: insight.kpi.top.name, note: `${fmt(insight.kpi.top.v)}${unit1}` },
@@ -88,6 +89,11 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
         insight.kpi.sum != null
           ? { label: '合計', value: fmt(insight.kpi.sum), unit: unit1, note: `${insight.year}年` }
           : insight.kpi.median != null && { label: '中央値', value: fmt(insight.kpi.median), unit: unit1, note: `${insight.year}年` },
+        insight.per && {
+          label: `${insight.per.label}の1位`,
+          value: insight.per.rows[0].name,
+          note: `${perFmt(insight.per.rows[0].per)}${insight.per.unit}`,
+        },
       ].filter(Boolean)
     : [];
 
@@ -131,6 +137,87 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
           <Pr2_map ssg1={ssg1} isfetch={isfetch} marks={marks} />
         </Box>
 
+        {insight && insight.area.length > 0 && (
+          <Box className='st-card' id='area'>
+            <h2 className='st-h2'>
+              {def.tl1}の{insight.per ? '人口あたり・地方別' : '地方別'}
+            </h2>
+            <div className='st-two'>
+              <LeadBox id='area-point' as='h3' title={`${insight.per ? '人口あたり・地方別' : '地方別'}の要点（${insight.year}年）`} lines={insight.area} />
+              <div className='st-scroll'>
+                {insight.per ? (
+                  <table className='st-mini st-pper'>
+                    <caption>
+                      {def.tl1}の{insight.per.label}の順位
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>順位</th>
+                        <th>都道府県</th>
+                        <th>
+                          {insight.per.label}（{insight.per.unit}）
+                        </th>
+                        <th>実際の数（{unit1}）</th>
+                        <th>実際の数の順位</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insight.per.rows.map((r) => (
+                        <tr key={r.sq}>
+                          <td>{r.pr}</td>
+                          <td>
+                            <Link href={`/prefecture/info/${r.sq}/category`} prefetch={false}>
+                              {r.name}
+                            </Link>
+                          </td>
+                          <td>{perFmt(r.per)}</td>
+                          <td>{fmt(r.v)}</td>
+                          <td>{r.rank}位</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <table className='st-mini st-pper'>
+                    <caption>
+                      {def.tl1}の地方別の{insight.totalLabel}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>順位</th>
+                        <th>地方</th>
+                        <th>
+                          {insight.totalLabel}（{unit1 || '値'}）
+                        </th>
+                        <th>都道府県の数</th>
+                        <th>地方の中の1位</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insight.regionRows.map((r, i) => (
+                        <tr key={r.name}>
+                          <td>{i + 1}</td>
+                          <td>{r.name}</td>
+                          <td>{fmt(r.v)}</td>
+                          <td>{r.count}</td>
+                          <td>
+                            {r.best}（{r.bestRank}位）
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+            {insight.per && (
+              <p className='st-source'>
+                {insight.per.label}の値は、同じ出典の総人口（{insight.per.popYear}年）で割って計算しています。
+              </p>
+            )}
+          </Box>
+        )}
+
         {insight && insight.trend.length > 0 && (
           <Box className='st-card' id='trend'>
             <h2 className='st-h2'>{def.tl1}の推移（全国）</h2>
@@ -147,7 +234,7 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
                       <th>
                         {insight.totalLabel}（{unit1}）
                       </th>
-                      <th>前年比</th>
+                      <th>{insight.isPt ? `前回との差（${insight.ptLabel}）` : '前回比'}</th>
                       <th>1位</th>
                       <th>最下位</th>
                     </tr>
@@ -157,7 +244,7 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
                       <tr key={r.year}>
                         <td>{r.year}</td>
                         <td>{r.total == null ? '－' : fmt(r.total)}</td>
-                        <td>{r.yoy == null ? '－' : `${r.yoy >= 0 ? '+' : '−'}${Math.abs(r.yoy).toFixed(2)}%`}</td>
+                        <td>{r.yoy == null ? '－' : `${r.yoy >= 0 ? '+' : '−'}${Math.abs(r.yoy).toFixed(2)}${insight.isPt ? '' : '%'}`}</td>
                         <td>{r.top}</td>
                         <td>{r.bottom}</td>
                       </tr>

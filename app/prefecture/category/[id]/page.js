@@ -2,24 +2,28 @@ import CategoryClient from './CategoryClient';
 import { server, ver } from "@/components/config";
 import pr2_path from '@/components/pr2_path/pr2_path.json';
 import { notFound } from 'next/navigation';
+import { buildPrefInsightV2, plain } from '@/components/data/function/pref_insight_v2';
 
 const regions = {};
 Object.values(pr2_path.pref).forEach((x) => (regions[x.td_sq] = x.region));
 
-// 説明文は前もって作って GCS に置いてある（scripts/build-insights.mjs）。無ければ説明文なしで表示する。
-async function getInsight(name) {
+// 【お試し版】新しい説明文を、ページを開いたときにその場で作る。本番に入れるときは、今と同じく前もって作った JSON を読む形に戻す。
+async function getInsight(id) {
   try {
-    const res = await fetch(`${server}/insight/${name}.json${ver}`, { next: { revalidate: false } });
-    return res.ok ? await res.json() : null;
+    const read = async (i) => {
+      const res = await fetch(`${server}/pr2json2/${i}_int.json${ver}`, { cache: 'no-store' });
+      return res.ok ? res.json() : null;
+    };
+    const [d, pop] = await Promise.all([read(id), read('A1101')]);
+    const p = pr2_path.path.find((v) => v.params.id == id);
+    return d ? buildPrefInsightV2(d, { regions, pop, c1: p ? p.params.c1 : '' }) : null;
   } catch (e) {
     return null;
   }
 }
 
 export async function generateStaticParams() {
-  return pr2_path.path.map((item) => ({
-    id: item.params.id,
-  }));
+  return []; // お試し版では前もって作らない
 }
 
 export async function generateMetadata({ params }) {
@@ -50,6 +54,8 @@ export async function generateMetadata({ params }) {
     }
   });
   description1 = `${description1}でした。`;
+  const insight = await getInsight(id);
+  if (insight) description1 = `${plain(insight.lead.join(''))}出典は政府統計（e-Stat）です。`;
 
   return {
     title: title1,
@@ -62,7 +68,7 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export const revalidate = false; // 作り直さない（データ更新時はデプロイで反映）
+export const dynamic = 'force-dynamic'; // お試し版
 export const dynamicParams = true;
 
 export default async function CategoryPage({ params }) {
@@ -76,7 +82,7 @@ export default async function CategoryPage({ params }) {
   // 年が1つだけの項目は、古いデータだと年の一覧が配列でなく文字になっている
   if (ssg1.def && !Array.isArray(ssg1.def.tml)) ssg1.def.tml = [ssg1.def.tml];
 
-  const insight = await getInsight(`pref/${id}`);
+  const insight = await getInsight(id);
 
   const thisParams = pr2_path.path.find((v) => v.params.id == id);
   const thisRef0 = Object.entries(pr2_path.refs);

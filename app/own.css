@@ -1750,3 +1750,165 @@ table.st-prank.wide:has(td.trend) th {
   padding-left: 4px;
   padding-right: 4px;
 }
+
+/* 薬の供給（/supply と処方薬ページの出荷状況） */
+.sp-note {
+  font-size: 12.8px;
+  color: #5b6474;
+  line-height: 1.75;
+}
+.sp-h3 {
+  font-size: 14.5px;
+  margin: 8px 0 4px;
+}
+.sp-wait {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  color: #5b6474;
+  font-size: 13.5px;
+}
+.sp-scroll {
+  overflow-x: auto;
+}
+.sp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.sp-table th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6474;
+  text-align: left;
+  white-space: nowrap;
+  padding: 7px 8px;
+  border-bottom: 1px solid #e4e8ef;
+}
+.sp-table td {
+  padding: 8px;
+  border-bottom: 1px solid #eef0f5;
+  vertical-align: middle;
+}
+.sp-table td:first-child {
+  min-width: 130px;
+}
+.sp-table .n {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sp-table small,
+.sp-change small {
+  display: block;
+  font-size: 11.8px;
+  color: #5b6474;
+  line-height: 1.5;
+}
+.sp-table tr.own td {
+  background: #eef1fd;
+}
+.sp-spark {
+  width: 120px;
+  height: 30px;
+  display: block;
+}
+.sp-bar {
+  min-width: 110px;
+  height: 12px;
+  border-radius: 4px;
+  background: #eef1f6;
+  overflow: hidden;
+}
+.sp-bar i {
+  display: block;
+  height: 100%;
+  background: #3451d1;
+}
+.sp-strip {
+  position: relative;
+  height: 18px;
+  min-width: 240px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #e4e8ef;
+}
+.sp-strip i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.sp-axis {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 400;
+}
+.sp-now {
+  white-space: nowrap;
+}
+.sp-now i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.sp-change {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sp-change li {
+  padding: 7px 0;
+  border-bottom: 1px solid #eef0f5;
+  font-size: 13.5px;
+}
+.sp-more {
+  display: block;
+  margin: 10px auto 0;
+  padding: 8px 18px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3451d1;
+  background: #fff;
+  border: 1px solid #e4e8ef;
+  border-radius: 8px;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  /* 列を省かずに画面へ収める */
+  .sp-table th,
+  .sp-table th.n {
+    white-space: normal;
+  }
+  .sp-table th,
+  .sp-table td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .sp-table td:first-child {
+    min-width: 96px;
+  }
+  .sp-spark {
+    width: 72px;
+    height: 18px;
+  }
+  .sp-bar {
+    min-width: 26px;
+  }
+  /* 品目の帯は、スマホでは品名の下に置く */
+  .sp-items thead {
+    display: none;
+  }
+  .sp-items tr {
+    display: block;
+    padding: 10px 0;
+    border-bottom: 1px solid #eef0f5;
+  }
+  .sp-items td {
+    display: block;
+    border: 0;
+    padding: 3px 4px;
+  }
+}

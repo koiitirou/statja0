@@ -17,6 +17,7 @@ statja.com の各ランキングは、公的統計を手元で加工した JSON 
 | 世界（`/world` `/country`） | 世界銀行 API（4,700 指標） | 年に数回（改定あり） | [world/update.py](world/update.py) | `wo2/` `rn3/` `rn3_100/` `rn4/`（一覧はリポジトリ `components/wor/`） | [world/README.md](world/README.md) |
 | 家計の支出（`/kakei`） | 総務省 家計調査（e-Stat、2人以上の世帯・品目分類） | 年1回（2月ごろ） | [kakei/fetch.py](kakei/fetch.py) → [kakei/build.py](kakei/build.py) | `kakei/`（一覧はリポジトリ `components/kakei/kakei_path.json`） | [kakei/README.md](kakei/README.md) |
 | 介護（`/kaigo`） | 厚生労働省 介護DBオープンデータ | 不定期（これまで4回） | [kaigo/fetch.py](kaigo/fetch.py) → [kaigo/build.py](kaigo/build.py) | `kaigo/`（一覧はリポジトリ `components/kaigo/kaigo_path.json`） | [kaigo/README.md](kaigo/README.md) |
+| 薬の供給状況（`/supply`） | 厚生労働省 医療用医薬品供給状況 | ほぼ営業日ごと（古いファイルは消される） | [supply/download.py](supply/download.py) → [supply/build.py](supply/build.py) | `supply/` | [supply/README.md](supply/README.md) |
 | 人口ピラミッド（`/pyramid`） | 未確認 | 未確認 | 未登録 | 未確認 | 未作成 |
 
 「未登録」の行は、スクリプトを受け取りしだい、処方薬と同じ形（スクリプト本体と手順書）で追加します。

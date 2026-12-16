@@ -53,6 +53,7 @@ const files = {
   ],
   // 医療の統計
   medical: [
+    { g: 'medical', items: [['薬の供給不足の推移（限定出荷・供給停止・出荷調整）', '/supply', '処方薬']] },
     { g: 'medical', items: medical.path.map((s) => [s.params.nm, `/medical/${s.params.mid}`, s.params.sec]) },
     { g: 'medical', items: medical.subpath.map((s) => [s.params.bnm, `/medical/sub/${s.params.sub}`, `${s.params.sec}・分類`]) },
     { g: 'medical', items: medical.epath.map((s) => [s.params.sec, `/medical/category/${s.params.cat}`, '区分']) },

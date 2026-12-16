@@ -9,6 +9,7 @@ import PlaceIcon from '@mui/icons-material/Place';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import DomainIcon from '@mui/icons-material/Domain';
 import VaccinesIcon from '@mui/icons-material/Vaccines';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
 import ShoppingBasketIcon from '@mui/icons-material/ShoppingBasket';
@@ -50,6 +51,7 @@ const groups = [
     note: 'NDBオープンデータ',
     cards: [
       { href: '/ndb/', title: '処方薬ランキング', sub: '処方数・薬価の性別・都道府県別・区分別データランキング推移', Icon: VaccinesIcon },
+      { href: '/supply', title: '薬の供給不足の推移', sub: '限定出荷・供給停止の品目数と、薬ごとの出荷状況の移り変わり', Icon: LocalShippingIcon },
       { href: '/medical/', title: '医科診療行為データ', sub: '医科診療行為の算定回数を性別・年齢別・都道府県別に比較（推移）', Icon: MedicalServicesIcon },
       { href: '/ndb/checkup/', title: '特定健診データ', sub: 'BMI、血圧、血液検査などのデータを比較', Icon: FavoriteIcon },
     ],

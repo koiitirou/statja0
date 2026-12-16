@@ -5,6 +5,9 @@ import dynamic from 'next/dynamic';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox, Tag } from '@/components/ui';
 import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
+import CsvButtons from '@/components/CsvButtons';
+import DrugSupply from '@/components/supply/DrugSupply';
+import { drugAgeRows, drugPrefRows, drugYearRows } from '@/components/data/function/ndb_csv';
 
 const Windowed = dynamic(
   () => import('@/components/data/function/prescription_windowed'),
@@ -33,7 +36,15 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
         </Box>
         <LeadBox title={`${insight.year}年度の要点`} lines={insight.lead} id='lead' />
         <KpiRow items={insight.kpi} />
+        <CsvButtons
+          items={[
+            { label: '年度の推移', filename: `${con_name}_${def.kbd || ''}_年度推移.csv`, rows: () => drugYearRows(res2) },
+            { label: '年齢・男女別', filename: `${con_name}_${def.kbd || ''}_年齢男女別.csv`, rows: () => drugAgeRows(res2) },
+            { label: '都道府県別', filename: `${con_name}_${def.kbd || ''}_都道府県別.csv`, rows: () => drugPrefRows(res2) },
+          ]}
+        />
         <LeadBox title='推移の要点' lines={insight.trend} id='lead-trend' />
+        {def.dc2 && <DrugSupply gid={def.dc2} own={def.ei2 === 'ind' ? def.i_1 : undefined} />}
         <Box className='st-card'>
           <Pyramid2 res2={res2} con_name={con_name} />
         </Box>

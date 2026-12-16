@@ -1,0 +1,36 @@
+# 薬の供給状況（`/supply` と処方薬ページの「出荷状況の推移」）の更新
+
+元データ：厚生労働省「医療用医薬品供給状況」の Excel
+（https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/kouhatu-iyaku/04_00003.html ）。
+公表ページには最新の1ファイルしか無く、古いものは消される。**取り逃した日の記録は後から取れないことがある。**
+
+## 手順
+
+必要なもの: Python 3.11、`openpyxl`、公開には `gsutil`。
+元データと出力は `C:/Folder/statja-data/supply/`（環境変数 `STATJA_DATA_DIR` で変えられる）に置かれる。
+処方数との対応付けに、処方薬の出力（`ndb/out/`、[../ndb/README.md](../ndb/README.md)）を使う。
+
+1. 取得と変換。
+
+   ```bash
+   python data-pipeline/supply/download.py   # 過去の分をウェブアーカイブから探すときは --archive
+   python data-pipeline/supply/build.py
+   ```
+
+2. 表示された時点の数・最新の品目数・成分ページへの対応（これまで約90%）を前回と見比べる。
+3. アップロードする。
+
+   ```bash
+   cd C:/Folder/statja-data/supply/out/supply
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "item/*.json" gs://statapi1/supply/item/
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -Z "*.json" gs://statapi1/supply/
+   ```
+
+`/supply` は1時間ごとに作り直され、推移はブラウザが直接読むので、データの更新だけならデプロイは要らない。
+
+## 気をつけること
+
+- 2024-04-26 のファイルには YJコードの列が無いので使わない。
+- 薬価削除を理由とする限定出荷・供給停止は販売終了に向かう品目なので、「供給不足」に数えず別に出す。
+- 次の記録までは同じ状況が続いたとみなして帯を塗る。変わった日は正確ではない。
+- 列の名前は何度か変わっている。`build.py` は見出しの文字で列を探し、見つからなければ止まる。

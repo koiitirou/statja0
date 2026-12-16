@@ -1,0 +1,209 @@
+"""raw/*.xlsx（日ごとの供給状況）から、サイトが読む JSON を out/supply/ に作る。
+
+now.json          最新の数字、処方数でみた影響、改善・悪化した成分、成分の一覧、直近の変化
+trend.json        日ごとの品目数と、now.json に出る成分の推移（ブラウザで読む）
+item/<成分>.json  品目ごとの状況の移り変わり（ブラウザで読む。成分は処方薬ページの ID と同じ）
+
+状況は1日1文字： 0 通常出荷 / 1 限定出荷 / 2 供給停止 / 3 薬価削除による限定・停止 / - 一覧に無い・記入なし
+「供給不足」は 1 と 2 の合計。3 は販売終了に向かう品目なので分けて数える。
+"""
+import glob
+import json
+import os
+import re
+import shutil
+import unicodedata
+from collections import defaultdict
+from datetime import date
+
+import openpyxl
+
+DATA = os.environ.get('STATJA_DATA_DIR', 'C:/Folder/statja-data')
+RAW = os.path.join(DATA, 'supply', 'raw')
+OUT = os.path.join(DATA, 'supply', 'out', 'supply')
+NDB = os.path.join(DATA, 'ndb', 'out')
+FORM = {'内': 'nai', '外': 'gai', '注': 'tyu'}
+
+
+def norm(s):
+    return re.sub(r'\s', '', unicodedata.normalize('NFKC', '' if s is None else str(s)))
+
+
+def iso(d):
+    return f'20{d[:2]}-{d[2:4]}-{d[4:]}'
+
+
+def code(status, reason):
+    if '通常' in status:
+        return '0'
+    c = '1' if '限定' in status else '2' if '停止' in status else '-'
+    return '3' if c != '-' and '薬価削除' in reason else c
+
+
+def read(path):
+    """YJコード → (状況, 品名, 会社, 剤形, 状況の文字, 理由, 解除見込み, 成分名)。YJコードの列が無い古い形式は None"""
+    rows = list(openpyxl.load_workbook(path, data_only=True).worksheets[0].iter_rows(values_only=True))
+    h = next((i for i, r in enumerate(rows[:15]) if any('YJ' in norm(x) for x in r)), None)
+    if h is None:
+        return None
+    head = [norm(x) for x in rows[h]]
+
+    def col(*w):
+        i = next((i for i, x in enumerate(head) if all(k in x for k in w)), None)
+        if i is None:
+            raise RuntimeError(f'{path}: 列 {w} が見つからない')
+        return i
+
+    yj, st, rs, nm, mk, kb, ing, pr = (col('YJ'), col('出荷対応', '状況'), col('理由'), col('品名'), col('製造販売', '名'), col('薬剤区分'), col('成分名'), col('見込み'))
+    out = {}
+    for r in rows[h + 1:]:
+        if not r[yj]:
+            continue
+        s, q, k = norm(r[st]), norm(r[rs]), norm(r[kb])
+        form = next((v for c, v in FORM.items() if c in k), None)
+        clean = lambda x: '' if x.strip('-ー－—') == '' else x
+        reason = clean(re.sub(r'^\d+[.．]', '', q))
+        out[norm(r[yj])] = (code(s, q), str(r[nm]).strip(), norm(r[mk]), form, re.sub(r'^\d', '', s), reason,
+                            clean(re.sub(r'^[ア-エ][.．]', '', norm(r[pr]))), str(r[ing] or '').strip())
+    return out
+
+
+def drug_pages():
+    """処方薬ランキング（最新年度）から、品名 → (成分ID, 商品ID, 処方数) と、成分ID → 情報"""
+    prod, ings = {}, {}
+    for p in glob.glob(os.path.join(NDB, 'shohou', 'sum_*_ind_ssg.json')):
+        m = re.search(r'sum_(\d{3})_(nai|gai|tyu)_ind_ssg', p)
+        if not m:
+            continue
+        j = json.load(open(p, encoding='utf-8'))
+        for r in j['tab']['data']:
+            gid = r['dng'][1]
+            prod[(norm(r['dnm'][0]), m.group(2))] = (gid, r['dnm'][1], r['sum'][0] or 0)
+            g = ings.setdefault(gid, {'name': r['dng'][0], 'cls': j['def']['enm'], 'q': 0})
+            g['q'] += r['sum'][0] or 0
+    for gid, g in ings.items():
+        p = os.path.join(NDB, 'prescription', f'sum_{gid}.json')
+        g['page'] = os.path.exists(p)
+        if g['page']:
+            g['unit'] = json.load(open(p, encoding='utf-8'))['def'].get('unt') or ''
+    return prod, ings
+
+
+def dump(path, o):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(o, f, ensure_ascii=False, separators=(',', ':'))
+
+
+def main():
+    snap = {}
+    for p in sorted(glob.glob(os.path.join(RAW, '*.xlsx'))):
+        d = os.path.basename(p)[:6]
+        s = read(p)
+        if s is None:
+            print('YJコードの列が無いので使わない', d)
+        elif len(s) < 10000:
+            raise RuntimeError(f'{d}: 品目が {len(s)} 件しか無い')
+        else:
+            snap[d] = s
+    days = sorted(snap)
+    first, last = days[0], days[-1]
+    now = snap[last]
+    prod, ings = drug_pages()
+
+    # YJコード → 成分ID。コード先頭7桁、品名、同じ先頭7桁の仲間の順に探す
+    link, kin = {}, {}
+    for d in days:
+        for yj, v in snap[d].items():
+            if yj in link or not v[3]:
+                continue
+            k = f'{yj[:7]}_{v[3]}'
+            hit = prod.get((norm(v[1]), v[3]))
+            gid = k if k in ings else hit[0] if hit else None
+            if gid:
+                link[yj] = gid
+                kin[k] = gid
+    for d in days:
+        for yj, v in snap[d].items():
+            if yj not in link and f'{yj[:7]}_{v[3]}' in kin:
+                link[yj] = kin[f'{yj[:7]}_{v[3]}']
+
+    count = lambda s, c: sum(v[0] == c for v in s.values())
+    trend = [[iso(d), count(snap[d], '1'), count(snap[d], '2'), count(snap[d], '3'), len(snap[d])] for d in days]
+    both = set.intersection(*(set(snap[d]) for d in days))
+    short = lambda c: c in '12'
+    panel = [len(both), sum(short(snap[first][y][0]) for y in both), sum(short(now[y][0]) for y in both)]
+
+    # 成分ごと
+    by = {d: defaultdict(list) for d in days}
+    for d in days:
+        for yj, v in snap[d].items():
+            if yj in link:
+                by[d][link[yj]].append(v[0])
+    ser = lambda g: [[sum(short(c) for c in by[d][g]), len(by[d][g])] for d in days]
+    members = defaultdict(list)
+    for yj, v in now.items():
+        if yj in link:
+            members[link[yj]].append((yj, v))
+    rows = []
+    for g, ms in members.items():
+        i = ings[g]
+        vol = [((prod.get((norm(v[1]), v[3])) or (0, 0, 0))[2], short(v[0])) for _, v in ms]
+        got = sum(q for q, _ in vol)
+        # 処方数の9割以上を品目に割り当てられたときだけ、割合を出す
+        share = round(sum(q for q, b in vol if b) / got * 100, 1) if got and 0.9 <= got / i['q'] <= 1.1 else None
+        a = by[first][g]
+        rows.append({'id': g if i['page'] else None, 'g': g, 'n': i['name'], 'c': i['cls'], 'f': g[-3:], 'q': i['q'], 'u': i.get('unit', ''),
+                     's': share, 'a': [sum(short(c) for c in a), len(a)], 'b': [sum(short(v[0]) for _, v in ms), len(ms)]})
+    solid = [r for r in rows if r['u'] in ('錠', 'カプセル') and r['s'] is not None and r['q'] >= 5e7 and r['b'][1] >= 5]
+    impact = sorted((r for r in solid if r['s'] > 0), key=lambda r: -r['q'] * r['s'])[:10]
+    rate = lambda x: x[0] / x[1]
+    moved = [r for r in rows if r['q'] >= 5e7 and r['a'][1] >= 5 and r['b'][1] >= 5 and r['id']]
+    better = sorted((r for r in moved if rate(r['b']) < rate(r['a'])), key=lambda r: rate(r['b']) - rate(r['a']))[:8]
+    worse = sorted((r for r in moved if rate(r['b']) > rate(r['a'])), key=lambda r: rate(r['a']) - rate(r['b']))[:8]
+
+    # 直近の変化：6日以上前で一番近い記録と比べる
+    to_d = lambda d: date(2000 + int(d[:2]), int(d[2:4]), int(d[4:]))
+    prev = next((d for d in reversed(days[:-1]) if (to_d(last) - to_d(d)).days >= 6), days[0])
+    chg = {'from': iso(prev), 'down': [], 'up': []}
+    for yj, v in now.items():
+        p = snap[prev].get(yj)
+        if not p or '-' in (p[0], v[0]) or p[0] == v[0]:
+            continue
+        g = link.get(yj)
+        o = {'n': v[1], 'm': v[2], 'p': p[4], 's': v[4], 'r': v[5], 'id': g if g and ings[g]['page'] else None}
+        if v[0] in '12' and p[0] in '01' and v[0] > p[0]:
+            chg['down'].append(o)
+        elif p[0] in '12' and (v[0] == '0' or (p[0] == '2' and v[0] == '1')):
+            chg['up'].append(o)
+
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
+    lst = sorted((r for r in rows if r['b'][0]), key=lambda r: (-rate(r['b']), -r['b'][1]))
+    pub = lambda L: [{k: v for k, v in r.items() if k != 'g'} for r in L]
+    dump(os.path.join(OUT, 'now.json'), {
+        'date': iso(last), 'first': iso(first), 'now': trend[-1][1:], 'was': trend[0][1:], 'panel': panel,
+        'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg})
+    dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse}})
+    n = 0
+    for g, ms in members.items():
+        if not ings[g]['page']:
+            continue
+        items = []
+        for yj, v in ms:
+            hit = prod.get((norm(v[1]), v[3]))
+            items.append([hit[2] if hit else -1, {'y': yj, 'n': v[1], 'm': v[2], 'id': hit[1] if hit else None, 's': v[4], 'r': v[5], 'p': v[6],
+                                                  'h': ''.join(snap[d][yj][0] if yj in snap[d] else '-' for d in days)}])
+        items.sort(key=lambda x: (-x[0], x[1]['n']))
+        dump(os.path.join(OUT, 'item', f'{g}.json'), {'name': ings[g]['name'], 'days': [iso(d) for d in days], 'sum': ser(g), 'items': [x[1] for x in items]})
+        n += 1
+
+    bad = [y for y, v in now.items() if short(v[0])]
+    print(f'{iso(first)}〜{iso(last)} の {len(days)} 時点')
+    print('最新', trend[-1], '最初', trend[0], '同じ品目', panel)
+    print(f'成分ページへの対応 {sum(y in link for y in now) / len(now):.1%}、供給不足の品目では {sum(y in link for y in bad) / len(bad):.1%}')
+    print('成分ファイル', n, '一覧', len(lst), '変化', chg['from'], len(chg['down']), len(chg['up']))
+
+
+if __name__ == '__main__':
+    main()

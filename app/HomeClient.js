@@ -11,6 +11,7 @@ import DomainIcon from '@mui/icons-material/Domain';
 import VaccinesIcon from '@mui/icons-material/Vaccines';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
+import ShoppingBasketIcon from '@mui/icons-material/ShoppingBasket';
 import ElderlyIcon from '@mui/icons-material/Elderly';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import HomeWorkIcon from '@mui/icons-material/HomeWork';
@@ -31,6 +32,7 @@ const groups = [
       { href: '/city/', title: '市区町村ランキング', sub: '市区町村の統計データランキング', Icon: PinDropIcon },
       { href: '/world/', title: '世界ランキング', sub: '世界各国の統計データランキング', Icon: PublicIcon },
       { href: '/pyramid/JP/', title: '人口ピラミッド', sub: '世界各国、日本、都道府県、市区町村の人口ピラミッド', Icon: EqualizerIcon },
+      { href: '/kakei/', title: '家計の支出ランキング', sub: 'ぎょうざ、納豆、ラーメンなど、支出が日本一の市とその移り変わり', Icon: ShoppingBasketIcon },
     ],
   },
   {

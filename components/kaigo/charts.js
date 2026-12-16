@@ -59,6 +59,8 @@ export function Lines({ years, series, unit = '%', height = 240, zero = false, l
   const [lo, hi] = [t[0], t[t.length - 1]];
   const m = { l: 46, r: 20, t: 12, b: 26 };
   const gapX = (w - m.l - m.r) / Math.max(1, years.length - 1);
+  const skip = Math.max(1, Math.ceil(46 / gapX)); // 横軸の文字が重ならない間隔
+  const man = unit === '円' && hi >= 100000;
   const x = (i) => m.l + gapX * i;
   const y = (v) => m.t + (height - m.t - m.b) * (1 - (v - lo) / (hi - lo || 1));
   // 「75〜」＋「歳」は「75歳〜」と読ませる
@@ -80,13 +82,13 @@ export function Lines({ years, series, unit = '%', height = 240, zero = false, l
           <g key={v}>
             <line x1={m.l} x2={w - m.r} y1={y(v)} y2={y(v)} stroke='#e7eaf0' />
             <text x={m.l - 6} y={y(v) + 4} textAnchor='end' className='kg-tick'>
-              {f(v, 2)}
+              {man ? (v ? `${f(v / 10000)}万` : '0') : f(v, 2)}
             </text>
           </g>
         ))}
         {years.map((k, i) => (
           <text key={k} x={x(i)} y={height - 7} textAnchor='middle' className='kg-tick'>
-            {gapX < 46 && (years.length - 1 - i) % 2 ? '' : k}
+            {(years.length - 1 - i) % skip ? '' : k}
           </text>
         ))}
         {at != null && <line x1={x(at)} x2={x(at)} y1={m.t} y2={height - m.b} stroke='#aab2c0' />}
@@ -98,7 +100,7 @@ export function Lines({ years, series, unit = '%', height = 240, zero = false, l
           return (
             <g key={s.name}>
               <path d={d} fill='none' stroke={s.color} strokeWidth='2' strokeLinejoin='round' strokeLinecap='round' />
-              {s.values.map((v, i) => v != null && <circle key={i} cx={x(i)} cy={y(v)} r={on === i ? (tip && tip.near === s.name ? 6.5 : 5) : 3} fill={s.color} stroke='#fff' strokeWidth={on === i ? 2 : 1.2} />)}
+              {s.values.map((v, i) => v != null && (gapX > 14 || on === i) && <circle key={i} cx={x(i)} cy={y(v)} r={on === i ? (tip && tip.near === s.name ? 6.5 : 5) : 3} fill={s.color} stroke='#fff' strokeWidth={on === i ? 2 : 1.2} />)}
             </g>
           );
         })}
@@ -121,8 +123,8 @@ export function Lines({ years, series, unit = '%', height = 240, zero = false, l
           rows={[...series]
             .sort((a, b) => (b.values[at] ?? -1) - (a.values[at] ?? -1))
             .map((s) => {
-              const d = at > 0 && suffix === '年度' ? diff(s.values[at], s.values[at - 1], digits) : null;
-              return { name: s.name, color: s.color, on: series.length > 1 && s.name === tip.near, value: s.values[at] == null ? '－' : `${f(s.values[at], digits)}${unit}`, sub: d && `前年度より ${d}` };
+              const d = at > 0 && /^年/.test(suffix) ? diff(s.values[at], s.values[at - 1], digits) : null;
+              return { name: s.name, color: s.color, on: series.length > 1 && s.name === tip.near, value: s.values[at] == null ? '－' : `${f(s.values[at], digits)}${unit}`, sub: d && `前${suffix}より ${d}` };
             })}
         />
       )}
@@ -229,7 +231,7 @@ export function Stack({ cols, keys, unit = '人', height = 270, share = false, l
 }
 
 /** 表の中の小さな折れ線。years を渡すと、触った年の数を出す */
-export function Spark({ values, years, name = '割合', unit = '%', color = '#257de0', w = 84, h = 24 }) {
+export function Spark({ values, years, name = '割合', unit = '%', suffix = '年度', color = '#257de0', w = 84, h = 24 }) {
   const { box, tip, setTip, onPointerLeave } = useTip();
   const a = values.map((v, i) => [i, v]).filter((p) => p[1] != null);
   if (a.length < 2) return null;
@@ -253,7 +255,7 @@ export function Spark({ values, years, name = '割合', unit = '%', color = '#25
       <polyline points={a.map((p) => `${x(p[0])},${y(p[1])}`).join(' ')} fill='none' stroke={color} strokeWidth='1.6' strokeLinejoin='round' />
       <circle cx={x(on)} cy={y(values[on])} r={tip ? 4 : 2.6} fill={color} />
     </svg>
-    {tip && <Tip at={tip} title={`${years[tip.i]}年度`} rows={[{ name, color, value: `${f(values[tip.i], 1)}${unit}`, sub: d && `前年度より ${d}` }]} />}
+    {tip && <Tip at={tip} title={`${years[tip.i]}${suffix}`} rows={[{ name, color, value: `${f(values[tip.i], 1)}${unit}`, sub: d && `前${suffix}より ${d}` }]} />}
     </>
   );
 }

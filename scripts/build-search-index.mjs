@@ -24,6 +24,7 @@ const medical = J('components/path_ndb/medical_path.json');
 const drug = J('components/path_ndb/sum_prescription_path.json');
 const checkup = J('components/mdc/exp/checkup_path.json');
 const kaigo = J('components/kaigo/kaigo_path.json');
+const kakei = J('components/kakei/kakei_path.json');
 
 // g: グループのキー（components/GlobalSearch.js の GROUPS と対応）
 const files = {
@@ -67,6 +68,18 @@ const files = {
       ]),
     },
     { g: 'drug', items: drug.epath.map((s) => [s.params.enm, `/ndb/${s.params.eid}`, '薬効分類']) },
+  ],
+  // 家計の支出ランキング
+  kakei: [
+    {
+      g: 'kakei',
+      items: [
+        ['家計の支出ランキング（家計調査）', '/kakei', ''],
+        ['家計の支出 日本一の年表', '/kakei/first', ''],
+      ],
+    },
+    { g: 'kakei', items: kakei.items.map(([id, nm, grp]) => [nm, `/kakei/item/${id}`, grp]) },
+    { g: 'kakei', items: kakei.cities.map(([c, nm, pref]) => [`${nm}の家計`, `/kakei/city/${c}`, pref]) },
   ],
   // 介護の統計
   kaigo: [

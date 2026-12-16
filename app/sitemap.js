@@ -116,6 +116,12 @@ function buildAll() {
   Object.keys(kaigo.prefs).forEach((c) => urls.push(entry(`/kaigo/pref/${c}`)));
   kaigo.areas.forEach(([c]) => urls.push(entry(`/kaigo/area/${c}`)));
 
+  // /kakei - 入口・年表、項目、市
+  const kakei = readJson('components/kakei/kakei_path.json');
+  ['/kakei', '/kakei/first'].forEach((p) => urls.push(entry(p)));
+  kakei.items.forEach(([id]) => urls.push(entry(`/kakei/item/${id}`)));
+  kakei.cities.forEach(([c]) => urls.push(entry(`/kakei/city/${c}`)));
+
   return urls;
 }
 

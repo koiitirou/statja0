@@ -28,6 +28,7 @@ export const navGroups = [
       { href: '/city/', label: '市区町村ランキング' },
       { href: '/world/', label: '世界ランキング' },
       { href: '/pyramid/JP', label: '人口ピラミッド' },
+      { href: '/kakei', label: '家計の支出ランキング' },
     ],
   },
   {
@@ -72,7 +73,7 @@ export const navGroups = [
 // 今いるページがどのグループか（ナビの強調に使う）
 function groupOf(pathname) {
   if (!pathname) return null;
-  if (/^\/(pyramid|world|country|prefecture|city)(\/|$)/.test(pathname)) return 'region';
+  if (/^\/(pyramid|world|country|prefecture|city|kakei)(\/|$)/.test(pathname)) return 'region';
   if (/^\/(ndb|medical)(\/|$)/.test(pathname)) return 'medical';
   if (/^\/kaigo(\/|$)/.test(pathname)) return 'kaigo';
   if (/^\/(hospital|dpc|patient|zaiin|bed)(\/|$)/.test(pathname)) return 'hospital';

@@ -2,13 +2,29 @@
 // 処方薬ページの「出荷状況」。今の状況（cur）はページ作成時に文字で出し、推移（d）はブラウザで読む。
 //   一般名のページ：成分全体の推移と、どの会社が出せているか
 //   商品のページ　：その品目の推移と、通常出荷の同成分品
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import CsvButtons from '@/components/CsvButtons';
-import ShareChart from './ShareChart';
-import Strip, { StripLegend } from './Strip';
+import Strip, { Axis, StripLegend } from './Strip';
 import { SOURCE_URL, STATUS, jaDate, jaMonth } from './data';
-import { byMaker, isShort, shortName, supplyTexts } from './status';
+import { byMaker, isShort, shortName, since, statusAt, supplyTexts } from './status';
+
+const Wait = () => <div className='sp-wait'>読み込み中…</div>;
+const ShareChart = dynamic(() => import('./ShareChart'), { ssr: false, loading: Wait });
+
+/** 画面に近づいたら true。グラフはそれまで描かない */
+function useNear() {
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (near || !ref.current) return undefined;
+    const ob = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '500px' });
+    ob.observe(ref.current);
+    return () => ob.disconnect();
+  }, [near]);
+  return [ref, near];
+}
 
 const FOLD = 10;
 const LONG = 14;
@@ -27,7 +43,7 @@ export function SupplyLine({ cur, own, name }) {
   );
 }
 
-function Makers({ items, c }) {
+function Makers({ items, c, picked, onPick }) {
   const L = items.filter((x) => x.c === c);
   if (!L.length) return null;
   const many = L.length > LONG;
@@ -40,8 +56,10 @@ function Makers({ items, c }) {
       <ul className={many ? 'many' : undefined}>
         {byMaker(L).map(([m, ns]) => (
           <li key={m}>
-            <b>{m}</b>
-            <span>{many ? `${ns.length}品目` : [...new Set(ns)].join('・')}</span>
+            <button type='button' aria-pressed={picked === m} onClick={() => onPick(picked === m ? null : m)}>
+              <b>{m}</b>
+              <span>{many ? `${ns.length}品目` : [...new Set(ns)].join('・')}</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -64,75 +82,120 @@ const FILTERS = [
   ['ok', '通常出荷', (x) => x.c === '0'],
 ];
 
-/** 一般名のページ：推移と、品目ごとの帯 */
+/** 変わった日の一覧（新しい順） */
+const Log = ({ runs, days }) => (
+  <ol className='sp-log'>
+    {runs.map((r, i) => (
+      <li key={r[0] + r[1]}>
+        <i style={{ background: STATUS[r[1]].color }} />
+        {since(runs, i, days)} <b>{STATUS[r[1]].name}</b>
+      </li>
+    )).reverse()}
+  </ol>
+);
+
+function Row({ x, runs, days, day, onDay }) {
+  const [open, setOpen] = useState(false);
+  const c = day && runs ? statusAt(runs, day) : x.c;
+  return (
+    <li>
+      <div className='nm'><Product x={x} /><small>{x.m}</small></div>
+      {runs ? <Strip days={days} runs={runs} day={day} onDay={onDay} /> : <div className='sp-strip' />}
+      <div className='st'>
+        <span className='sp-now'><i style={{ background: STATUS[c].color }} />{day ? STATUS[c].name : x.s || STATUS[c].name}</span>
+        {runs && runs.length > 1 && <button type='button' className='sp-hist' aria-expanded={open} onClick={() => setOpen(!open)}>履歴{open ? ' ×' : ''}</button>}
+        {x.c !== '0' && <small className={day ? 'hide' : undefined}>{x.t && <b>{x.t}</b>}<span>{[x.r, x.p && `見込み：${x.p}`].filter(Boolean).join('／')}</span></small>}
+      </div>
+      {open && runs && <div className='log'><Log runs={runs} days={days} /></div>}
+    </li>
+  );
+}
+
+/** 一般名のページ：推移と、品目ごとの帯。day を選ぶと、グラフと全部の帯がその日に揃う */
 function General({ cur, d }) {
   const [f, setF] = useState('all');
+  const [mk, setMk] = useState(null);
+  const [day, setDay] = useState(null);
   const [open, setOpen] = useState(false);
+  const [ref, near] = useNear();
+  const list = useRef(null);
   const runs = new Map((d ? d.items : []).map((x) => [x.y, x.h]));
+  const pool = mk ? cur.items.filter((x) => x.m === mk) : cur.items;
   // 供給不足の品目を先に。その中は処方数の多い順（元の並び）のまま
-  const hit = cur.items.filter(FILTERS.find((x) => x[0] === f)[2]).sort((a, b) => ORDER.indexOf(a.c) - ORDER.indexOf(b.c));
-  const shown = open ? hit : hit.slice(0, FOLD);
+  const hit = pool.filter(FILTERS.find((x) => x[0] === f)[2]).sort((a, b) => ORDER.indexOf(a.c) - ORDER.indexOf(b.c));
+  const shown = open || mk ? hit : hit.slice(0, FOLD);
+  const pick = (m) => {
+    setMk(m);
+    setF('all');
+    if (m) list.current?.scrollIntoView({ block: 'nearest' });
+  };
+  const back = (e) => e.pointerType === 'mouse' && setDay(null);
+  const then = day && d ? [...d.items, ...d.old].map((x) => statusAt(x.h, day)).filter((c) => c !== '-') : null;
   return (
-    <>
+    <div ref={ref}>
       <div className='sp-groups'>
-        {['2', '1', '0', '3'].map((c) => <Makers key={c} items={cur.items} c={c} />)}
+        {['2', '1', '0', '3'].map((c) => <Makers key={c} items={cur.items} c={c} picked={mk} onPick={pick} />)}
       </div>
-      <h3 className='sp-h3'>供給不足の品目数の推移</h3>
-      {d ? <ShareChart d={d} /> : <div className='sp-share sp-wait'>{d === null ? '推移のデータを読み込めませんでした。' : '読み込み中…'}</div>}
-      <p className='sp-note'>グラフに触れると、その日に供給不足だった会社が出ます。</p>
-      <div className='sp-tools'>
-        <h3 className='sp-h3'>品目ごとの移り変わり</h3>
-        <div className='sp-seg' role='group' aria-label='品目の絞り込み'>
-          {FILTERS.map(([k, label, ok]) => (
-            <button type='button' key={k} aria-pressed={f === k} onClick={() => setF(k)}>
-              {label} {cur.items.filter(ok).length}
-            </button>
-          ))}
+      <div onPointerLeave={back}>
+        <h3 className='sp-h3'>供給不足の品目数の推移</h3>
+        <div className='sp-share'>
+          {d === null ? <div className='sp-wait'>推移のデータを読み込めませんでした。</div> : d && near ? <ShareChart d={d} day={day} onDay={setDay} /> : <Wait />}
         </div>
+        <p className='sp-day' aria-live='polite'>
+          {then ? (
+            <>
+              <b>{jaDate(day)}</b>：{then.length}品目中<b>{then.filter(isShort).length}品目</b>が供給不足
+              <button type='button' onClick={() => setDay(null)}>いまに戻す</button>
+            </>
+          ) : (
+            'グラフや下の帯に触れると、その日の状況に切り替わります。'
+          )}
+        </p>
+        <div className='sp-tools' ref={list}>
+          <h3 className='sp-h3'>
+            品目ごとの移り変わり
+            {mk && <button type='button' className='sp-hist' onClick={() => setMk(null)}>{mk} だけ表示中 ×</button>}
+          </h3>
+          <div className='sp-seg' role='group' aria-label='品目の絞り込み'>
+            {FILTERS.map(([k, label, ok]) => (
+              <button type='button' key={k} aria-pressed={f === k} onClick={() => setF(k)}>
+                {label} {pool.filter(ok).length}
+              </button>
+            ))}
+          </div>
+        </div>
+        <StripLegend />
+        <ul className='sp-rows'>
+          <li className='ax'><span /><Axis first={cur.first} last={cur.date} /><span /></li>
+          {shown.map((x) => <Row key={x.y} x={x} runs={runs.get(x.y)} days={d ? d.days : null} day={day} onDay={setDay} />)}
+          {!hit.length && <li>当てはまる品目はありません。</li>}
+        </ul>
       </div>
-      <StripLegend />
-      <ul className='sp-rows'>
-        {shown.map((x) => (
-          <li key={x.y}>
-            <div className='nm'><Product x={x} /><small>{x.m}</small></div>
-            {runs.has(x.y) ? <Strip first={cur.first} last={cur.date} runs={runs.get(x.y)} /> : <div className='sp-strip' />}
-            <div className='st'>
-              {x.s || STATUS[x.c].name}
-              {x.c !== '0' && (x.r || x.p) && <small>{[x.r, x.p && `見込み：${x.p}`].filter(Boolean).join('／')}</small>}
-            </div>
-          </li>
-        ))}
-        {!hit.length && <li>当てはまる品目はありません。</li>}
-      </ul>
       {shown.length < hit.length && (
         <button type='button' className='sp-more' onClick={() => setOpen(true)}>残り{hit.length - shown.length}品目を表示</button>
       )}
       {d && <CsvButtons items={[{ label: '出荷状況の推移', filename: `${d.name}_出荷状況の推移.csv`, rows: () => csvRows(d) }]} />}
-    </>
+    </div>
   );
 }
 
 /** 商品のページ：この品目の帯と、通常出荷の同成分品 */
 function Own({ cur, gid, own, d }) {
+  const [day, setDay] = useState(null);
   const me = d && d.items.find((x) => x.y === own.y);
   const form = (x) => shortName(x.n);
   const ok = cur.items.filter((x) => x !== own && x.c === '0').sort((a, b) => (form(b) === form(own)) - (form(a) === form(own)));
   return (
     <>
       {d !== null && (
-        <>
-          <div className='sp-axis sp-note'><span>{jaMonth(cur.first)}</span><span>{jaMonth(cur.date)}</span></div>
-          {me ? <Strip first={cur.first} last={cur.date} runs={me.h} /> : <div className='sp-strip' />}
+        <div onPointerLeave={(e) => e.pointerType === 'mouse' && setDay(null)}>
+          <Axis first={cur.first} last={cur.date} />
+          {me ? <Strip days={d.days} runs={me.h} day={day} onDay={setDay} /> : <div className='sp-strip' />}
+          <p className='sp-day'>{day && me ? <><b>{jaDate(day)}</b>：{STATUS[statusAt(me.h, day)].name}</> : '帯に触れると、その日の状況が出ます。'}</p>
           <StripLegend />
-        </>
+        </div>
       )}
-      {me && me.h.length > 1 && (
-        <ol className='sp-log'>
-          {me.h.slice(1).reverse().slice(0, 5).map((r) => (
-            <li key={r[0] + r[1]}>{jaDate(r[0])}{r[2] ? 'から' : 'までに'} <b>{STATUS[r[1]].name}</b></li>
-          ))}
-        </ol>
-      )}
+      {me && <Log runs={me.h} days={d.days} />}
       {own.c !== '0' && ok.length > 0 && (
         <>
           <h3 className='sp-h3'>通常出荷の同じ成分の薬（{ok.length}品目）</h3>

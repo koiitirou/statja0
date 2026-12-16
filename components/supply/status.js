@@ -38,6 +38,22 @@ export function byMaker(items) {
   return [...m];
 }
 
+const days_ = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+/** 状況が「いつから」か。runs の i 番目について、確かな日か、どの記録の間かを文字にする */
+export function since(runs, i, days) {
+  const [d, , sure] = runs[i];
+  if (i === 0) return d === days[0] ? `${jaDate(d)}より前から` : `${jaDate(d)}までに`;
+  if (sure) return `${jaDate(d)}から`;
+  const before = days.filter((x) => x < d).pop();
+  return !before || days_(before, d) <= 14 ? `${jaDate(d)}ごろから` : `${jaMonth(before)}〜${before.slice(0, 4) === d.slice(0, 4) ? `${Number(d.slice(5, 7))}月` : jaMonth(d)}の間から`;
+}
+/** その日の状況 */
+export function statusAt(runs, d) {
+  let c = '-';
+  for (const r of runs) if (r[0] <= d) c = r[1];
+  return c;
+}
+
 /** 成分ファイルが今の画面の読める形か（更新の境目に、残っていた古い形を読んでも落ちないように） */
 export const isDrugFile = (d) =>
   !!d && [d.days, d.items, d.old].every(Array.isArray) && d.days.length > 0 && [...d.items, ...d.old].every((x) => Array.isArray(x.h) && x.h.length > 0 && x.h.every((r) => Array.isArray(r) && r[1] in STATUS));
@@ -50,7 +66,11 @@ export function summarize(d) {
     name: d.name,
     // 一度も供給不足の記録が無い成分では、目立つ表示をしない
     ever: [...d.items, ...d.old].some((x) => x.h.some((r) => isShort(r[1]))),
-    items: d.items.map(({ y, n, m, id, s, r, p, h }) => ({ y, n, m, id, s, r, p, c: h[h.length - 1][1] })),
+    // ページに埋め込むので、空の項目は持たせない
+    items: d.items.map(({ y, n, m, id, s, r, p, h }) => {
+      const c = h[h.length - 1][1];
+      return { y, n, m, c, ...(id && { id }), ...(c !== '0' && { s, ...(r && { r }), ...(p && { p }), t: since(h, h.length - 1, d.days) }) };
+    }),
   };
 }
 
@@ -70,7 +90,7 @@ export function supplyTexts(cur, own, name) {
   const on = jaDate(cur.date);
   const t = tally(cur.items);
   if (own) {
-    const st = own.c === '-' ? '状況の記入なし' : own.c === '3' ? '薬価削除の予定（販売終了へ）' : own.s;
+    const st = own.c === '-' ? '状況の記入なし' : own.c === '3' ? '薬価削除の予定（販売終了へ）' : own.s || STATUS[own.c].name;
     const why = [own.r && `理由は「${own.r}」`, own.p && `解除の見込みは「${own.p}」`].filter(Boolean).join('、');
     const ok = cur.items.filter((x) => x !== own && x.c === '0').length;
     return {
@@ -78,7 +98,7 @@ export function supplyTexts(cur, own, name) {
       short: isShort(own.c),
       tag: STATUS[own.c].name,
       line: st,
-      text: `${name}の出荷状況は、${on}時点で「${st}」です。${isShort(own.c) && why ? `${why}とされています。` : ''}${
+      text: `${name}の出荷状況は、${on}時点で「${st}」です${isShort(own.c) && own.t ? `（${own.t}）` : ''}。${isShort(own.c) && why ? `${why}とされています。` : ''}${
         own.c !== '0' && ok ? `同じ成分では、ほかに${ok}品目が通常出荷です。` : ''
       }`,
     };

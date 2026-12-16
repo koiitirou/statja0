@@ -6,35 +6,28 @@ const WindowedSelect = dynamic(() => import('react-windowed-select').then((mod) 
   ssr: false,
   loading: () => null,
 });
-import array3 from '@/components/path_ndb/sum_prescription_path.json';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import SearchIcon from '@mui/icons-material/Search';
 import { Typography, Box, Grid } from '@mui/material';
 import rsearch from '@/components/d3css/rsearch.module.css';
 import Link from 'next/link';
 
-var options = [];
-const array4 = array3.path;
-array4.map((s) => {
-  var child1 = {};
-  child1['value'] = s.params.id2;
-  if (s.params.ei2 == 'gen') {
-    child1['label'] = '【一般名】' + s.params.dn2;
-  } else {
-    child1['label'] = s.params.dn2;
-  }
-  child1['eid'] = s.params.eid;
-  options.push(child1);
-});
-
-var option2 = [];
-const epath = array3.epath;
-epath.map((s) => {
-  var child1 = {};
-  child1['value'] = s.params.eid;
-  child1['label'] = s.params.enm;
-  option2.push(child1);
-});
+// 薬の一覧（圧縮しても約370KB）は、検索欄に触れたときに読む。
+const NONE = { options: [], option2: [], epath: [] };
+let lists = null;
+const loadLists = () => {
+  lists ||= import('@/components/path_ndb/sum_prescription_path.json')
+    .then(({ default: j }) => ({
+      options: j.path.map(({ params: p }) => ({ value: p.id2, label: (p.ei2 == 'gen' ? '【一般名】' : '') + p.dn2, eid: p.eid })),
+      option2: j.epath.map(({ params: p }) => ({ value: p.eid, label: p.enm })),
+      epath: j.epath,
+    }))
+    .catch(() => {
+      lists = null; // 次に触れたときに取り直す
+      return NONE;
+    });
+  return lists;
+};
 
 const customFilter = createFilter({ ignoreAccents: false });
 const customComponents = {
@@ -47,6 +40,13 @@ const App = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
+  const [{ options, option2, epath }, setLists] = useState(NONE);
+  const need = () => loadLists().then(setLists);
+  // 一覧や検索結果を画面に出すときは、すぐ読む
+  const now = pathname == '/ndb' || !!searchParams.get('i') || !!searchParams.get('i2');
+  useEffect(() => {
+    if (now) loadLists().then(setLists);
+  }, [now]);
   const [input, setInput] = useState('');
   const [inputSave, setSave] = useState('');
   const [query0, setQuery0] = useState('');
@@ -102,12 +102,18 @@ const App = () => {
                   }
                   value={inputSave}
                   inputValue={input}
-                  onInputChange={setInput}
+                  onInputChange={(v) => {
+                    if (v) need();
+                    setInput(v);
+                  }}
                   onChange={(e) => {
                     window.location.assign(`/ndb/prescription/${e.value}`);
                   }}
                   onMenuClose={() => setSave(input)}
+                  isLoading={!options.length && !!input}
+                  noOptionsMessage={() => (options.length ? '見つかりません' : '読み込み中…')}
                   onFocus={() => {
+                    need();
                     setInput(inputSave);
                     setSave('');
                   }}
@@ -159,12 +165,17 @@ const App = () => {
                   }
                   value={inputSav2}
                   inputValue={inpu2}
-                  onInputChange={setInpu2}
+                  onInputChange={(v) => {
+                    if (v) need();
+                    setInpu2(v);
+                  }}
                   onChange={(e) => {
                     window.location.assign(`/ndb/${e.value}`);
                   }}
                   onMenuClose={() => setSav2(inpu2)}
+                  noOptionsMessage={() => (option2.length ? '見つかりません' : '読み込み中…')}
                   onFocus={() => {
+                    need();
                     setInpu2(inputSav2);
                     setSav2('');
                   }}
@@ -203,7 +214,8 @@ const App = () => {
         </Grid>
       </Box>
 
-      {pathname == '/ndb' && (
+      {pathname == '/ndb' && !epath.length && <Typography variant='body1'>分類リストを読み込み中…</Typography>}
+      {pathname == '/ndb' && epath.length > 0 && (
         <>
           <Typography variant='body1'>
             {kbn_length.map((v, i) => {
@@ -264,7 +276,7 @@ const Result1 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(options.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, options]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -284,7 +296,7 @@ const Result1 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && options.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました
@@ -312,7 +324,7 @@ const Result2 = memo(function Foo(props) {
 
   useEffect(() => {
     setRes0(option2.filter((s) => s.label.includes(query0)));
-  }, [query0]);
+  }, [query0, option2]);
 
   const Highlighted = ({ text = '', highlight = '' }) => {
     if (!highlight.trim()) {
@@ -332,7 +344,7 @@ const Result2 = memo(function Foo(props) {
   };
   return (
     <>
-      {query0 && (
+      {query0 && option2.length > 0 && (
         <Box>
           <Typography>
             <mark>{res0.length}件</mark>見つかりました

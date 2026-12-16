@@ -37,6 +37,7 @@ export const navGroups = [
       { href: '/ndb/', label: '処方薬ランキング' },
       { href: '/medical/', label: '医科診療行為データ' },
       { href: '/ndb/checkup/', label: '特定健診データ' },
+      { href: '/kaigo', label: '介護の統計' },
     ],
   },
   {
@@ -64,7 +65,7 @@ export const navGroups = [
 function groupOf(pathname) {
   if (!pathname) return null;
   if (/^\/(pyramid|world|country|prefecture|city)(\/|$)/.test(pathname)) return 'region';
-  if (/^\/(ndb|medical)(\/|$)/.test(pathname)) return 'medical';
+  if (/^\/(ndb|medical|kaigo)(\/|$)/.test(pathname)) return 'medical';
   if (/^\/(hospital|dpc|patient|zaiin|bed)(\/|$)/.test(pathname)) return 'hospital';
   return null;
 }

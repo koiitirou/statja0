@@ -328,3 +328,269 @@ export const plain = (t) =>
   String(t)
     .replace(/<<([^|>]+)\|[^>]+>>/g, '$1')
     .replace(/\*\*/g, '');
+
+// =====================================================================
+// 市区町村ランキングの自動文章
+// 表には、政令指定都市とその区、東京23区の合計（特別区部）と各区の両方が入っている。
+// 合計・平均・人口あたりなどは二重に数えないよう、「市町村と東京23区」だけで計算する（順位は表のまま）。
+// =====================================================================
+
+const kanji = (v) => (v >= 10000 && v % 10000 === 0 ? `${nf(v / 10000)}万` : nf(v));
+
+/** 年ごとの行。公開中の形（行の一覧）と、詰めた形（fmt:2、列の一覧）のどちらも読む */
+function cityRows(d, y) {
+  const t = d.tab && d.tab[y];
+  if (!t) return [];
+  const raw = Array.isArray(t.data)
+    ? t.data.map((r) => ({ rank: num(r.r), code: r.s[0], full: r.s[1], v: num(r.v[0]) }))
+    : (d.codes || []).map((c, i) => ({ rank: num(t.r[i]), code: c, full: d.nm[i], v: num(t.v[i]) }));
+  return raw
+    .filter((r) => r.rank != null && r.v != null)
+    .map((r) => {
+      const p = String(r.full).split(/\s+/);
+      const ward = p.length >= 3 && /市$/.test(p[1]) && /区$/.test(p[2]); // 政令指定都市の区
+      const own = r.code === '13100' ? '東京23区の合計' : p.slice(1).join('');
+      return { ...r, pref: p[0], ward, city: ward ? `${p[0]} ${p[1]}` : null, own, name: r.code === '13100' ? own : `${own}（${p[0]}）` };
+    })
+    .sort((a, c) => a.rank - c.rank || (a.code < c.code ? -1 : 1));
+}
+/** 二重に数えない行だけにする */
+function cityUnits(rows) {
+  const full = new Set(rows.map((r) => r.full));
+  const tokyo = rows.some((r) => /^131(0[1-9]|1\d|2[0-3])$/.test(r.code));
+  return rows.filter((r) => (r.code === '13100' ? !tokyo : !(r.ward && full.has(r.city))));
+}
+const cityLink = (r) => `<<${r.name}|/city/cinfo/${r.code}>>`;
+
+/** pops: [総人口の全年データ, 住民基本台帳人口の全年データ]。年が近いほうを使う（3年より離れていたら使わない） */
+function popNear(pops, year) {
+  const c = [];
+  pops.filter(Boolean).forEach((d, i) => Object.keys(d.tab).forEach((y) => c.push({ d, y, i, gap: Math.abs(Number(y) - Number(year)) })));
+  const best = c.sort((a, b2) => a.gap - b2.gap || b2.i - a.i)[0];
+  if (!best || best.gap > 3) return null;
+  return { year: best.y, label: best.d.def.tl1, map: Object.fromEntries(cityRows(best.d, best.y).map((r) => [r.code, r.v])) };
+}
+
+export function buildCityInsight(d, { pops = [], c1 = '' } = {}) {
+  const def = d.def;
+  const years = (Array.isArray(def.tml) ? def.tml : [def.tml]).map(String).filter((y) => d.tab && d.tab[y]);
+  const last = years[years.length - 1];
+  const rows = cityRows(d, last);
+  const units = cityUnits(rows);
+  if (units.length < 30) return null;
+  const unit = String(def.ut1 || '').trim();
+  const title = String(def.tl1);
+  const isPt = /^(%|％|‰)$/.test(unit);
+  const total = isTotal(title, unit, num(def.vmx) ?? 0) || (unit === '' && /契約数$/.test(title)) || (/円$/.test(unit) && /市町村財政/.test(title) && !/当たり/.test(title));
+  const hasNeg = years.some((y) => cityRows(d, y).some((r) => r.v < 0));
+  const isDiff = isPt || hasNeg || (!total && /^(℃|歳|年|分|時間|秒|cm|m|kg|-)$/.test(unit));
+  const pt = unit === '%' || unit === '％' ? 'ポイント' : unit === '-' ? '' : unit;
+  const [big, small] = words(title, unit, total);
+  const val = (v) => `${nf(v)}${unit === '-' ? '' : unit}`;
+  const avg = (v) => `${nf(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 100 ? 1 : 2)}${unit === '-' ? '' : unit}`;
+  const n = units.length;
+  const byV = [...units].sort((a, c) => c.v - a.v || (a.code < c.code ? -1 : 1));
+  const total1 = sum(units.map((r) => r.v));
+  const mean = total1 / n;
+  const median = n % 2 ? byV[(n - 1) / 2].v : (byV[n / 2 - 1].v + byV[n / 2].v) / 2;
+  const scopeNote = rows.length > n ? '市町村と東京23区で数え、政令指定都市の区と東京23区の合計は含めない' : '';
+
+  // ============ 1. 最新年の要点
+  const lead = [];
+  const top = rows[0];
+  const bottom = rows[rows.length - 1];
+  const list3 = (a) => a.map((r, i) => `${i > 0 && a[i - 1].rank === r.rank ? '同じく' : ''}${r.rank}位が${cityLink(r)}の${b(val(r.v))}`).join('、');
+  const tieTop = rows.filter((r) => r.v === top.v).length;
+  if (top.v === bottom.v) {
+    lead.push(`${last}年の「${title}」は、値のあるすべての市区町村で${b(val(top.v))}です。`);
+  } else {
+    lead.push(tieTop > 3 ? `${last}年の「${title}」は、${nf(tieTop)}市区町村が${b(val(top.v))}で1位に並んでいます。` : `${last}年の「${title}」は、${list3(rows.slice(0, 3))}の順です。`);
+    // 上位が「東京23区の合計」や政令市の区で占められるときは、市町村と東京23区だけの上位も出す
+    const u3 = byV.slice(0, 3);
+    if (total && rows.slice(0, 3).some((r) => r.code === '13100') && !units.some((r) => r.code === '13100'))
+      lead.push(`東京23区を区ごとに分けて見ると、${u3.map((r, i) => `${i + 1}番目が${cityLink(r)}の${val(r.v)}`).join('、')}です。`);
+    const low = units.filter((r) => r.v === byV[n - 1].v);
+    const l1 = byV[n - 1];
+    lead.push(
+      low.length > 1
+        ? `最も${small}のは${b(val(l1.v))}で、${b(`${nf(low.length)}市区町村`)}が並んでいます。`
+        : `最も${small}のは${cityLink(l1)}の${b(val(l1.v))}、次いで${cityLink(byV[n - 2])}の${val(byV[n - 2].v)}です。`,
+    );
+    const above = units.filter((r) => r.v > mean).length;
+    if (total && total1 > 0 && !hasNeg) {
+      const share = (k) => ((sum(byV.slice(0, k).map((r) => r.v)) / total1) * 100).toFixed(1);
+      lead.push(`値のある${nf(n)}市区町村の合計は${b(val(Math.round(total1 * 100) / 100))}で、上位10市区町村で${b(`${share(10)}%`)}${n >= 500 ? `、上位100市区町村で${share(100)}%` : ''}を占めます。`);
+      lead.push(`1市区町村あたりの平均は${avg(mean)}、ちょうど真ん中の順位の値（中央値）は${b(avg(median))}です。平均を上回るのは${nf(above)}市区町村（${((above / n) * 100).toFixed(1)}%）です。`);
+    } else {
+      lead.push(`値のある${nf(n)}市区町村の平均は${b(avg(mean))}、ちょうど真ん中の順位の値（中央値）は${avg(median)}です。平均を上回るのは${nf(above)}市区町村（${((above / n) * 100).toFixed(1)}%）です。`);
+    }
+  }
+
+  // ============ 2. 人口あたり（人口1万人以上の市区町村）
+  const P = popNear(pops, last);
+  const people = P ? P.map : {};
+  const perText = [];
+  let per = null;
+  if (P && total && !hasNeg && perCapitaOk(title, unit, c1) && top.v !== bottom.v) {
+    const withP = units.filter((r) => people[r.code] > 0);
+    const natP = sum(withP.map((r) => people[r.code]));
+    const nat1 = natP ? sum(withP.map((r) => r.v)) / natP : 0;
+    const money = /円$/.test(unit);
+    const head = { 千人: 1000, 万人: 10000 }[unit] || 1;
+    const base = money ? 1 : nat1 * head * 1e5 >= 10000 ? 100 : nat1 * head * 1e5 >= 1000 ? 1000 : nat1 * head * 1e5 >= 100 ? 10000 : 1e5;
+    const scale = money ? { 円: 1, 百円: 100, 千円: 1e3, 万円: 1e4, 百万円: 1e6, 億円: 1e8 }[unit] || 1 : head * base;
+    const nat = nat1 * scale;
+    const MIN = 10000;
+    const list = withP.filter((r) => people[r.code] >= MIN).map((r) => ({ ...r, per: (r.v / people[r.code]) * scale, people: people[r.code] })).sort(desc('per'));
+    if (nat >= 0.05 && list.length >= 100) {
+      list.forEach((r, i) => (r.pr = i + 1));
+      const pu = money ? '円' : head > 1 ? '人' : unit;
+      const label = money ? '人口1人あたり' : `人口${kanji(base)}人あたり`;
+      const dg = money ? 0 : nat >= 10 ? 1 : 2;
+      const pv = (v) => `${nf(v, dg)}${pu}`;
+      const lo = list[list.length - 1];
+      const zero = list.filter((r) => r.per === 0).length;
+      const [h1, h2, h3] = list;
+      perText.push(
+        `人口1万人以上の${nf(list.length)}市区町村を${label}に直して比べると、最も多いのは${cityLink(h1)}の${b(pv(h1.per))}で、${h2.name}の${pv(h2.per)}、${h3.name}の${pv(h3.per)}が続きます。`,
+        zero > 1 ? `0${pu}は${nf(zero)}市区町村あります。全体では${pv(nat)}です。` : `最も少ないのは${cityLink(lo)}の${pv(lo.per)}で、全体では${pv(nat)}です。`,
+      );
+      const bigs = list.filter((r) => r.people >= 500000);
+      if (bigs.length >= 10) {
+        const z = bigs[bigs.length - 1];
+        perText.push(`人口50万人以上の${bigs.length}市区に限ると、${cityLink(bigs[0])}の${b(pv(bigs[0].per))}が最も多く、${cityLink(z)}の${pv(z.per)}が最も少なくなっています。`);
+      }
+      const t10 = {};
+      list.slice(0, 100).forEach((r) => (t10[r.pref] = (t10[r.pref] || 0) + 1));
+      const tp = Object.entries(t10).sort((x, y) => y[1] - x[1]);
+      if (zero < list.length - 100 && tp[0][1] >= 8) perText.push(`上位100市区町村のうち、${tp.slice(0, 3).map(([k, c], i) => (i === 0 ? `${b(`${c}`)}が${k}` : `${c}が${k}`)).join('、')}です。`);
+      per = { label, unit: pu, digits: dg, nat, popYear: P.year, popLabel: P.label, count: list.length, rows: list.slice(0, 100).map((r) => ({ code: r.code, name: r.full, per: r.per, pr: r.pr, v: r.v, rank: r.rank })) };
+    }
+  }
+
+  // ============ 3. 都道府県ごとの1位
+  const g = {};
+  byV.forEach((r) => (g[r.pref] = g[r.pref] || []).push(r));
+  const prefRows = Object.entries(g)
+    .map(([pref, rs]) => {
+      const s = sum(rs.map((r) => r.v));
+      return { pref, jis: rs[0].code.slice(0, 2), count: rs.length, code: rs[0].code, name: rs[0].own, v: rs[0].v, rank: rs[0].rank, ties: rs.filter((r) => r.v === rs[0].v).length, share: total && !hasNeg && s > 0 ? (rs[0].v / s) * 100 : null, mean: s / rs.length };
+    })
+    .sort((x, y) => (x.jis < y.jis ? -1 : 1));
+  const prefText = [];
+  if (top.v !== bottom.v && prefRows.length >= 40) {
+    if (tieTop <= 3) {
+      const c = {};
+      byV.slice(0, 100).forEach((r) => (c[r.pref] = (c[r.pref] || 0) + 1));
+      const o = Object.entries(c).sort((x, y) => y[1] - x[1]);
+      if (byV.length > 300 && byV[99].v !== byV[100].v) prefText.push(`上位100市区町村を都道府県別に数えると、${o.slice(0, 3).map(([k, m], i) => `${k}が${i === 0 ? b(String(m)) : m}`).join('、')}の順に多く、${47 - o.length > 0 ? `1つも入らないのは${47 - o.length}都道府県です` : 'すべての都道府県が入っています'}。`);
+    }
+    const sh = prefRows.filter((r) => r.share != null && r.count >= 5 && r.ties === 1).sort(desc('share'));
+    if (sh.length >= 30) prefText.push(`同じ都道府県の中で1つの市区町村に最も集まっているのは${sh[0].pref}で、${cityLink({ name: sh[0].name, code: sh[0].code })}が${sh[0].pref}全体の${b(`${sh[0].share.toFixed(1)}%`)}を占めます。反対に最も分かれているのは${sh[sh.length - 1].pref}で、1位の${sh[sh.length - 1].name}でも${sh[sh.length - 1].share.toFixed(1)}%です。`);
+    if (!total) {
+      const m = prefRows.filter((r) => r.count >= 5).sort(desc('mean'));
+      const z = m[m.length - 1];
+      prefText.push(`都道府県ごとに市区町村の値を平均すると、${m[0].pref}の${b(avg(m[0].mean))}が最も${big}のに対し、${z.pref}は${avg(z.mean)}で最も${small}なっています。`.replace(/が最も(.)/, 'が最も$1').replace(/い(なっています)/, 'く$1'));
+    }
+    // 市・区と町・村
+    const kind = (re) => units.filter((r) => re.test(r.own));
+    const A = kind(/[市区]$/);
+    const B = kind(/[町村]$/);
+    if (A.length >= 50 && B.length >= 50) {
+      const m = (a) => sum(a.map((r) => r.v)) / a.length;
+      if (!total) prefText.push(`市と区（${nf(A.length)}）の平均は${b(avg(m(A)))}、町と村（${nf(B.length)}）の平均は${b(avg(m(B)))}です。`);
+      else if (!hasNeg) prefText.push(`全体のうち${b(`${((sum(B.map((r) => r.v)) / total1) * 100).toFixed(1)}%`)}が、町と村（${nf(B.length)}）の分です。`);
+    }
+  }
+
+  // ============ 4. 推移（毎年の値がそろう市区町村だけで比べる）
+  const trend = [];
+  const U = years.map((y) => ({ y, m: new Map(cityUnits(cityRows(d, y)).map((r) => [r.code, r])) }));
+  const ok = U.filter((u) => units.filter((r) => u.m.has(r.code)).length >= n * 0.95);
+  const common = units.filter((r) => ok.every((u) => u.m.has(r.code)));
+  const overall = (u) => {
+    const s = sum(common.map((r) => u.m.get(r.code).v));
+    return total ? Math.round(s * 100) / 100 : s / common.length;
+  };
+  const allLabel = `${common.length < n ? `値がそろう${nf(common.length)}市区町村` : `${nf(n)}市区町村`}の${total ? '合計' : '平均'}`;
+  const tv = total ? val : avg;
+  if (ok.length >= 2 && common.length >= 30) {
+    const series = ok.map((u) => ({ y: u.y, t: overall(u) }));
+    const a = series[0];
+    const p = series[series.length - 2];
+    const z = series[series.length - 1];
+    const upDown = isPt || unit === '℃' ? ['上昇', '低下'] : ['増', '減'];
+    const diffText = (x, w) => {
+      if (!isDiff && x > 0) return change(x, w);
+      const q = nf(Math.abs(w - x), Math.abs(w - x) >= 1000 ? 0 : 2);
+      return q === '0' ? '横ばい' : `${q}${pt}${w > x ? upDown[0] : upDown[1]}`;
+    };
+    let s = `${allLabel}は、${a.y}年の${tv(a.t)}から${last}年の${b(tv(z.t))}へ、${Number(last) - Number(a.y)}年間で${b(diffText(a.t, z.t))}となりました。`;
+    if (series.length >= 3) s += `${Number(last) - Number(p.y) === 1 ? '前年' : `前回の${p.y}年`}と比べると${diffText(p.t, z.t)}です。`;
+    trend.push(s);
+    const prevM = ok[ok.length - 2].m;
+    const inc = common.filter((r) => r.v > prevM.get(r.code).v).length;
+    const dec = common.filter((r) => r.v < prevM.get(r.code).v).length;
+    const w = total ? ['増えた', '減った'] : ['上がった', '下がった'];
+    if (inc + dec > 0) trend.push(`${p.y}年と比べると、${w[0]}のは${b(`${nf(inc)}市区町村`)}（${((inc / common.length) * 100).toFixed(0)}%）、${w[1]}のは${b(`${nf(dec)}市区町村`)}（${((dec / common.length) * 100).toFixed(0)}%）です。`);
+    // 長期の伸び：小さい市区町村は率が極端になるので、人口5万人以上で比べる
+    const m0 = ok[0].m;
+    const floor = isDiff ? -Infinity : total ? 10 : 0; // もとの数が小さすぎるものは、伸び率に意味がない
+    const gr = common
+      .filter((r) => people[r.code] >= 50000 && m0.get(r.code).v > floor && (isDiff || r.v >= 0))
+      .map((r) => ({ ...r, from: m0.get(r.code).v, g: isDiff ? r.v - m0.get(r.code).v : ((r.v - m0.get(r.code).v) / m0.get(r.code).v) * 100 }))
+      .sort(desc('g'));
+    if (gr.length >= 50 && gr[0].g !== gr[gr.length - 1].g) {
+      const gt = (r) => b(isDiff ? `${r.g >= 0 ? '+' : '−'}${nf(Math.abs(r.g))}${pt}` : r.g >= 100 ? x2(r.g / 100 + 1) : signedPct(r.g));
+      const hi = gr[0];
+      const lo = gr[gr.length - 1];
+      trend.push(
+        `人口5万人以上の${nf(gr.length)}市区町村で${a.y}年と比べると、最も${total ? '伸びた' : '上がった'}のは${cityLink(hi)}で${val(hi.from)}→${val(hi.v)}（${gt(hi)}）、最も${lo.g < 0 ? (total ? '減った' : '下がった') : total ? '伸びが小さかった' : '上がり方が小さかった'}のは${cityLink(lo)}で${val(lo.from)}→${val(lo.v)}（${gt(lo)}）です。`,
+      );
+    }
+    // 1位の続き方（表の順位で見る）
+    const firsts = ok.map((u) => ({ y: u.y, f: cityRows(d, u.y).filter((r) => r.rank === 1) }));
+    const now1 = firsts[firsts.length - 1].f;
+    if (now1.length === 1) {
+      let i = firsts.length - 1;
+      while (i > 0 && firsts[i - 1].f.length === 1 && firsts[i - 1].f[0].code === top.code) i--;
+      const b4 = i > 0 ? firsts[i - 1] : null;
+      if (i === 0) trend.push(`1位は、表にある${firsts[0].y}年からずっと${cityLink(top)}です。`);
+      else if (b4.f.length <= 3 && i === firsts.length - 1 && !b4.f.some((r) => r.code === top.code)) trend.push(`${last}年は1位が入れ替わり、${b4.y}年の${b4.f.map((r) => r.name).join('と')}に代わって${cityLink(top)}が1位になりました。`);
+      else if (b4.f.length <= 3) trend.push(`1位は${cityLink(top)}で、表にある年では${firsts[i].y}年から続いています。${b4.y}年の1位は${b4.f.map((r) => r.name).join('と')}でした。`);
+    }
+  }
+  if (years.length >= 2 && !trend.length) trend.push('年によって値のある市区町村が大きく違うため、年どうしの比較は載せていません。年ごとの値は表をご覧ください。');
+  const okY = new Set(ok.map((u) => u.y));
+  const yearRows = U.map((u) => {
+    const r = cityRows(d, u.y);
+    const cm = okY.has(u.y) && common.length >= 30;
+    return { year: u.y, total: cm ? overall(u) : null, count: u.m.size, top: r[0] ? r[0].full : '' };
+  });
+  yearRows.forEach((r, i) => {
+    const q = yearRows[i - 1];
+    r.yoy = !q || q.total == null || r.total == null ? null : isDiff ? r.total - q.total : q.total > 0 ? ((r.total - q.total) / q.total) * 100 : null;
+  });
+
+  return {
+    v: 2,
+    title,
+    unit,
+    year: last,
+    span: ok.length >= 2 ? `${ok[0].y}〜${last}年` : `${last}年`,
+    scopeNote,
+    lead,
+    perText,
+    per,
+    prefText,
+    prefRows: prefRows.length >= 40 ? prefRows : null,
+    trend,
+    yearRows,
+    commonCount: common.length,
+    isPt: isDiff,
+    ptLabel: pt || '値',
+    totalLabel: total ? '合計' : '平均',
+    kpi: { total: total && !hasNeg ? total1 : null, mean, median, n },
+  };
+}
+const x2 = (q) => `${q >= 100 ? nf(q, 0) : q.toFixed(1)}倍`;

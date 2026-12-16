@@ -6,7 +6,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox, Tag } from '@/components/ui';
 import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
 import CsvButtons from '@/components/CsvButtons';
-import DrugSupply from '@/components/supply/DrugSupply';
+import DrugSupply, { SupplyLine } from '@/components/supply/DrugSupply';
 import { drugAgeRows, drugPrefRows, drugYearRows } from '@/components/data/function/ndb_csv';
 
 const Windowed = dynamic(
@@ -18,10 +18,11 @@ const Pyramid2 = dynamic(
   { ssr: false }
 );
 
-export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItems }) {
+export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItems, supply }) {
   // 見出しと要点はページ作成時に出す（表とグラフはブラウザで描く）
   const insight = ndbDrugInsight(res2);
   const def = res2.def || {};
+  const own = supply && def.ei2 === 'ind' ? supply.items.find((x) => x.id === def.i_1) : undefined;
   return (
     <Layout bare>
       <Box className='st-page'>
@@ -34,6 +35,7 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
           {def.cls && <Tag tone='grey'>{def.cls}</Tag>}
           {def.enm && <Tag tone='grey'>{def.enm}</Tag>}
         </Box>
+        <SupplyLine cur={supply} own={own} name={con_name} />
         <LeadBox title={`${insight.year}年度の要点`} lines={insight.lead} id='lead' />
         <KpiRow items={insight.kpi} />
         <CsvButtons
@@ -44,10 +46,10 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
           ]}
         />
         <LeadBox title='推移の要点' lines={insight.trend} id='lead-trend' />
-        {def.dc2 && <DrugSupply gid={def.dc2} own={def.ei2 === 'ind' ? def.i_1 : undefined} />}
         <Box className='st-card'>
           <Pyramid2 res2={res2} con_name={con_name} />
         </Box>
+        <DrugSupply cur={supply} gid={def.dc2} own={own} name={con_name} />
       </Box>
     </Layout>
   );

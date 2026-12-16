@@ -2,9 +2,9 @@
 
 now.json          最新の数字、処方数でみた影響、改善・悪化した成分、成分の一覧、直近の変化
 trend.json        日ごとの品目数と、now.json に出る成分の推移（ブラウザで読む）
-item/<成分>.json  品目ごとの状況の移り変わり（ブラウザで読む。成分は処方薬ページの ID と同じ）
+item/<成分>.json  品目ごとの状況の移り変わり（推移はブラウザで読み、今の状況だけページ作成時に使う。成分は処方薬ページの ID と同じ）
 
-状況は1日1文字： 0 通常出荷 / 1 限定出荷 / 2 供給停止 / 3 薬価削除による限定・停止 / - 一覧に無い・記入なし
+状況の文字： 0 通常出荷 / 1 限定出荷 / 2 供給停止 / 3 薬価削除による限定・停止 / - 一覧に無い・記入なし
 「供給不足」は 1 と 2 の合計。3 は販売終了に向かう品目なので分けて数える。
 """
 import glob
@@ -14,7 +14,7 @@ import re
 import shutil
 import unicodedata
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import openpyxl
 
@@ -33,6 +33,17 @@ def iso(d):
     return f'20{d[:2]}-{d[2:4]}-{d[4:]}'
 
 
+def day(v):
+    """Excel の日付（日付型・通し番号・文字）を YYYY-MM-DD に。読めなければ None"""
+    if isinstance(v, (date, datetime)):
+        return v.strftime('%Y-%m-%d')
+    s = norm(v)
+    if re.fullmatch(r'\d{5}(\.0)?', s):
+        return (date(1899, 12, 30) + timedelta(days=int(float(s)))).isoformat()
+    m = re.match(r'(20\d\d)[-/.年](\d{1,2})[-/.月](\d{1,2})', s)
+    return f'{m[1]}-{int(m[2]):02}-{int(m[3]):02}' if m else None
+
+
 def code(status, reason):
     if '通常' in status:
         return '0'
@@ -41,7 +52,7 @@ def code(status, reason):
 
 
 def read(path):
-    """YJコード → (状況, 品名, 会社, 剤形, 状況の文字, 理由, 解除見込み, 成分名)。YJコードの列が無い古い形式は None"""
+    """YJコード → (状況, 品名, 会社, 剤形, 状況の文字, 理由, 解除見込み, 成分名, 状況を更新した日)。YJコードの列が無い古い形式は None"""
     rows = list(openpyxl.load_workbook(path, data_only=True).worksheets[0].iter_rows(values_only=True))
     h = next((i for i, r in enumerate(rows[:15]) if any('YJ' in norm(x) for x in r)), None)
     if h is None:
@@ -55,6 +66,8 @@ def read(path):
         return i
 
     yj, st, rs, nm, mk, kb, ing, pr = (col('YJ'), col('出荷対応', '状況'), col('理由'), col('品名'), col('製造販売', '名'), col('薬剤区分'), col('成分名'), col('見込み'))
+    # 「出荷対応」の情報を更新した日。2025年7月のファイルから有る
+    up = next((i for i, x in enumerate(head) if '更新した日' in x and '以外' not in x), None)
     out = {}
     for r in rows[h + 1:]:
         if not r[yj]:
@@ -64,7 +77,7 @@ def read(path):
         clean = lambda x: '' if x.strip('-ー－—') == '' else x
         reason = clean(re.sub(r'^\d+[.．]', '', q))
         out[norm(r[yj])] = (code(s, q), str(r[nm]).strip(), norm(r[mk]), form, re.sub(r'^\d', '', s), reason,
-                            clean(re.sub(r'^[ア-エ][.．]', '', norm(r[pr]))), str(r[ing] or '').strip())
+                            clean(re.sub(r'^[ア-エ][.．]', '', norm(r[pr]))), str(r[ing] or '').strip(), day(r[up]) if up is not None else None)
     return out
 
 
@@ -185,7 +198,26 @@ def main():
         'date': iso(last), 'first': iso(first), 'now': trend[-1][1:], 'was': trend[0][1:], 'panel': panel,
         'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg})
     dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse}})
-    n = 0
+
+    def runs(yj):
+        """[[始まった日, 状況, 日付が確かなら1], …]。記録の間の変化は、更新した日があればその日、無ければ気づいた記録の日"""
+        o, before = [], None
+        for d in days:
+            v = snap[d].get(yj)
+            c = v[0] if v else '-'
+            if not o or o[-1][1] != c:
+                u = v[8] if v else None
+                sure = bool(before and u and before < u <= iso(d))
+                o.append([u if sure else iso(d), c, int(sure)])
+            before = iso(d)
+        return o
+
+    old = defaultdict(list)  # 今の一覧に無い品目（過去の数を合わせるため）
+    for yj, g in link.items():
+        if yj not in now:
+            v = next(snap[d][yj] for d in reversed(days) if yj in snap[d])
+            old[g].append({'n': v[1], 'm': v[2], 'h': runs(yj)})
+    n = exact = changes = 0
     for g, ms in members.items():
         if not ings[g]['page']:
             continue
@@ -193,15 +225,18 @@ def main():
         for yj, v in ms:
             hit = prod.get((norm(v[1]), v[3]))
             items.append([hit[2] if hit else -1, {'y': yj, 'n': v[1], 'm': v[2], 'id': hit[1] if hit else None, 's': v[4], 'r': v[5], 'p': v[6],
-                                                  'h': ''.join(snap[d][yj][0] if yj in snap[d] else '-' for d in days)}])
+                                                  'h': runs(yj)}])
+            changes += len(items[-1][1]['h']) - 1
+            exact += sum(x[2] for x in items[-1][1]['h'])
         items.sort(key=lambda x: (-x[0], x[1]['n']))
-        dump(os.path.join(OUT, 'item', f'{g}.json'), {'name': ings[g]['name'], 'days': [iso(d) for d in days], 'sum': ser(g), 'items': [x[1] for x in items]})
+        dump(os.path.join(OUT, 'item', f'{g}.json'), {'name': ings[g]['name'], 'days': [iso(d) for d in days], 'items': [x[1] for x in items], 'old': old[g]})
         n += 1
 
     bad = [y for y, v in now.items() if short(v[0])]
     print(f'{iso(first)}〜{iso(last)} の {len(days)} 時点')
     print('最新', trend[-1], '最初', trend[0], '同じ品目', panel)
     print(f'成分ページへの対応 {sum(y in link for y in now) / len(now):.1%}、供給不足の品目では {sum(y in link for y in bad) / len(bad):.1%}')
+    print(f'状況の変化 {changes} 回のうち、日付が確かなもの {exact} 回')
     print('成分ファイル', n, '一覧', len(lst), '変化', chg['from'], len(chg['down']), len(chg['up']))
 
 

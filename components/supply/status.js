@@ -1,0 +1,80 @@
+// 出荷状況の共通部品。サーバー側（ページ作成時）とブラウザの両方で使う。
+// 状況の1文字（data-pipeline/supply/build.py と同じ）
+export const STATUS = {
+  0: { name: '通常出荷', color: '#dfe5ee' },
+  1: { name: '限定出荷', color: '#d98200' },
+  2: { name: '供給停止', color: '#c22f3d' },
+  3: { name: '薬価削除（販売終了へ）', color: '#8a93a3' },
+  '-': { name: '記録なし', color: 'transparent' },
+};
+export const SOURCE_URL = 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/kouhatu-iyaku/04_00003.html';
+export const jaDate = (s) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return `${y}年${m}月${d}日`;
+};
+export const jaMonth = (s) => {
+  const [y, m] = s.split('-').map(Number);
+  return `${y}年${m}月`;
+};
+export const isShort = (c) => c === '1' || c === '2';
+
+const nfkc = (s) => s.normalize('NFKC').replace(/\s/g, '');
+const FORM =
+  /(口腔内崩壊錠|OD錠|徐放錠|腸溶錠|チュアブル錠|錠|徐放カプセル|カプセル|ドライシロップ|シロップ|細粒|顆粒|散|内用液|内服液|内服ゼリー|ゼリー|外用ポンプスプレー|外用液|外用スプレー|スプレー|クリーム|ローション|軟膏|ゲル|テープ|パップ|パッチ|点眼液|点眼|点鼻液|点耳液|坐剤|坐薬|静注用|静注液|静注|点滴静注|筋注|皮下注|注射用|注射液|注)/;
+
+/** 後発品は「クリーム2%」のような剤形と規格、先発品などは品名そのもの */
+export function shortName(n) {
+  const s = nfkc(n);
+  if (!/「.*」/.test(s)) return s;
+  const t = s.replace(/「.*?」/g, '');
+  const i = t.search(FORM);
+  return i > 0 ? t.slice(i) : t;
+}
+
+/** 会社ごとにまとめる：[[会社, [品名, …]], …] */
+export function byMaker(items) {
+  const m = new Map();
+  items.forEach((x) => m.set(x.m, [...(m.get(x.m) || []), shortName(x.n)]));
+  return [...m];
+}
+
+/** 今の状況の数 */
+export function tally(items) {
+  const t = { all: items.length, 0: 0, 1: 0, 2: 0, 3: 0, '-': 0 };
+  items.forEach((x) => (t[x.c] += 1));
+  t.short = t[1] + t[2];
+  return t;
+}
+
+const parts = (t) => [t[1] && `限定出荷${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
+
+/** ページ作成時に出す文章と題名。cur は loadSupply の戻り値、own はこのページの品目（一般名ページでは無し） */
+export function supplyTexts(cur, own, name) {
+  if (!cur) return null;
+  const on = jaDate(cur.date);
+  const t = tally(cur.items);
+  if (own) {
+    const st = own.c === '-' ? '状況の記入なし' : own.c === '3' ? '薬価削除の予定（販売終了へ）' : own.s;
+    const why = [own.r && `理由は「${own.r}」`, own.p && `解除の見込みは「${own.p}」`].filter(Boolean).join('、');
+    const ok = cur.items.filter((x) => x !== own && x.c === '0').length;
+    return {
+      c: own.c,
+      short: isShort(own.c),
+      tag: STATUS[own.c].name,
+      line: st,
+      text: `${name}の出荷状況は、${on}時点で「${st}」です。${isShort(own.c) && why ? `${why}とされています。` : ''}${
+        own.c !== '0' && ok ? `同じ成分では、ほかに${ok}品目が通常出荷です。` : ''
+      }`,
+    };
+  }
+  const c = t[2] ? '2' : t[1] ? '1' : '0';
+  return {
+    c,
+    short: t.short > 0,
+    tag: t.short ? `${STATUS[c].name}あり` : '',
+    line: t.short ? `${t.all}品目中${t.short}品目が供給不足（${parts(t)}）` : `供給不足の品目なし（全${t.all}品目）`,
+    text: t.short
+      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。`
+      : `${name}の出荷状況は、${on}時点で限定出荷・供給停止の品目はありません（全${t.all}品目）。`,
+  };
+}

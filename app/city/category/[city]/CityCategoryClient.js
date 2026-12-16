@@ -78,6 +78,13 @@ export default function CityCategoryClient({ ssg1, city, total, insight }) {
         insight.per && { label: `${insight.per.label}の1位`, value: insight.per.rows[0].name, note: `${n2(insight.per.rows[0].per, insight.per.digits)}${insight.per.unit}（人口1万人以上）` },
       ]
     : [];
+  // 最下位。同じ値で並んでいるときは、名前の代わりに市区町村の数を出す
+  const low = insight && insight.kpi.bottom;
+  const bottom = low && {
+    label: `最下位（${insight.year}年）`,
+    value: low.ties > 1 ? `${n2(low.ties)}市区町村` : low.name,
+    note: `${n2(low.v)}${unit1}${low.ties > 1 ? '（同じ値で並ぶ）' : ''}`,
+  };
   const jumps = insight
     ? [
         ['ranking', '順位表'],
@@ -101,7 +108,7 @@ export default function CityCategoryClient({ ssg1, city, total, insight }) {
           <Tag tone='grey'>{span1}</Tag>
         </Box>
         <LeadBox id='point' title={`${ssg1.def.tmx}年の要点`} lines={insight ? [lead[0], ...insight.lead] : lead} />
-        <KpiRow items={kpiItems} />
+        <KpiRow items={bottom ? [...kpiItems, bottom] : kpiItems} />
         {insight && <KpiRow items={kpi2} />}
         {insight && insight.scopeNote && <p className='st-source'>合計・平均・中央値などは、{insight.scopeNote}で計算しています。</p>}
         {insight && jumps.length > 1 && (

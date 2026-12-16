@@ -590,7 +590,7 @@ export function buildCityInsight(d, { pops = [], c1 = '' } = {}) {
     isPt: isDiff,
     ptLabel: pt || '値',
     totalLabel: total ? '合計' : '平均',
-    kpi: { total: total && !hasNeg ? total1 : null, mean, median, n },
+    kpi: { total: total && !hasNeg ? total1 : null, mean, median, n, bottom: top.v === bottom.v ? null : { name: byV[n - 1].full, rank: byV[n - 1].rank, v: byV[n - 1].v, ties: units.filter((r) => r.v === byV[n - 1].v).length } },
   };
 }
 const x2 = (q) => `${q >= 100 ? nf(q, 0) : q.toFixed(1)}倍`;

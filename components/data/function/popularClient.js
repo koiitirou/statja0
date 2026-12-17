@@ -16,25 +16,9 @@ const PopularClient = ({ path }) => {
       });
   }, []);
   return (
-    <>
-      {popular &&
-        popular.map((v, i) => {
-          return (
-            <Link
-              key={'n' + i}
-              href={v.p}
-              prefetch={false}
-              style={{
-                margin: '0 10px',
-                textDecoration: 'none',
-                color: 'blue',
-              }}
-            >
-              {v.t}
-            </Link>
-          );
-        })}
-    </>
+    <div className='st-chips'>
+      {popular && popular.map((v, i) => <Link key={'n' + i} href={v.p} prefetch={false}>{v.t}</Link>)}
+    </div>
   );
 };
 

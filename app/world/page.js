@@ -1,5 +1,6 @@
 import wor1 from '@/components/wor/world_ranking_ja.json';
 import wor_path from '@/components/wor/wor_path.json';
+import top from '@/components/top/world.json';
 import WorldIndexClient from './WorldIndexClient';
 
 const columns = wor1.columns;
@@ -32,6 +33,7 @@ export default function WorldPage() {
       data={data}
       cls1={cls1}
       options1={options1}
+      top={top}
     />
   );
 }

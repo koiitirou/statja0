@@ -6,6 +6,8 @@ import Link from 'next/link';
 import Breadcrumb from '@/components/Breadcrumb';
 import { Typography, Box, Grid } from '@mui/material';
 import pr2_path from '@/components/pr2_path/pr2_path.json';
+import { PrefStories } from '@/components/top/Stories';
+import top from '@/components/top/prefecture.json';
 import yasai_path from '@/components/pr2_path/yasai_path.json';
 
 const region1 = [];
@@ -66,6 +68,8 @@ export default function PrefecturePage() {
           <PopularClient path='prefecture' />
         </Box>
 
+        <PrefStories data={top} />
+
         <Box className='st-card' id='prefs'>
           <h2 className='st-h2'>都道府県一覧</h2>
           <p className='st-note'>各都道府県の人口・面積・教育・財政などの統計データをまとめたページへのリンク一覧です。</p>
@@ -86,7 +90,7 @@ export default function PrefecturePage() {
           </div>
         </Box>
 
-        <h2 className='st-h2 st-sec'>都道府県ランキングのカテゴリー一覧</h2>
+        <h2 className='st-h2 st-sec' id='cats'>都道府県ランキングのカテゴリー一覧</h2>
         <p className='st-note'>各都道府県の人口・面積・教育・財政などの統計データへのリンク一覧です。カッコ内の数字はそのカテゴリーのランキング数です。</p>
         <div className='st-cats'>
           {Object.keys(mer_refs).map((v0, i0) => {

@@ -6,25 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import CsvButtons from '@/components/CsvButtons';
+import { useNear } from './useNear';
 import Strip, { Axis, StripLegend } from './Strip';
 import { SOURCE_URL, STATUS, jaDate, jaMonth } from './data';
 import { byMaker, isShort, shortName, since, statusAt, supplyTexts } from './status';
 
 const Wait = () => <div className='sp-wait'>読み込み中…</div>;
 const ShareChart = dynamic(() => import('./ShareChart'), { ssr: false, loading: Wait });
-
-/** 画面に近づいたら true。グラフはそれまで描かない */
-function useNear() {
-  const ref = useRef(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    if (near || !ref.current) return undefined;
-    const ob = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '500px' });
-    ob.observe(ref.current);
-    return () => ob.disconnect();
-  }, [near]);
-  return [ref, near];
-}
 
 const FOLD = 10;
 const LONG = 14;

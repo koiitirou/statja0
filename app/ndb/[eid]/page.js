@@ -18,11 +18,11 @@ export async function generateMetadata({ params }) {
     if (!res1.ok) return { title: `処方薬ランキング ${eid}` };
     const ssg1 = await res1.json();
     return {
-      title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】`,
-      description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。`,
+      title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】と出荷状況`,
+      description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。出荷調整（限定出荷）・供給停止の状況も確認できます。`,
       openGraph: {
-        title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】`,
-        description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。`,
+        title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】と出荷状況`,
+        description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。出荷調整（限定出荷）・供給停止の状況も確認できます。`,
       },
       alternates: { canonical: `https://statja.com/ndb/${eid}` },
     };
@@ -51,7 +51,7 @@ export default async function NdbEidPage({ params }) {
     { value: 'rnk', label: '順位', unit: '位', rev: true },
     { value: 'sum', label: `処方数`, unit: `${ssg1.def.unt}`, rev: false },
     { value: 'dpf', label: '前年比(処方数)', unit: '%', rev: false },
-    { value: 'dp2', label: '薬価', unit: '', rev: false },
+    { value: 'dp2', label: '薬価', unit: '円', rev: false },
     { value: 'sls', label: '売上', unit: '円', rev: false },
   ];
 

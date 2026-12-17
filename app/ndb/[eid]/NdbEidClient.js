@@ -7,23 +7,18 @@ import { KpiRow, LeadBox, Tag } from '@/components/ui';
 import { ndbCategoryInsight } from '@/components/data/function/ndb_insight';
 import CsvButtons from '@/components/CsvButtons';
 import { rankingRows } from '@/components/data/function/ndb_csv';
+import DrugRank from '@/components/data/function/drug_rank';
+import ClassSupply, { useClassSupply } from '@/components/supply/ClassSupply';
+import Guard from '@/components/supply/Guard';
 import { server } from '@/components/config';
 
 const Windowed = dynamic(
   () => import('@/components/data/function/prescription_windowed'),
   { ssr: false }
 );
-const Retable = dynamic(
-  () => import('@/components/data/function/shohou_retable'),
-  { ssr: false }
-);
-const Retable2 = dynamic(
-  () => import('@/components/data/function/shohou_retable_generic'),
-  { ssr: false }
-);
-
 export default function NdbEidClient({ eid, ssg1, ssg2, kbn1, graphList, graphList2, breadcrumbItems }) {
-  const did1 = eid;
+  const gids = ssg2.tab.data.map((r) => r.dnm[1]);
+  const supply = useClassSupply(gids);
   const kbnName = kbn1[ssg1.def.kbn];
   // 見出しと要点はページ作成時に出す（表とグラフはブラウザで描く）
   const title1 = `${ssg1.def.enm}の処方薬ランキング${ssg1.def.tmn}〜${ssg1.def.tmx}【売上・処方数・薬価】 【${kbnName}】`;
@@ -57,14 +52,13 @@ export default function NdbEidClient({ eid, ssg1, ssg2, kbn1, graphList, graphLi
           ]}
         />
         <Typography variant='body2' sx={{ mt: 1.5 }}>
-          <a href='#ind'>商品名</a>別、<a href='#gen'>一般名</a>（成分）別の順位表と推移グラフがあります。売上は処方数×薬価で計算しています。出典は厚生労働省 NDBオープンデータです。
+          <a href='#ind'>商品名</a>別、<a href='#gen'>一般名</a>（成分）別の順位表と推移グラフ、<a href='#supply'>いまの出荷状況</a>があります。売上は処方数×薬価で計算しています。出典は厚生労働省 NDBオープンデータです。
         </Typography>
-        <Box className='st-card'>
-          <Retable did1={did1} ssg1={ssg1} ssg2={ssg2} kbn1={kbn1} graphList={graphList} noHead />
-        </Box>
-        <Box className='st-card'>
-          <Retable2 did1={did1} ssg1={ssg2} kbn1={kbn1} graphList={graphList2} />
-        </Box>
+        <Guard>
+          <ClassSupply data={supply} name={`${ssg1.def.enm}（${kbnName}）`} total={gids.length} />
+        </Guard>
+        <DrugRank eid={eid} initial={ssg1} kind='ind' kbnName={kbnName} graphList={graphList} supply={supply} />
+        <DrugRank eid={eid} initial={ssg2} kind='gen' kbnName={kbnName} graphList={graphList2} supply={supply} />
       </Box>
     </Layout>
   );

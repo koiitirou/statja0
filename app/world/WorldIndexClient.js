@@ -6,9 +6,10 @@ import Windowed from '@/components/data/function/world_windowed';
 import Retable from '@/components/data/function/world_retable_top';
 import Link from 'next/link';
 import PopularClient from '@/components/data/function/popularClient.js';
+import { WorldStories } from '@/components/top/Stories';
 import Breadcrumb from '@/components/Breadcrumb';
 
-export default function WorldIndexClient({ columns, data, cls1, options1 }) {
+export default function WorldIndexClient({ columns, data, cls1, options1, top }) {
   // sortType functions must be set in client component (can't serialize functions across server/client boundary)
   function stringSort(rowA, rowB, id, desc) {
     let a = String(rowA.values[id][0]);
@@ -44,6 +45,7 @@ export default function WorldIndexClient({ columns, data, cls1, options1 }) {
           <h2 className='st-h2'>よく見られているページ</h2>
           <PopularClient path='world' />
         </Box>
+        <WorldStories data={top} />
         <Box className='st-card st-legacy'>
           <Retable columns={columns} data={data} cls1={cls1} options1={options1} />
         </Box>

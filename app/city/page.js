@@ -2,6 +2,8 @@ import { Layout } from '@/components/layout';
 import React from 'react';
 import Cit_windowed from '@/components/data/function/cit_windowed';
 import { Typography, Box, Grid } from '@mui/material';
+import { CityStories } from '@/components/top/Stories';
+import top from '@/components/top/city.json';
 import cit_path from '@/components/cit_path/cit_path.json';
 import Link from 'next/link';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -22,7 +24,8 @@ export default function CityPage() {
         <Box className='st-card'>
           <Cit_windowed />
         </Box>
-        <h2 className='st-h2 st-sec'>市区町村ランキングのカテゴリー一覧</h2>
+        <CityStories data={top} />
+        <h2 className='st-h2 st-sec' id='cats'>市区町村ランキングのカテゴリー一覧</h2>
         <p className='st-note'>各市区町村の人口・面積・教育・財政などの統計データへのリンク一覧です。カッコ内の数字はそのカテゴリーのランキング数です。</p>
         <div className='st-cats'>
           {Object.keys(cit_path.refs).map((v0, i0) => {

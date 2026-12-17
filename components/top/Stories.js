@@ -1,0 +1,198 @@
+'use client';
+// 地域のトップページの読みものと図。文の中の言葉と、図の見出し・県名・国名が、そのランキングやページへのリンクになっている。
+// 中身は data-pipeline/top/build.py が作る（components/top/*.json）。
+import { useState } from 'react';
+import Link from 'next/link';
+
+const Go = ({ h, children, className }) => <Link href={h} prefetch={false} className={className}>{children}</Link>;
+
+/** 文。リンクにする言葉は { t, h } */
+const Text = ({ p }) => <p className='tp-text'>{p.map((s, i) => (s.h ? <Go key={i} h={s.h}>{s.t}</Go> : <span key={i}>{s.t}</span>))}</p>;
+
+const Jump = ({ items }) => (
+  <nav className='st-chips tp-jump' aria-label='このページの中'>
+    {items.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}
+  </nav>
+);
+
+const Theme = ({ t, children }) => (
+  <section className='st-card tp-theme' id={t.id}>
+    <p className='tp-tab'>{t.tab}</p>
+    <h2 className='st-h2'>{t.q}</h2>
+    <Text p={t.p} />
+    {children}
+    {t.note && <p className='st-note'>{t.note}</p>}
+  </section>
+);
+
+// ------------------------------------------------------------ 都道府県
+// 四角で並べた日本地図の置き場所 [列, 行, 幅]
+const TILE = {
+  s01: [11, 1, 2], s02: [11, 2, 2], s05: [11, 3], s03: [12, 3], s06: [11, 4], s04: [12, 4],
+  s17: [7, 5], s16: [8, 5], s15: [9, 5, 2], s07: [11, 5, 2],
+  s35: [2, 6], s32: [3, 6], s31: [4, 6], s28: [5, 6], s26: [6, 6], s18: [7, 6], s21: [8, 6], s20: [9, 6], s10: [10, 6], s09: [11, 6], s08: [12, 6],
+  s34: [3, 7], s33: [4, 7], s27: [5, 7], s29: [6, 7], s25: [7, 7], s23: [8, 7], s19: [9, 7], s11: [10, 7], s13: [11, 7], s12: [12, 7],
+  s41: [1, 8], s40: [2, 8], s44: [3, 8], s30: [5, 8, 2], s24: [7, 8], s22: [8, 8, 2], s14: [10, 8, 2],
+  s42: [1, 9], s43: [2, 9], s45: [3, 9], s38: [5, 9], s37: [6, 9],
+  s46: [2, 10, 2], s39: [5, 10], s36: [6, 10], s47: [1, 11],
+};
+
+/** 47都道府県を点で並べた帯。点を押すと、その県を選ぶ */
+function Strip({ row, prefs, sel, pick }) {
+  const [hov, setHov] = useState(null);
+  const has = row.v.map((v, i) => [v, i]).filter(([v]) => v !== null);
+  const [min, max] = [Math.min(...has.map(([v]) => v)), Math.max(...has.map(([v]) => v))];
+  const x = (v) => 2 + ((v - min) / (max - min || 1)) * 96;
+  const lo = row.v.indexOf(min);
+  const hi = row.v.indexOf(max);
+  const at = (e) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - b.left) / b.width) * 100;
+    return has.reduce((a, c) => (Math.abs(x(c[0]) - px) < Math.abs(x(a[0]) - px) ? c : a))[1];
+  };
+  const now = hov ?? sel;
+  const v = row.v[now];
+  return (
+    <div className='tp-row'>
+      <p className='tp-row-h'><Go h={row.h}>{row.n}</Go><small>{row.y}年</small></p>
+      <div className='tp-strip' onClick={(e) => pick(at(e))} onPointerMove={(e) => e.pointerType === 'mouse' && setHov(at(e))} onPointerLeave={() => setHov(null)}>
+        <svg viewBox='0 0 100 20' preserveAspectRatio='none' aria-hidden='true'>
+          <path d='M0 10H100' className='axis' />
+          <path d={has.map(([a]) => `M${x(a).toFixed(1)} 10h.01`).join('')} className='dots' />
+        </svg>
+        {v !== null && <i style={{ left: `${x(v)}%` }} />}
+      </div>
+      <div className='tp-ends'>
+        <span><Go h={`/prefecture/info/${prefs[lo].k}/category`}>{prefs[lo].s}</Go> {row.t[lo]}</span>
+        <span><Go h={`/prefecture/info/${prefs[hi].k}/category`}>{prefs[hi].s}</Go> {row.t[hi]}</span>
+      </div>
+      <p className='tp-me'><b>{prefs[now].n}</b> {v === null ? 'データなし' : `${row.t[now]}（${1 + has.filter(([a]) => a > v).length}位）`}</p>
+    </div>
+  );
+}
+
+function Since({ s }) {
+  const ys = s.s.map((a) => a[0]);
+  const top = Math.max(...s.s.map((a) => a[1]));
+  const [y0, y1] = [ys[0], ys[ys.length - 1]];
+  const d = s.s.map(([y, v], i) => `${i ? 'L' : 'M'}${(((y - y0) / (y1 - y0)) * 100).toFixed(1)} ${(34 - (v / top) * 32).toFixed(1)}`).join('');
+  return (
+    <Go h={s.h} className='tp-since'>
+      <b>{s.n}</b>
+      <svg viewBox='0 0 100 36' preserveAspectRatio='none' aria-hidden='true'>
+        <path d={`${d}L100 35L0 35Z`} className='area' />
+        <path d={d} className='line' />
+      </svg>
+      <span><small>{y0}年</small>{s.a}</span>
+      <span><small>{y1}年</small>{s.b}</span>
+    </Go>
+  );
+}
+
+export function PrefStories({ data }) {
+  const { prefs, themes, since } = data;
+  const [sel, setSel] = useState(prefs.findIndex((p) => p.k === 's13'));
+  const first = themes.map((t) => [t.id, t.tab]);
+  return (
+    <>
+      <Jump items={[['no1', '県の日本一'], ...first, ['since', '昔と今'], ['prefs', '都道府県一覧'], ['cats', 'カテゴリー']]} />
+      <section className='st-card' id='no1'>
+        <h2 className='st-h2'>県を押すと、全国上位の項目がわかる</h2>
+        <div className='tp-no1'>
+          <div className='tp-map' role='group' aria-label='都道府県を選ぶ'>
+            {prefs.map((p, i) => {
+              const [c, r, w = 1] = TILE[p.k];
+              return <button key={p.k} type='button' aria-pressed={i === sel} aria-label={p.n} style={{ gridColumn: `${c} / span ${w}`, gridRow: r }} onClick={() => setSel(i)}>{p.s}</button>;
+            })}
+          </div>
+          <div>
+            {prefs.map((p, i) => (
+              <div key={p.k} hidden={i !== sel}>
+                <h3 className='tp-pref'><Go h={`/prefecture/info/${p.k}/category`}>{p.n}</Go></h3>
+                <ul className='tp-best'>
+                  {p.best.map((b) => (
+                    <li key={b.h}><span className={b.r === 1 ? 'on' : undefined}>{b.r}位</span><Go h={b.h}>{b.n}</Go><small>{b.t}</small></li>
+                  ))}
+                </ul>
+                <p className='st-note'><Go h={`/prefecture/info/${p.k}/category`}>{p.n}の順位をすべて見る →</Go></p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className='st-note'>順位は、値の大きいほうから数えています。選んだ県は、下の図でも赤い点で出ます。</p>
+      </section>
+      {themes.map((t) => (
+        <Theme key={t.id} t={t}>
+          <div className='tp-rows'>{t.rows.map((r) => <Strip key={r.h} row={r} prefs={prefs} sel={sel} pick={setSel} />)}</div>
+        </Theme>
+      ))}
+      <section className='st-card' id='since'>
+        <h2 className='st-h2'>全国の数字は、こう変わった</h2>
+        <div className='tp-sinces'>{since.map((s) => <Since key={s.h} s={s} />)}</div>
+      </section>
+    </>
+  );
+}
+
+// ------------------------------------------------------------ 市区町村
+export function CityStories({ data }) {
+  return (
+    <>
+      <Jump items={[...data.themes.map((t) => [t.id, t.tab]), ['cats', 'カテゴリー']]} />
+      {data.themes.map((t) => (
+        <Theme key={t.id} t={t}>
+          <div className='tp-rows'>
+            {t.bars.map((b) => (
+              <div key={b.h} className='tp-row'>
+                <p className='tp-row-h'><Go h={b.h}>{b.n}</Go><small>{b.y}年</small></p>
+                <ol className='tp-bars'>
+                  {b.rows.map((r) => (
+                    <li key={r.h}><Go h={r.h}>{r.n}</Go><span>{r.t}</span><i style={{ width: `${(r.v / b.rows[0].v) * 100}%` }} /></li>
+                  ))}
+                </ol>
+                <p className='tp-me'>まん中の市区町村は <b>{b.mid.t}</b></p>
+              </div>
+            ))}
+          </div>
+        </Theme>
+      ))}
+      <p className='st-note'>この読みものは、人口1万人以上の市区町村（政令指定都市は市と区の両方）どうしで比べています。すべての市区町村の順位は、リンク先のランキングで見られます。</p>
+    </>
+  );
+}
+
+// ------------------------------------------------------------ 世界
+export function WorldStories({ data }) {
+  const [sel, setSel] = useState(0);
+  const { show, themes } = data;
+  return (
+    <>
+      <Jump items={themes.map((t) => [t.id, t.tab])} />
+      <div className='st-card tp-pick'>
+        <p>図で赤く出す国を選ぶ</p>
+        <div className='st-chips'>{show.map((c, i) => <button key={c.k} type='button' className={i === sel ? 'on' : undefined} aria-pressed={i === sel} onClick={() => setSel(i)}>{c.n}</button>)}</div>
+      </div>
+      {themes.map((t) => (
+        <Theme key={t.id} t={t}>
+          <div className='tp-rows'>
+            {t.rows.map((r) => (
+              <div key={r.h} className='tp-row'>
+                <p className='tp-row-h'><Go h={r.h}>{r.n}</Go><small>{r.y}年</small></p>
+                <div className='tp-strip rank'>
+                  <svg viewBox='0 0 100 20' preserveAspectRatio='none' aria-hidden='true'>
+                    <path d='M0 10H100' className='axis' />
+                    <path d={r.r.filter((a) => a).map((a) => `M${(98 - ((a - 1) / (r.all - 1)) * 96).toFixed(1)} 10h.01`).join('')} className='dots' />
+                  </svg>
+                  {r.r[sel] && <i style={{ left: `${98 - ((r.r[sel] - 1) / (r.all - 1)) * 96}%` }} />}
+                </div>
+                <div className='tp-ends'><span>{r.all}位</span><span>1位 <Go h={r.top[1]}>{r.top[0]}</Go> {r.top[2]}</span></div>
+                <p className='tp-me'><Go h={`/country/${show[sel].k}`}>{show[sel].n}</Go> {r.r[sel] ? <><b>{r.r[sel]}位</b>（{r.t[sel]}）</> : 'データなし'}</p>
+              </div>
+            ))}
+          </div>
+        </Theme>
+      ))}
+      <p className='st-note'>順位は、値の大きいほうから数えています。薄い点は、{show.map((c) => c.n).join('・')}の8か国です。</p>
+    </>
+  );
+}

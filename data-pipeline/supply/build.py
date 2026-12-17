@@ -1,6 +1,6 @@
 """raw/*.xlsx（日ごとの供給状況）から、サイトが読む JSON を out/supply/ に作る。
 
-now.json          更新した時刻、最新の数字、1か月前・半年前・1年前の数字、処方数でみた影響、改善・悪化した成分の上位、成分の一覧、直近3回の変化
+now.json          更新した時刻、最新の数字、1週間前〜最初の記録の数字（marks）、処方数でみた影響、改善・悪化した成分の上位、成分の一覧、直近3回の変化
 moved.json        改善・悪化した成分の全件（/supply/better と /supply/worse がブラウザで読む）
 log.json          記録ごとの変化。直近20回まで（/supply/changes がブラウザで読む）
 days.json         記録のある日の一覧（成分ファイルを毎日書き換えずに済むよう、ブラウザはこちらの日付を使う）
@@ -221,13 +221,14 @@ def main():
                 o[link[yj]][1] += q if short(v[0]) else 0
         return {g: round(b) if 0.9 <= a / ings[g]['q'] <= 1.1 else None for g, (a, b) in o.items() if ings[g]['q']}
 
-    # 1か月前・半年前・1年前に一番近い記録と比べる（上の better と worse は前の版の画面のため）
+    # 1週間前・1か月前・3か月前・半年前・1年前に一番近い記録と、最初の記録と比べる（上の better と worse は前の版の画面のため）
     to_d = lambda d: date(2000 + int(d[:2]), int(d[2:4]), int(d[4:]))
     near = []
-    for back in (30, 182, 365):
+    for back in (7, 30, 91, 182, 365):
         d = min(days[:-1], key=lambda x: abs((to_d(last) - to_d(x)).days - back))
         if d not in near:
             near.append(d)
+    near = sorted({*near, first}, reverse=True)
     vb = volume(last)
     diff = lambda r: rate(r['b']) - rate(r['a'])
     full = []

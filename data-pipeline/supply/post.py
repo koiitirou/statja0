@@ -2,8 +2,9 @@
 
 python post.py <出力フォルダ> [日数]   手元の記録から、直近の日数分の見本を作る
 
-文章は新着（前の記録からの変化）、画像は新着の一覧と処方数でみた影響の大きい成分。
-変化が無かった日は、影響の大きい成分から1つを選んで推移を紹介する。
+文章は新着（前の記録からの変化）。画像はスマホ向けの縦長（3:4）を2枚：1枚目は新着の一覧、2枚目は全体の品目数と影響の大きい薬。
+変化が無かった日は、影響の大きい薬から1つを選んで、1枚目でその推移を紹介する。
+2枚にしているのは、4枚だと X の一覧で上下が切り取られやすいため。
 書くのは厚生労働省の一覧にある事実だけ。買いだめや代わりの薬には触れない。
 """
 import json
@@ -97,7 +98,7 @@ def news(a, b, prod):
         """商品名なら成分名を、成分名の品目なら知られた商品名を添える。止まっていない商品と取り違えないよう「同成分」と書く"""
         ing = yen(b[g['yj'][0]][7])
         if not generic(g['names'][0], ing):
-            return f'成分：{ing}' if len(ing) <= 20 else ''
+            return f'一般名：{ing}' if len(ing) <= 20 else ''
         x = brands.find(g['yj'][0])
         return f'{x}と同成分' if x else ''
 
@@ -108,16 +109,17 @@ def news(a, b, prod):
     return res
 
 
-HEAD = {'stop': '供給停止', 'limit': '限定出荷', 'back': '通常出荷に改善'}
+HEAD = {'stop': '供給停止', 'limit': '限定出荷', 'back': '出荷改善'}
+LABEL = {**HEAD, 'limit': '限定出荷（出荷調整）'}  # 画像の見出し
 MARK = {'stop': '🔴', 'limit': '🟡', 'back': '🟢'}
-TITLE, TAG = '【医薬品の供給不足】', '#薬不足'
+TITLE, TAG = '【薬の限定出荷・出荷調整】', '#薬不足'
 
 
 def news_text(now, before, chg):
     """280 に収まるだけ、成分名・商品名の添え書きと品名を入れる"""
     total = lambda t: t[1] + t[2]
     d = total(now) - total(before)
-    top = f"{TITLE}{md(now[0])}\n全{nf(total(now))}品目（前回比{'±0' if d == 0 else f'{d:+d}'.replace('-', '−')}）"
+    top = f"{TITLE}{md(now[0])}\n供給不足{nf(total(now))}品目（前回比{'±0' if d == 0 else f'{d:+d}'.replace('-', '−')}）"
     kinds = [k for k in HEAD if chg[k]]
     show, noted, tag = {k: 1 for k in kinds}, set(), []
 
@@ -166,7 +168,7 @@ def news_text(now, before, chg):
 
 
 # ---- 画像 ----
-W, H = 1600, 900
+W, H = 1200, 1600  # 3:4。スマホの一覧に2枚並べても切り取られにくい
 
 
 @lru_cache(None)
@@ -177,7 +179,7 @@ def font(size, bold=False):
     return f
 
 
-def put(d, xy, s, size, width, bold=False, low=22):
+def put(d, xy, s, size, width, bold=False, low=30, fill=INK):
     """幅に収まるまで字を小さくして書く。それでも長ければ末尾を省く"""
     z = size
     while z > low and d.textlength(s, font=font(z, bold)) > width:
@@ -187,68 +189,104 @@ def put(d, xy, s, size, width, bold=False, low=22):
         while d.textlength(s + '…', font=f) > width:
             s = s[:-1]
         s += '…'
-    d.text((xy[0], xy[1] + (size - z) * 0.8), s, font=f, fill=INK)
+    d.text((xy[0], xy[1] + (size - z) * 0.8), s, font=f, fill=fill)
 
 
 def frame(title, sub):
-    im = Image.new('RGB', (W, H), BG)
+    im = Image.new('RGB', (W, H), '#ffffff')
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, W, 10), fill=BLUE)
-    put(d, (56, 40), title, 50, 1040, True, 34)
-    d.text((W - 56, 62), sub, font=font(30), fill=SUB, anchor='ra')
-    d.text((56, H - 50), '出典：厚生労働省「医療用医薬品供給状況」「NDBオープンデータ」を加工', font=font(23), fill=SUB)
-    d.text((W - 56, H - 56), '統計リアル  statja.com', font=font(28, True), fill=BLUE, anchor='ra')
+    d.rectangle((0, 0, W, 216), fill=BLUE)
+    put(d, (56, 34), title, 76, W - 112, True, 44, '#ffffff')
+    put(d, (56, 144), sub, 38, W - 112, fill='#e3e8fb')
+    d.rectangle((0, H - 112, W, H), fill=BG)
+    d.text((56, H - 94), '出典：厚生労働省「医療用医薬品供給状況」', font=font(27), fill=SUB)
+    d.text((56, H - 56), '「NDBオープンデータ」を加工', font=font(27), fill=SUB)
+    d.text((W - 56, H - 82), '統計リアル statja.com', font=font(38, True), fill=BLUE, anchor='ra')
     return im, d
 
 
-def card(d, box):
-    d.rounded_rectangle(box, 18, fill='#ffffff', outline=LINE, width=2)
+jd = lambda s: f'{int(s[:4])}年{int(s[5:7])}月{int(s[8:])}日'
+COLOR = {'stop': RED, 'limit': AMBER, 'back': GREEN}
 
 
-def news_image(now, before, chg, impact, path):
-    im, d = frame(f"薬の供給  {int(now[0][:4])}年{int(now[0][5:7])}月{int(now[0][8:])}日", f'{md(before[0])}の記録からの変化')
-    # 左：新着
-    card(d, (40, 130, 860, 820))
-    y, color = 154, {'stop': RED, 'limit': AMBER, 'back': GREEN}
+def news_image(now, before, chg, path):
+    """1枚目：前の記録から変わった品目"""
+    im, d = frame('薬の出荷状況  今回の変化', f'{jd(now[0])}（{md(before[0])}の記録と比較）')
     kinds = [k for k in HEAD if chg[k]]
-    room = {1: 12, 2: 10, 3: 9}[len(kinds)]  # 全体で入る品名の行数
-    show = {k: 0 for k in kinds}
-    while room and any(show[k] < len(chg[k]) for k in kinds):
+    high = lambda r: 102 if r['note'] else 66
+    show, left = {k: 0 for k in kinds}, H - 112 - 250 - len(kinds) * 118
+    more = True
+    while more:  # 見出しごとに1つずつ、入るだけ足す
+        more = False
         for k in kinds:
-            if room and show[k] < len(chg[k]):
+            if show[k] < len(chg[k]) and high(chg[k][show[k]]) <= left:
+                left -= high(chg[k][show[k]])
                 show[k] += 1
-                room -= 1
+                more = True
+    y = 250
     for k in kinds:
         n = sum(r['n'] for r in chg[k])
-        d.rectangle((66, y + 8, 76, y + 44), fill=color[k])
-        d.text((94, y), HEAD[k], font=font(34, True), fill=INK)
-        d.text((834, y), f'{n}品目', font=font(34, True), fill=color[k], anchor='ra')
-        y += 54
+        d.rounded_rectangle((40, y, W - 40, y + 76), 14, fill=COLOR[k])
+        d.text((64, y + 38), LABEL[k], font=font(46, True), fill='#ffffff', anchor='lm')
+        d.text((W - 64, y + 38), f'{n}品目', font=font(46, True), fill='#ffffff', anchor='rm')
+        y += 88
         rest = n - sum(r['n'] for r in chg[k][:show[k]])
         for i, r in enumerate(chg[k][:show[k]]):
             tail = f'ほか{rest}品目' if rest and i == show[k] - 1 else ''
-            w = 740 - (d.textlength(tail, font=font(26)) + 16 if tail else 0)
-            put(d, (94, y), r['name'], 30, w)
-            x = 94 + d.textlength(r['name'], font=font(30)) + 14
-            if r['note'] and x + d.textlength(r['note'], font=font(22)) <= 94 + w:
-                d.text((x, y + 9), r['note'], font=font(22), fill=SUB)
+            put(d, (64, y), r['name'], 44, W - 128 - (d.textlength(tail, font=font(34)) + 24 if tail else 0))
             if tail:
-                d.text((834, y + 4), tail, font=font(26), fill=SUB, anchor='ra')
-            y += 46
-        y += 18
-    # 右：影響の大きい成分
-    card(d, (884, 130, 1560, 820))
-    d.text((912, 154), '影響の大きい成分', font=font(34, True), fill=INK)
-    d.text((912, 204), '処方数のうち供給不足の品目の割合（影響する量の多い順）', font=font(23), fill=SUB)
-    y = 258
+                d.text((W - 64, y + 10), tail, font=font(34), fill=SUB, anchor='ra')
+            if r['note']:
+                put(d, (64, y + 56), r['note'], 31, W - 128, low=24, fill=SUB)
+            y += high(r)
+        y += 30
+    im.save(path, quality=90)
+
+
+def total_image(trend, marks, impact, path):
+    """2枚目：全体の品目数の推移と、影響の大きい薬"""
+    now, total = trend[-1], lambda t: t[1] + t[2]
+    im, d = frame('限定出荷・供給停止の全体', f'{jd(now[0])}時点  全{nf(now[4])}品目のうち{nf(total(now))}品目')
+    # 1か月前に一番近い記録
+    o = lambda t: date.fromisoformat(t).toordinal()
+    old = min(marks, key=lambda x: abs(o(now[0]) - o(x['from']) - 30))
+    for x, name, i, c in ((40, '限定出荷（出荷調整）', 1, AMBER), (612, '供給停止', 2, RED)):
+        d.rounded_rectangle((x, 246, x + 548, 486), 18, fill=BG)
+        d.text((x + 30, 264), name, font=font(40, True), fill=c)
+        d.text((x + 30, 312), nf(now[i]), font=font(96, True), fill=INK)
+        d.text((x + 42 + d.textlength(nf(now[i]), font=font(96, True)), 370), '品目', font=font(38), fill=SUB)
+        v = now[i] - old['v'][i - 1]
+        d.text((x + 30, 432), f"{md(old['from'])}より{'±0' if v == 0 else f'{v:+,}'.replace('-', '−')}", font=font(34), fill=SUB)
+    # 推移
+    a = trend[0]
+    d.text((56, 520), f'{int(a[0][:4])}年{int(a[0][5:7])}月からの推移', font=font(42, True), fill=INK)
+    x0, x1, y0, y1 = 140, 1000, 900, 610
+    X = lambda t: x0 + (o(t) - o(a[0])) / (o(now[0]) - o(a[0])) * (x1 - x0)
+    top = -(-max(max(t[1], t[2]) for t in trend) // 1000) * 1000
+    Y = lambda v: y0 - v / top * (y0 - y1)
+    for v in range(0, top + 1, 1000):
+        d.line((x0, Y(v), x1, Y(v)), fill=LINE, width=2)
+        d.text((x0 - 14, Y(v)), nf(v), font=font(30), fill=SUB, anchor='rm')
+    for yy in range(int(a[0][:4]) + 1, int(now[0][:4]) + 1):
+        d.text((X(f'{yy}-01-01'), y0 + 14), f'{yy}年', font=font(30), fill=SUB, anchor='ma')
+    for i, c, name in ((1, AMBER, '限定出荷'), (2, RED, '供給停止')):
+        pts = [(X(t[0]), Y(t[i])) for t in trend]
+        d.line(pts, fill=c, width=7, joint='curve')
+        d.ellipse((pts[-1][0] - 10, pts[-1][1] - 10, pts[-1][0] + 10, pts[-1][1] + 10), fill=c)
+        d.text((x1 + 22, pts[-1][1]), name, font=font(34, True), fill=INK, anchor='lm')
+    # 影響の大きい薬
+    d.text((56, 980), '影響する量の多い薬', font=font(42, True), fill=INK)
+    d.text((56, 1036), 'いま供給不足の品目の、1年間の処方量（年換算）と割合', font=font(31), fill=SUB)
+    y = 1092
     for r in impact[:5]:
-        put(d, (912, y), yen(r['n']), 30, 500)
-        d.text((1532, y - 4), f"{r['s']:.0f}%", font=font(36, True), fill=INK, anchor='ra')
-        d.rounded_rectangle((912, y + 50, 1532, y + 66), 8, fill='#e9edf3')
-        d.rounded_rectangle((912, y + 50, 912 + max(16, 620 * r['s'] / 100), y + 66), 8, fill=AMBER)
-        y += 100
-    d.text((912, 776), '供給不足＝限定出荷と供給停止。処方数は2024年度', font=font(23), fill=SUB)
-    im.save(path, quality=92)
+        q = r['q'] * r['s'] / 100
+        tail = (f'{q / 1e8:.1f}億' if q >= 1e8 else f'{nf(round(q / 1e4))}万') + f"{r['u']}/年（{r['s']:.0f}%）"
+        d.text((W - 56, y), tail, font=font(38, True), fill=INK, anchor='ra')
+        put(d, (56, y), yen(r['n']), 40, W - 136 - d.textlength(tail, font=font(38, True)))
+        d.rounded_rectangle((56, y + 54, W - 56, y + 68), 7, fill='#e9edf3')
+        d.rounded_rectangle((56, y + 54, 56 + max(14, (W - 112) * r['s'] / 100), y + 68), 7, fill=BLUE)
+        y += 78
+    im.save(path, quality=90)
 
 
 def series(folder, gid, days):
@@ -272,19 +310,23 @@ def pick_text(now, r, name, s, brand):
     a, b = s[0], s[-1]
     ym = f'{int(a[0][:4])}年{int(a[0][5:7])}月'
     x, y = b[1] - a[1], b[1] * a[2] - a[1] * b[2]  # 品目数と割合の両方が同じ向きに動いたときだけ、改善・悪化と書く
-    move = '当時より供給は改善しています。' if x < 0 and y < 0 else '当時より供給は悪化しています。' if x > 0 and y > 0 else ''
-    return (f"{TITLE}今日の成分\n{yen(name)}" + (f'（商品名：{brand}など）' if brand else '') + f"\n{yen(r['c'])}\n\n"
+    move = '当時より出荷は改善しています。' if x < 0 and y < 0 else '当時より出荷は悪化しています。' if x > 0 and y > 0 else ''
+    return (f"{TITLE}今日の薬\n{yen(name)}" + (f'（商品名：{brand}など）' if brand else '') + f"\n{yen(r['c'])}\n\n"
             f"供給不足（限定出荷・供給停止）は{b[2]}品目中{b[1]}品目（{md(now[0])}時点）。{ym}は{a[2]}品目中{a[1]}品目でした。{move}\n\n"
             f"{TAG}\nhttps://statja.com/ndb/prescription/sum_{r['id']}")
 
 
 def pick_image(now, r, name, s, path):
-    im, d = frame(yen(name), f"{int(now[0][:4])}年{int(now[0][5:7])}月{int(now[0][8:])}日時点")
-    card(d, (40, 130, 1560, 820))
+    """1枚目（変化が無かった日）：影響の大きい薬1つの推移"""
+    im, d = frame(yen(name), f'{jd(now[0])}時点の出荷状況')
     a, b = s[0], s[-1]
-    d.text((80, 156), '供給不足の品目数', font=font(32, True), fill=INK)
-    d.text((80, 204), f"{yen(r['c'])}。処方数のうち{r['s']:.0f}%が、いま供給不足の品目（処方数は2024年度）", font=font(26), fill=SUB)
-    x0, x1, y0, y1 = 130, 1400, 700, 300
+    put(d, (56, 250), yen(r['c']), 36, W - 112, fill=SUB)
+    d.text((56, 306), '供給不足の品目（限定出荷・供給停止）', font=font(42, True), fill=INK)
+    d.text((56, 366), str(b[1]), font=font(150, True), fill=AMBER)
+    d.text((76 + d.textlength(str(b[1]), font=font(150, True)), 466), f'/ {b[2]}品目中', font=font(54, True), fill=INK)
+    d.text((56, 560), f"2024年度の処方数の{r['s']:.0f}%を占めていた品目です", font=font(38), fill=INK)
+    x0, x1, y0, y1 = 130, 1010, 1330, 740
+    d.text((56, 650), '供給不足の品目数の推移', font=font(42, True), fill=INK)
     o = lambda t: date.fromisoformat(t).toordinal()
     X = lambda t: x0 + (o(t) - o(a[0])) / (o(b[0]) - o(a[0])) * (x1 - x0)
     top = max(v[1] for v in s)
@@ -293,35 +335,38 @@ def pick_image(now, r, name, s, path):
     Y = lambda v: y0 - v / top * (y0 - y1)
     for v in range(0, top + 1, step):
         d.line((x0, Y(v), x1, Y(v)), fill=LINE, width=2)
-        d.text((x0 - 16, Y(v)), str(v), font=font(26), fill=SUB, anchor='rm')
-    for yy in range(int(a[0][:4]), int(b[0][:4]) + 1):
-        for m in (1, 7):
-            t = f'{yy}-{m:02}-01'
-            if a[0] <= t <= b[0]:
-                d.text((X(t), y0 + 16), f'{yy}年{m}月', font=font(24), fill=SUB, anchor='ma')
+        d.text((x0 - 16, Y(v)), str(v), font=font(32), fill=SUB, anchor='rm')
+    for yy in range(int(a[0][:4]) + 1, int(b[0][:4]) + 1):
+        d.text((X(f'{yy}-01-01'), y0 + 16), f'{yy}年', font=font(32), fill=SUB, anchor='ma')
     pts = [(X(v[0]), Y(v[1])) for v in s]
-    d.line(pts, fill=AMBER, width=6, joint='curve')
+    d.line(pts, fill=AMBER, width=8, joint='curve')
     for p in pts:
-        d.ellipse((p[0] - 6, p[1] - 6, p[0] + 6, p[1] + 6), fill=AMBER)
-    d.text((pts[0][0] + 4, pts[0][1] - 18), f'{a[1]}品目', font=font(32, True), fill=INK, anchor='ls')
-    d.text((pts[-1][0] + 18, pts[-1][1]), f'{b[1]}品目', font=font(36, True), fill=INK, anchor='lm')
-    d.text((80, 770), '点が記録のある日です。点と点の間の動きは分かりません', font=font(23), fill=SUB)
-    im.save(path, quality=92)
+        d.ellipse((p[0] - 8, p[1] - 8, p[0] + 8, p[1] + 8), fill=AMBER)
+    d.text((pts[-1][0] + 22, pts[-1][1]), f'{b[1]}品目', font=font(44, True), fill=INK, anchor='lm')
+    d.text((56, 1410), f'{int(a[0][:4])}年{int(a[0][5:7])}月は{a[2]}品目中{a[1]}品目。点が記録のある日です', font=font(34), fill=SUB)
+    im.save(path, quality=90)
 
 
-def make(folder, a, b, prod, path, day):
-    """build.py の出力 folder と、前と今の記録から、文章を返し、画像を path に書く。変化が無ければ day で選んだ成分を紹介する"""
+def make(folder, a, b, prod, stem, day):
+    """build.py の出力 folder と、前と今の記録から、(文章, [(画像の場所, 画像の説明), …]) を返す。画像は stem_1.jpg と stem_2.jpg。変化が無ければ day で選んだ薬を紹介する"""
     load = lambda n: json.load(open(os.path.join(folder, n), encoding='utf-8'))
     now, trend, days = load('now.json'), load('trend.json')['all'], load('days.json')
     chg = news(a, b, prod)
+    p1, p2 = f'{stem}_1.jpg', f'{stem}_2.jpg'
     if any(chg.values()):
-        news_image(trend[-1], trend[-2], chg, now['impact'], path)
-        return news_text(trend[-1], trend[-2], chg)
-    rows = [r for r in now['impact'] if r['id']]
-    r = rows[day.toordinal() % len(rows)]
-    name, s = series(folder, r['id'], days)
-    pick_image(trend[-1], r, name, s, path)
-    return pick_text(trend[-1], r, name, s, Brands(b, prod).find(r['id'][:7]))
+        news_image(trend[-1], trend[-2], chg, p1)
+        text = news_text(trend[-1], trend[-2], chg)
+    else:
+        rows = [r for r in now['impact'] if r['id']]
+        r = rows[day.toordinal() % len(rows)]
+        name, s = series(folder, r['id'], days)
+        pick_image(trend[-1], r, name, s, p1)
+        text = pick_text(trend[-1], r, name, s, Brands(b, prod).find(r['id'][:7]))
+    total_image(trend, now['marks'], now['impact'], p2)
+    t = trend[-1]
+    alt = (f'{jd(t[0])}時点の限定出荷（出荷調整）は{nf(t[1])}品目、供給停止は{nf(t[2])}品目。供給不足の品目が1年間の処方数に占める割合：'
+           + '、'.join(f"{yen(r['n'])} {r['s']:.0f}%" for r in now['impact'][:5]))
+    return text, [(p1, text.split('https://')[0].strip()), (p2, alt)]
 
 
 def main():
@@ -336,9 +381,9 @@ def main():
         build.main()
         a, b = build.read_cached(use[-2]), build.read_cached(d)
         day = date.fromisoformat(build.iso(d))
-        texts = {'': make(build.OUT, a, b, prod, os.path.join(out, f'{d}.jpg'), day)}
+        texts = {'': make(build.OUT, a, b, prod, os.path.join(out, d), day)[0]}
         if d == every[-1]:  # 変化が無かった日の見本
-            texts['_none'] = make(build.OUT, b, b, prod, os.path.join(out, f'{d}_none.jpg'), day)
+            texts['_none'] = make(build.OUT, b, b, prod, os.path.join(out, f'{d}_none'), day)[0]
         for k, t in texts.items():
             open(os.path.join(out, f'{d}{k}.txt'), 'w', encoding='utf-8').write(t)
             print(f'--- {d}{k} 文字数 {weight(t)}/{LIMIT}\n{t}\n')

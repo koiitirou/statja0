@@ -19,10 +19,10 @@ const getNow = async () => {
 const nf = (n) => n.toLocaleString('ja-JP');
 
 export async function generateMetadata() {
-  const title = '薬の供給不足の推移【限定出荷・供給停止】';
+  const title = '薬の限定出荷・供給停止の一覧と推移【出荷調整・出荷改善】';
   const d = await getNow();
   const description = d
-    ? `${jaDate(d.date)}時点の限定出荷は${nf(d.now[0])}品目、供給停止は${nf(d.now[1])}品目。${jaMonth(d.first)}からの推移と、改善・悪化した薬、薬ごとの出荷状況の移り変わりが分かります。`
+    ? `${jaDate(d.date)}時点の限定出荷（出荷調整）は${nf(d.now[0])}品目、供給停止は${nf(d.now[1])}品目。${jaMonth(d.first)}からの推移と、出荷改善・悪化した薬、薬ごとの出荷状況の移り変わりが分かります。`
     : '医療用医薬品の限定出荷・供給停止の推移です。';
   return { title, description, openGraph: { title, description }, alternates: { canonical: 'https://statja.com/supply' } };
 }
@@ -35,8 +35,19 @@ export default async function SupplyPage() {
     <Layout bare>
       <div className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '薬の供給不足の推移' }]} />
-        <h1 className='st-h1'>薬の供給不足の推移【限定出荷・供給停止】</h1>
+        <h1 className='st-h1'>薬の限定出荷・供給停止の一覧と推移【供給不足・出荷調整】</h1>
         <SupplyMain initial={initial} />
+        <section className='st-card' id='words'>
+          <h2 className='st-h2'>限定出荷・出荷調整・供給停止とは</h2>
+          <dl className='sp-words'>
+            <dt>限定出荷（出荷調整）</dt>
+            <dd>すべての注文には応じられず、出荷を絞っている状態です。「出荷調整」と呼ばれることもあります。理由は、自社の事情、他社品の影響、その他に分かれます。</dd>
+            <dt>供給停止</dt>
+            <dd>供給が止まっている状態です。このページでは、限定出荷と供給停止を合わせて「供給不足」と呼びます。</dd>
+            <dt>出荷改善</dt>
+            <dd>限定出荷や供給停止だった品目が、通常出荷に戻ることです。薬ごとの比較では、供給不足の品目の割合が下がったことを指します。</dd>
+          </dl>
+        </section>
         <SupplyFoot />
       </div>
     </Layout>

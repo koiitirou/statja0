@@ -23,10 +23,14 @@ export const jaShort = (s) => {
 };
 /** 何か月前か。記録が少ない時期は、実際の間隔をそのまま出す */
 export const ago = (from, to) => {
-  const m = Math.round((Date.parse(to) - Date.parse(from)) / 864e5 / 30.4);
+  const n = (Date.parse(to) - Date.parse(from)) / 864e5;
+  if (n <= 10) return n >= 5 ? '約1週間前' : `${n}日前`;
+  const m = Math.round(n / 30.4);
   if (m >= 12) return m % 12 ? `約${Math.floor(m / 12)}年${m % 12}か月前` : `${m / 12}年前`;
-  return m === 6 ? '半年前' : m < 1 ? '1か月以内' : `${m === 1 ? '' : '約'}${m}か月前`;
+  return m === 6 ? '半年前' : `${m === 1 ? '' : '約'}${m}か月前`;
 };
+/** 期間の切り替えボタンの文字。例：1か月、8か月、1年3か月 */
+export const span = (from, to) => ago(from, to).replace(/^約|前$/g, '');
 export const isShort = (c) => c === '1' || c === '2';
 
 const nfkc = (s) => s.normalize('NFKC').replace(/\s/g, '');
@@ -125,7 +129,7 @@ export function supplyTexts(cur, own, name) {
     tag: t.short ? `${STATUS[c].name}あり` : '',
     line: t.short ? `${t.all}品目中${t.short}品目が供給不足（${parts(t)}）` : `供給不足の品目なし（全${t.all}品目）`,
     text: t.short
-      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。`
+      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。${t[1] ? '限定出荷は「出荷調整」とも呼ばれます。' : ''}`
       : `${name}の出荷状況は、${on}時点で限定出荷・供給停止の品目はありません（全${t.all}品目）。`,
   };
 }

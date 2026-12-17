@@ -16,6 +16,16 @@ export const jaMonth = (s) => {
   const [y, m] = s.split('-').map(Number);
   return `${y}年${m}月`;
 };
+/** 表の見出し用の短い日付。例：11/16（年は表の上の「◯年◯月◯日の記録と比較」で分かる） */
+export const jaShort = (s) => {
+  const [, m, d] = s.split('-').map(Number);
+  return `${m}/${d}`;
+};
+/** 何か月前か。記録が少ない時期は、実際の間隔をそのまま出す */
+export const ago = (from, to) => {
+  const m = Math.round((Date.parse(to) - Date.parse(from)) / 864e5 / 30.4);
+  return m === 6 ? '半年前' : m < 1 ? '1か月以内' : `${m === 1 ? '' : '約'}${m}か月前`;
+};
 export const isShort = (c) => c === '1' || c === '2';
 
 const nfkc = (s) => s.normalize('NFKC').replace(/\s/g, '');

@@ -209,8 +209,23 @@ def main():
     better = sorted((r for r in moved if rate(r['b']) < rate(r['a'])), key=lambda r: rate(r['b']) - rate(r['a']))[:8]
     worse = sorted((r for r in moved if rate(r['b']) > rate(r['a'])), key=lambda r: rate(r['a']) - rate(r['b']))[:8]
 
-    # 直近の変化：6日以上前で一番近い記録と比べる
+    # 1か月前・半年前に一番近い記録と比べて、改善・悪化した成分（画面はこちらを使う。上の better と worse は前の版の画面のため）
     to_d = lambda d: date(2000 + int(d[:2]), int(d[2:4]), int(d[4:]))
+    periods = []
+    for back in (30, 182):
+        d = min(days[:-1], key=lambda x: abs((to_d(last) - to_d(x)).days - back))
+        if any(x['from'] == iso(d) for x in periods):
+            continue
+        L = []
+        for r in rows:
+            a = by[d][r['g']]
+            if r['q'] >= 5e7 and r['id'] and len(a) >= 5 and r['b'][1] >= 5:
+                L.append({**r, 'a': [sum(short(c) for c in a), len(a)]})
+        diff = lambda r: rate(r['b']) - rate(r['a'])
+        periods.append({'from': iso(d), 'better': sorted((r for r in L if diff(r) < 0), key=lambda r: (diff(r), -r['q']))[:8],
+                        'worse': sorted((r for r in L if diff(r) > 0), key=lambda r: (-diff(r), -r['q']))[:8]})
+
+    # 直近の変化：6日以上前で一番近い記録と比べる
     prev = next((d for d in reversed(days[:-1]) if (to_d(last) - to_d(d)).days >= 6), days[0])
     chg = {'from': iso(prev), 'down': [], 'up': []}
     for yj, v in now.items():
@@ -230,9 +245,10 @@ def main():
     pub = lambda L: [{k: v for k, v in r.items() if k != 'g'} for r in L]
     dump(os.path.join(OUT, 'now.json'), {
         'date': iso(last), 'first': iso(first), 'now': trend[-1][1:], 'was': trend[0][1:], 'panel': panel,
-        'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg})
+        'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg,
+        'moved': [{'from': x['from'], 'better': pub(x['better']), 'worse': pub(x['worse'])} for x in periods]})
     dump(os.path.join(OUT, 'days.json'), [iso(d) for d in days])
-    dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse}})
+    dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse + [r for x in periods for r in x['better'] + x['worse']]}})
 
     def runs(yj):
         """[[始まった日, 状況, 日付が確かなら1], …]。記録の間の変化は、更新した日があればその日、無ければ気づいた記録の日"""

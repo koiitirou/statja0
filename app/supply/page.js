@@ -3,7 +3,8 @@ import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox } from '@/components/ui';
 import { server } from '@/components/config';
-import { ImpactTable, LatestLists, MovedTable, TrendCard } from '@/components/supply/SupplyClient';
+import { ImpactTable, LatestLists, Moved, TrendCard } from '@/components/supply/SupplyClient';
+import { ago } from '@/components/supply/status';
 
 // 最新の数字だけをページ作成時に出す。推移と一覧はブラウザで読む。費用を抑えるため、作り直しは1日に1回まで
 export const revalidate = 86400;
@@ -32,6 +33,10 @@ export async function generateMetadata() {
 export default async function SupplyPage() {
   const d = await getNow();
   if (!d) notFound();
+  // moved の無い古いデータなら、最初の記録との比較を出す
+  const periods = d.moved?.length ? d.moved : [{ from: d.first, better: d.better, worse: d.worse }];
+  const m = periods[0];
+  const since = ago(m.from, d.date);
   const a = d.was[0] + d.was[1];
   const b = d.now[0] + d.now[1];
   const p = (b / a - 1) * 100;
@@ -45,8 +50,8 @@ export default async function SupplyPage() {
           title={`${ja(d.date)}時点の要点`}
           lines={[
             `供給不足（限定出荷と供給停止）の薬は**${nf(b)}品目**で、${jaM(d.first)}の${nf(a)}品目から${Math.abs(p).toFixed(0)}%${p < 0 ? '減りました' : '増えました'}。全体は${nf(d.now[3])}品目です。`,
-            d.better.length > 0 && `改善が大きい成分は、${names(d.better)}です。`,
-            d.worse.length > 0 && `悪化が大きい成分は、${names(d.worse)}です。`,
+            m.better.length > 0 && `${since}と比べて改善が大きい成分は、${names(m.better)}です。`,
+            m.worse.length > 0 && `${since}と比べて悪化が大きい成分は、${names(m.worse)}です。`,
           ].filter(Boolean)}
         />
         <KpiRow
@@ -58,18 +63,7 @@ export default async function SupplyPage() {
           ]}
         />
         <TrendCard panel={d.panel} first={d.first} />
-        <div className='st-two' style={{ marginTop: 16 }}>
-          <section className='st-card' id='better'>
-            <h2 className='st-h2'>改善した成分</h2>
-            <p className='sp-note'>供給不足の品目数／全品目数</p>
-            <MovedTable rows={d.better} first={d.first} />
-          </section>
-          <section className='st-card' id='worse'>
-            <h2 className='st-h2'>悪化した成分</h2>
-            <p className='sp-note'>供給不足の品目数／全品目数</p>
-            <MovedTable rows={d.worse} first={d.first} />
-          </section>
-        </div>
+        <Moved periods={periods} date={d.date} />
         <section className='st-card' id='impact'>
           <h2 className='st-h2'>処方数でみた影響の大きい成分</h2>
           <p className='sp-note'>

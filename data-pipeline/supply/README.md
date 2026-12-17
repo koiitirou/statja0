@@ -50,6 +50,14 @@ gcloud run jobs execute statja-supply --project <project> --region asia-northeas
 画面の出荷状況と推移は、ブラウザがバケットから直接読むので、アップロードだけで新しくなる。
 検索エンジン向けの文字（処方薬ページの題名・説明文・本文）は、費用を抑えるため時間では作り直さず、次のデプロイの後に新しくなる。`/supply` だけは1日に1回まで作り直す。
 
+## X の投稿の見本
+
+`post.py` が、その日の変化と影響の大きい成分から、X 用の文章と画像を作る（投稿はしない）。`Pillow` と日本語の字体（環境変数 `POST_FONT`、既定は Noto Sans JP）が要る。
+
+```bash
+python data-pipeline/supply/post.py <出力フォルダ> 5   # 直近5回分の見本
+```
+
 ## 気をつけること
 
 - 2024-04-26 のファイルには YJコードの列が無いので使わない。

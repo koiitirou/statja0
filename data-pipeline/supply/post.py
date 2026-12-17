@@ -43,6 +43,38 @@ def weight(s):
     return n
 
 
+FORMS = re.compile(r'(?:腸溶|口腔内崩壊|徐放|速崩|OD|DS|LA|CR|SR|XR|ER)*(?:錠|カプセル|細粒|顆粒|散|ドライシロップ|シロップ|内用|経口|内服|点眼|点鼻|点耳|点滴|静注|筋注|皮下注|注射|注|軟膏|クリーム|ローション|ゲル|テープ|パップ|パッチ|貼付|外用|吸入|坐剤|坐薬|注腸|配合|液|ゼリー|エアゾール|スプレー|フォーム|キット|シリンジ|バッグ|消毒|糖衣|用).*$')
+
+
+def generic(name, ing):
+    """成分名を名前にした品目か（「会社名」付きか、成分名で始まるもの）。そうでなければ独自の商品名"""
+    return '「' in name or ing[:4] in name or not ing
+
+
+class Brands:
+    """同じ成分の、独自の商品名を探す。YJコードの先頭9桁が成分・剤形・規格、8桁が成分・剤形、7桁が成分"""
+
+    def __init__(self, b, prod):
+        self.by = {}
+        for yj, v in b.items():
+            name = yen(v[1])
+            if v[0] == '-' or generic(name, yen(v[7])):
+                continue
+            q = (prod.get((build.norm(v[1]), v[3])) or (0, 0, 0))[2]
+            short = FORMS.sub('', STRENGTH.sub('', name)).strip(' -・')
+            if re.match(r'[ァ-ヴA-Za-z][^(]+$', short):  # 生食・乳糖のような一般の名前は使わない
+                for n in (9, 8, 7):
+                    g = self.by.setdefault(yj[:n], {})
+                    g[short] = g.get(short, 0) + q
+
+    def find(self, code):
+        for n in (9, 8, 7):
+            g = self.by.get(code[:n])
+            if g and len(code) >= n:
+                return max(g, key=lambda k: (g[k], k))
+        return None
+
+
 def news(a, b, prod):
     """前の記録 a から b への変化。規格違いは1つにまとめ、処方数の多い順に並べる"""
     out = {'stop': {}, 'limit': {}, 'back': {}}
@@ -59,49 +91,75 @@ def news(a, b, prod):
         g['names'].append(name)
         g['yj'].append(yj)
         g['q'] += (prod.get((build.norm(v[1]), v[3])) or (0, 0, 0))[2]
-    res = {}
+    res, brands = {}, Brands(b, prod)
+
+    def note(g):
+        """商品名なら成分名を、成分名の品目なら知られた商品名を添える。止まっていない商品と取り違えないよう「同成分」と書く"""
+        ing = yen(b[g['yj'][0]][7])
+        if not generic(g['names'][0], ing):
+            return f'成分：{ing}' if len(ing) <= 20 else ''
+        x = brands.find(g['yj'][0])
+        return f'{x}と同成分' if x else ''
+
     for k, gs in out.items():
-        rows = [{'name': g['names'][0] if len(g['names']) == 1 else f"{base}（{len(g['names'])}規格）", 'n': len(g['names']), 'q': g['q'], 'reason': g['reason']}
+        rows = [{'name': g['names'][0] if len(g['names']) == 1 else f"{base}（{len(g['names'])}規格）", 'n': len(g['names']), 'q': g['q'], 'reason': g['reason'], 'note': note(g)}
                 for (base, _), g in gs.items()]
         res[k] = sorted(rows, key=lambda r: (-r['q'], r['name']))
     return res
 
 
-HEAD = {'stop': '供給停止', 'limit': '限定出荷', 'back': '通常出荷に回復'}
+HEAD = {'stop': '供給停止', 'limit': '限定出荷', 'back': '通常出荷に改善'}
+MARK = {'stop': '🔴', 'limit': '🟡', 'back': '🟢'}
+TITLE, TAG = '【医薬品の供給不足】', '#薬不足'
 
 
 def news_text(now, before, chg):
-    """280 に収まるだけ品名を入れる"""
+    """280 に収まるだけ、成分名・商品名の添え書きと品名を入れる"""
     total = lambda t: t[1] + t[2]
     d = total(now) - total(before)
-    top = f"【薬の供給】{md(now[0])}\n供給不足 {nf(total(now))}品目（{md(before[0])}より{'±0' if d == 0 else f'{d:+d}'.replace('-', '−')}）"
-    show = {k: min(len(v), 1) for k, v in chg.items()}
+    top = f"{TITLE}{md(now[0])}\n全{nf(total(now))}品目（前回比{'±0' if d == 0 else f'{d:+d}'.replace('-', '−')}）"
+    kinds = [k for k in HEAD if chg[k]]
+    show, noted, tag = {k: 1 for k in kinds}, set(), []
 
     def body():
         parts = [top]
-        for k in HEAD:
+        for k in kinds:
             rows = chg[k]
-            if not rows:
-                continue
             n = sum(r['n'] for r in rows)
             rest = n - sum(r['n'] for r in rows[:show[k]])
-            ls = [f'▼{HEAD[k]} {n}品目'] + [f"・{r['name']}" for r in rows[:show[k]]]
+            ls = [f'{MARK[k]}{HEAD[k]} {n}品目'] + [r['name'] + (f"（{r['note']}）" if (k, i) in noted else '') for i, r in enumerate(rows[:show[k]])]
             if rest and show[k]:
                 ls[-1] += f' ほか{rest}'
             parts.append('\n'.join(ls))
-        return '\n\n'.join(parts) + f'\n\n{URL}'
+        return '\n\n'.join(parts) + '\n\n' + '\n'.join([*tag, URL])
 
-    if weight(body()) > LIMIT:
-        raise RuntimeError('文章が長すぎる')
-    # 停止 → 限定 → 回復の順に、入るだけ1つずつ足す
+    fits = lambda: weight(body()) <= LIMIT
+    for k in reversed(kinds):  # 名前が長すぎるときは、回復から順に件数だけにする
+        if not fits():
+            show[k] = 0
+
+    def annotate(k, i):
+        if chg[k][i]['note']:
+            noted.add((k, i))
+            if not fits():
+                noted.discard((k, i))
+
+    # 停止 → 限定 → 改善の順に、まず1つ目の添え書き、次にタグ、次に品名を1つずつ足す
+    for k in kinds:
+        if show[k]:
+            annotate(k, 0)
+    tag.append(TAG)
+    if not fits():
+        tag.clear()
     more = True
     while more:
         more = False
-        for k in HEAD:
-            if show[k] < len(chg[k]):
+        for k in kinds:
+            if 0 < show[k] < len(chg[k]):
                 show[k] += 1
-                if weight(body()) <= LIMIT:
+                if fits():
                     more = True
+                    annotate(k, show[k] - 1)
                 else:
                     show[k] -= 1
     return body()
@@ -171,6 +229,9 @@ def news_image(now, before, chg, impact, path):
             tail = f'ほか{rest}品目' if rest and i == show[k] - 1 else ''
             w = 740 - (d.textlength(tail, font=font(26)) + 16 if tail else 0)
             put(d, (94, y), r['name'], 30, w)
+            x = 94 + d.textlength(r['name'], font=font(30)) + 14
+            if r['note'] and x + d.textlength(r['note'], font=font(22)) <= 94 + w:
+                d.text((x, y + 9), r['note'], font=font(22), fill=SUB)
             if tail:
                 d.text((834, y + 4), tail, font=font(26), fill=SUB, anchor='ra')
             y += 46
@@ -207,13 +268,14 @@ def series(folder, gid, days):
     return j['name'], out
 
 
-def pick_text(now, r, name, s):
+def pick_text(now, r, name, s, brand):
     a, b = s[0], s[-1]
     ym = f'{int(a[0][:4])}年{int(a[0][5:7])}月'
-    return (f"【薬の供給】今日の成分\n{yen(name)}（{yen(r['c'])}）\n\n"
-            f"供給不足は{b[2]}品目中{b[1]}品目（{md(now[0])}時点）。{ym}は{a[2]}品目中{a[1]}品目でした。\n\n"
-            f"全体の供給不足は{nf(now[1] + now[2])}品目です。\n\n"
-            f"https://statja.com/ndb/prescription/sum_{r['id']}")
+    x, y = b[1] - a[1], b[1] * a[2] - a[1] * b[2]  # 品目数と割合の両方が同じ向きに動いたときだけ、改善・悪化と書く
+    move = '当時より供給は改善しています。' if x < 0 and y < 0 else '当時より供給は悪化しています。' if x > 0 and y > 0 else ''
+    return (f"{TITLE}今日の成分\n{yen(name)}" + (f'（商品名：{brand}など）' if brand else '') + f"\n{yen(r['c'])}\n\n"
+            f"供給不足（限定出荷・供給停止）は{b[2]}品目中{b[1]}品目（{md(now[0])}時点）。{ym}は{a[2]}品目中{a[1]}品目でした。{move}\n\n"
+            f"{TAG}\nhttps://statja.com/ndb/prescription/sum_{r['id']}")
 
 
 def pick_image(now, r, name, s, path):
@@ -259,7 +321,7 @@ def make(folder, a, b, prod, path, day):
     r = rows[day.toordinal() % len(rows)]
     name, s = series(folder, r['id'], days)
     pick_image(trend[-1], r, name, s, path)
-    return pick_text(trend[-1], r, name, s)
+    return pick_text(trend[-1], r, name, s, Brands(b, prod).find(r['id'][:7]))
 
 
 def main():

@@ -16,6 +16,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
 import GlobalSearch from '@/components/GlobalSearch';
+import AdSlots from '@/components/AdSlots';
 import { tokens } from '@/theme';
 
 // ナビは4グループ。並びはトップページと同じ（地域・病院＝DPC・医療＝NDB・介護）。
@@ -368,6 +369,7 @@ export function Layout({ children, bare = false, hideSearch = false, ...props })
           )}
         </Box>
         <SiteFooter />
+        <AdSlots />
       </Box>
     </div>
   );

@@ -43,7 +43,7 @@ export default function TrendChart({ data, series, unit = '', reversed = false, 
             <CartesianGrid stroke='#e9edf3' vertical={false} />
             <XAxis dataKey='year' tick={{ fontSize: 12, fill: '#5b6474' }} tickLine={false} axisLine={{ stroke: '#cfd5df' }} tickMargin={8} />
             <YAxis
-              width={48}
+              width={56}
               tick={{ fontSize: 12, fill: '#5b6474' }}
               tickLine={false}
               axisLine={false}

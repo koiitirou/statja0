@@ -2754,3 +2754,196 @@ th:not(.n) > .sp-sort {
     font-size: 12px;
   }
 }
+
+/* 処方薬ランキング（components/data/function/drug_rank.js）と、分類ごとの出荷状況（components/supply/ClassSupply.js） */
+.sp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1f2937;
+  white-space: nowrap;
+}
+.sp-badge i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.sp-gens-lead {
+  margin: 4px 0 10px;
+  line-height: 1.8;
+}
+.sp-gens {
+  display: grid;
+  gap: 10px 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-gens li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  align-items: baseline;
+  font-size: 14px;
+}
+.sp-gens .n {
+  font-size: 12.5px;
+  color: #5b6474;
+}
+.sp-gens .n b {
+  font-size: 14px;
+  color: #1f2937;
+}
+.sp-gens .bar {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+.sp-gens .bar i {
+  border-radius: 2px;
+  background: #dfe4ec;
+}
+.sp-gens-key {
+  margin: 12px 0 0;
+}
+.st-more {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 9px;
+  border: 1px solid #d5dae3;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  color: #23389c;
+  cursor: pointer;
+}
+.dr-wait {
+  min-height: 300px;
+}
+.dr-sec {
+  margin-top: 26px !important;
+}
+.dr-slide {
+  flex: 1 1 180px;
+  min-width: 160px;
+  padding: 0 12px;
+}
+.dr-gen {
+  max-width: 100%;
+}
+.dr-table th button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dr-table td small {
+  color: #5b6474;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .sp-gens {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dr-sort {
+    display: none !important;
+  }
+  .dr-scroll {
+    overflow-x: auto;
+  }
+  table.dr-table td,
+  table.dr-table th {
+    text-align: right;
+    white-space: nowrap;
+  }
+  table.dr-table .dnm,
+  table.dr-table .dng,
+  table.dr-table .sup,
+  table.dr-table .trend,
+  table.dr-table th.sum {
+    text-align: left;
+  }
+  table.dr-table td.dnm,
+  table.dr-table td.dng {
+    min-width: 11em;
+    white-space: normal;
+  }
+  table.dr-table td.sum {
+    width: 24%;
+    min-width: 170px;
+  }
+}
+/* スマホは1つの薬を数行に組み、横に動かさなくても全部の項目が見えるようにする */
+@media (max-width: 899px) {
+  .dr-table,
+  .dr-table tbody {
+    display: block;
+  }
+  .dr-table thead {
+    display: none;
+  }
+  .dr-table tbody tr {
+    display: grid;
+    grid-template-columns: 22px 30px minmax(0, 1fr) minmax(0, 1fr) minmax(92px, 1fr);
+    gap: 6px 8px;
+    align-items: center;
+    padding: 11px 6px;
+    border-bottom: 1px solid #eef0f5;
+  }
+  table.dr-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    font-size: 13px;
+  }
+  table.dr-table td.dnm {
+    grid-column: 3 / -1;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  table.dr-table td.sum {
+    grid-column: 1 / 5;
+    padding-right: 10px;
+  }
+  table.dr-table td.trend {
+    grid-column: 5;
+    min-width: 92px;
+    justify-self: end;
+  }
+  table.dr-table td:is(.dpf, .dp2, .sls, .gum, .gn2, .dng)::before {
+    content: attr(data-t);
+    display: block;
+    font-size: 11px;
+    color: #5b6474;
+  }
+  table.dr-table td.dpf {
+    grid-column: 1 / 4;
+  }
+  table.dr-table td.gn2 {
+    grid-column: 1 / 4;
+  }
+  table.dr-table td.dng {
+    grid-column: 4 / -1;
+  }
+  table.dr-table td.sup {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  table.dr-table td:is(.chk, .rnk, .dnm) {
+    order: -2;
+  }
+  table.dr-table td.sup:empty,
+  table.dr-table td.trend:empty {
+    display: none;
+  }
+}

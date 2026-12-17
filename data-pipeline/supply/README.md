@@ -6,12 +6,14 @@
 
 ## 毎日の自動更新
 
-Cloud Run ジョブ `statja-supply`（東京）が平日21:17（日本時間、Cloud Scheduler）に `job.py` を動かす。サイトのデプロイは要らない。
+Cloud Run ジョブ `statja-supply`（東京）が平日の17:00〜翌1:45（日本時間）に15分おきに `job.py` を動かす（Cloud Scheduler は `statja-supply-daily` が17〜23時台、`statja-supply-night` が翌0〜1時台）。厚労省の掲載は夕方から深夜まで幅がある。サイトのデプロイは要らない。
 
 - 新しい Excel があれば非公開のバケット（`raw/`）に貯め、変換して、中身が変わった成分だけを公開側の `supply/` に上げる。新しいものが無ければ何もしない。
 - 品目数が5%、供給不足の品目数が30%を超えて変わった、成分ページへの対応が85%未満、14日間新しい Excel が無い、などのときは**公開側を書き換えずに止まり**、メールが届く。
 - 本当に大きく変わっただけなら、下の手順で手元から確かめてアップロードする。
 - `SHARED_DAYS=1` で、記録日が増えただけの成分ファイルを上げなくなる。本番の画面が `days.json` を読む版になってから 1 にする。
+- `POST=draft` で、新しい記録ごとに X 用の文章と画像を作り、Buffer の `@statja10` の**下書き**に入れる（X には出ない）。その夜に新しい記録が無ければ、最後の回が「今日の成分」を1つ入れる。鍵は Secret Manager の `BUFFER_API_KEY`。
+  - 画像は公開側の `supply/post/`、作った記録は非公開のバケットの `post/` に残る。同じ名前の記録があるものは作らない。作り直すときは、Buffer に同じものが無いことを確かめてから、その記録を消す。
 - ジョブ専用のアカウントが書けるのは、公開バケットの `supply/` と非公開のバケットだけ。
 
 プログラムを直したとき（`<...>` は環境に合わせる）：
@@ -52,7 +54,7 @@ gcloud run jobs execute statja-supply --project <project> --region asia-northeas
 
 ## X の投稿の見本
 
-`post.py` が、その日の変化と影響の大きい成分から、X 用の文章と画像を作る（投稿はしない）。`Pillow` と日本語の字体（環境変数 `POST_FONT`、既定は Noto Sans JP）が要る。
+`post.py` を手元で動かすと、その日の変化と影響の大きい成分から、X 用の文章と画像の見本を作る（どこにも送らない）。`Pillow` と日本語の字体（環境変数 `POST_FONT`、既定は Noto Sans JP）が要る。
 
 ```bash
 python data-pipeline/supply/post.py <出力フォルダ> 5   # 直近5回分の見本

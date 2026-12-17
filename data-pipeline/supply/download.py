@@ -17,8 +17,15 @@ CDX = ('https://web.archive.org/cdx/search/cdx?url=mhlw.go.jp/content/10800000/&
        '&filter=original:.*iyakuhinkyoukyu.*xlsx&filter=statuscode:200&collapse=urlkey&fl=timestamp,original')
 
 
-def get(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=120).read()
+def get(url, tries=3):
+    """通信の一時的な失敗は、間をあけてやり直す"""
+    for i in range(tries):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=120).read()
+        except OSError:
+            if i == tries - 1:
+                raise
+            time.sleep(20)
 
 
 def save(day, url):

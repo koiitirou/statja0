@@ -12,12 +12,15 @@ import re
 import sys
 import unicodedata
 from datetime import date
+from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont
 
 import build
 
+# 太さを変えられる字体なら1つでよい。太さごとに分かれているときは POST_FONT_BOLD も指定する
 FONT = os.environ.get('POST_FONT', 'C:/Windows/Fonts/NotoSansJP-VF.ttf')
+BOLD = os.environ.get('POST_FONT_BOLD')
 URL = 'https://statja.com/supply'
 LIMIT = 280  # X の数え方で、全角は2、半角は1、リンクは長さによらず23
 INK, SUB, LINE, BG = '#111827', '#5b6474', '#dfe5ee', '#f4f6fa'
@@ -108,9 +111,11 @@ def news_text(now, before, chg):
 W, H = 1600, 900
 
 
+@lru_cache(None)
 def font(size, bold=False):
-    f = ImageFont.truetype(FONT, size)
-    f.set_variation_by_axes([700 if bold else 450])
+    f = ImageFont.truetype(BOLD if bold and BOLD else FONT, size)
+    if not BOLD:
+        f.set_variation_by_axes([700 if bold else 450])
     return f
 
 
@@ -205,8 +210,9 @@ def series(folder, gid, days):
 def pick_text(now, r, name, s):
     a, b = s[0], s[-1]
     ym = f'{int(a[0][:4])}年{int(a[0][5:7])}月'
-    return (f"【薬の供給】{md(now[0])}\n供給不足は全体で{nf(now[1] + now[2])}品目。前の記録から大きな変化はありません。\n\n"
-            f"今日の成分：{yen(name)}（{yen(r['c'])}）\n供給不足は{b[2]}品目中{b[1]}品目。{ym}は{a[2]}品目中{a[1]}品目でした。\n\n"
+    return (f"【薬の供給】今日の成分\n{yen(name)}（{yen(r['c'])}）\n\n"
+            f"供給不足は{b[2]}品目中{b[1]}品目（{md(now[0])}時点）。{ym}は{a[2]}品目中{a[1]}品目でした。\n\n"
+            f"全体の供給不足は{nf(now[1] + now[2])}品目です。\n\n"
             f"https://statja.com/ndb/prescription/sum_{r['id']}")
 
 
@@ -241,8 +247,8 @@ def pick_image(now, r, name, s, path):
     im.save(path, quality=92)
 
 
-def make(folder, a, b, prod, path):
-    """build.py の出力 folder と、前と今の記録から、文章を返し、画像を path に書く"""
+def make(folder, a, b, prod, path, day):
+    """build.py の出力 folder と、前と今の記録から、文章を返し、画像を path に書く。変化が無ければ day で選んだ成分を紹介する"""
     load = lambda n: json.load(open(os.path.join(folder, n), encoding='utf-8'))
     now, trend, days = load('now.json'), load('trend.json')['all'], load('days.json')
     chg = news(a, b, prod)
@@ -250,7 +256,7 @@ def make(folder, a, b, prod, path):
         news_image(trend[-1], trend[-2], chg, now['impact'], path)
         return news_text(trend[-1], trend[-2], chg)
     rows = [r for r in now['impact'] if r['id']]
-    r = rows[date.fromisoformat(now['date']).toordinal() % len(rows)]
+    r = rows[day.toordinal() % len(rows)]
     name, s = series(folder, r['id'], days)
     pick_image(trend[-1], r, name, s, path)
     return pick_text(trend[-1], r, name, s)
@@ -267,9 +273,10 @@ def main():
         build.recorded = lambda: use
         build.main()
         a, b = build.read_cached(use[-2]), build.read_cached(d)
-        texts = {'': make(build.OUT, a, b, prod, os.path.join(out, f'{d}.jpg'))}
+        day = date.fromisoformat(build.iso(d))
+        texts = {'': make(build.OUT, a, b, prod, os.path.join(out, f'{d}.jpg'), day)}
         if d == every[-1]:  # 変化が無かった日の見本
-            texts['_none'] = make(build.OUT, b, b, prod, os.path.join(out, f'{d}_none.jpg'))
+            texts['_none'] = make(build.OUT, b, b, prod, os.path.join(out, f'{d}_none.jpg'), day)
         for k, t in texts.items():
             open(os.path.join(out, f'{d}{k}.txt'), 'w', encoding='utf-8').write(t)
             print(f'--- {d}{k} 文字数 {weight(t)}/{LIMIT}\n{t}\n')

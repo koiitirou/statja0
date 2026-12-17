@@ -2377,6 +2377,25 @@ table.st-prank.wide:has(td.trend) th {
   margin-top: 10px;
   overflow: hidden;
 }
+.sp-tree > div {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.sp-zoom {
+  animation: sp-zoom 0.38s ease-out;
+}
+@keyframes sp-zoom {
+  from {
+    transform: translate(var(--x), var(--y)) scale(var(--sx), var(--sy));
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-zoom {
+    animation: none;
+  }
+}
 .sp-tree button {
   position: absolute;
   display: flex;

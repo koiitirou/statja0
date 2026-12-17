@@ -63,6 +63,8 @@ export default function Treemap({ rows }) {
   const [byClass, setByClass] = useState(false);
   const [cls, setCls] = useState(null);
   const [on, setOn] = useState(null);
+  const [zoom, setZoom] = useState(null);
+  const back = useRef(null);
   useEffect(() => {
     const o = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)));
     o.observe(box.current);
@@ -79,26 +81,34 @@ export default function Treemap({ rows }) {
   });
   const classes = byClass && !cls;
   const items = (classes ? [...groups.values()] : drugs).sort((a, b) => b.v - a.v);
-  const H = W < 600 ? 440 : 420;
+  const H = W && W < 600 ? 440 : 420;
   const tiles = squarify(items.slice(0, LIMIT), W, H);
   const sel = tiles.find((t) => t.key === on) || tiles[0];
   const mode = (v) => {
+    setZoom(null);
     setByClass(v);
     setCls(null);
     setOn(null);
   };
-  const open = (c) => {
+  // 押した分類の四角が広がりながら、中の薬に分かれる
+  const open = (c, t) => {
     setCls(c);
     setOn(null);
+    setZoom(t && { '--x': `${t.x}px`, '--y': `${t.y}px`, '--sx': t.w / W, '--sy': t.h / H });
   };
+  useEffect(() => {
+    if (cls) back.current?.focus({ preventScroll: true });
+  }, [cls]);
   return (
     <>
       <div className='sp-periods' role='group' aria-label='表示の単位'>
         <button type='button' aria-pressed={!byClass} onClick={() => mode(false)}>薬ごと</button>
         <button type='button' aria-pressed={byClass} onClick={() => mode(true)}>分類ごと</button>
       </div>
-      {cls && <p className='sp-hit'><button type='button' onClick={() => open(null)}>← 分類の一覧へ</button>{cls}</p>}
+      {cls && <p className='sp-hit'><button type='button' ref={back} onClick={() => open(null)}>← すべての分類</button><b>{cls}</b>{vol(groups.get(cls)?.v || 0)}錠・カプセル/年（{groups.get(cls)?.n || 0}種類）</p>}
+      {classes && <p className='sp-note'>分類を押すと、その中の薬に分かれます。</p>}
       <div className='sp-tree' ref={box} style={{ height: H }}>
+        <div key={cls || String(byClass)} className={zoom ? 'sp-zoom' : undefined} style={zoom || undefined}>
         {tiles.map((t) => {
           const [, bg, fg] = classes ? STEPS[2] : step(t.r.s);
           const size = Math.max(11, Math.min(19, Math.sqrt(t.w * t.h) / 8));
@@ -107,18 +117,19 @@ export default function Treemap({ rows }) {
             <button
               type='button'
               key={t.key}
-              aria-pressed={sel.key === t.key}
-              aria-label={`${t.name} 1年に${vol(t.v)}錠・カプセル`}
+              aria-pressed={classes ? undefined : sel.key === t.key}
+              aria-label={`${t.name} 1年に${vol(t.v)}錠・カプセル${classes ? `。押すと${t.n}種類の薬に分かれます` : ''}`}
               style={{ left: t.x, top: t.y, width: Math.max(1, t.w - 2), height: Math.max(1, t.h - 2), background: bg, color: fg, fontSize: size }}
               onMouseEnter={() => setOn(t.key)}
               onFocus={() => setOn(t.key)}
-              onClick={() => setOn(t.key)}
+              onClick={() => (classes ? open(t.key, t) : setOn(t.key))}
             >
               {text && <span style={{ WebkitLineClamp: Math.max(1, Math.floor((t.h - (t.h > 52 ? 26 : 8)) / (size * 1.3))) }}>{t.name}</span>}
               {text && t.h > 52 && <b>{vol(t.v)}</b>}
             </button>
           );
         })}
+        </div>
       </div>
       {sel && (
         <div className='sp-tree-info'>
@@ -131,7 +142,6 @@ export default function Treemap({ rows }) {
             {sel.r ? `（この薬の処方数の${sel.r.s.toFixed(0)}%）・${sel.r.b[1]}品目中${sel.r.b[0]}品目が供給不足` : `・${sel.n}種類の薬`}
           </p>
           {sel.r?.id && <Link prefetch={false} href={`/ndb/prescription/sum_${sel.r.id}#supply`}>品目ごとの出荷状況を見る →</Link>}
-          {classes && <button type='button' className='sp-more' onClick={() => open(sel.key)}>この分類の薬を図で見る</button>}
         </div>
       )}
       {!classes && (
@@ -141,7 +151,7 @@ export default function Treemap({ rows }) {
         </ul>
       )}
       <p className='sp-note'>
-        面積は「影響する量」です。いま供給不足（出荷調整・供給停止）の品目が、2024年度の1年間に処方されていた量で、実際に足りない量ではありません。錠剤・カプセルで計算できる薬の{items.length > LIMIT ? `うち、多い順に${LIMIT}${classes ? '分類' : '種類'}` : `${items.length}${classes ? '分類' : '種類'}`}を出しています。
+        面積は「影響する量」です。いま供給不足の品目（出荷調整と供給停止の合計）が、2024年度の1年間に処方されていた量で、実際に足りない量ではありません。錠剤・カプセルで計算できる薬の{items.length > LIMIT ? `うち、多い順に${LIMIT}${classes ? '分類' : '種類'}` : `${items.length}${classes ? '分類' : '種類'}`}を出しています。
       </p>
     </>
   );

@@ -102,6 +102,9 @@ export function tally(items) {
   return t;
 }
 
+// 言い分け：両方を合わせて言うときは「供給不足」、どちらか一方だけなら「出荷調整」か「供給停止」と名指しする
+const both = (t) => t[1] > 0 && t[2] > 0;
+const kind = (t) => (both(t) ? '供給不足' : t[2] ? '供給停止' : '出荷調整（限定出荷）');
 const parts = (t) => [t[1] && `出荷調整${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
 
 /** ページ作成時に出す文章と題名。cur は loadSupply の戻り値、own はこのページの品目（一般名ページでは無し） */
@@ -118,7 +121,7 @@ export function supplyTexts(cur, own, name) {
       short: isShort(own.c),
       tag: STATUS[own.c].short || STATUS[own.c].name,
       line: st,
-      text: `${name}の出荷状況は、${on}時点で「${st}」です${isShort(own.c) && own.t ? `（${own.t}）` : ''}。${isShort(own.c) && why ? `${why}とされています。` : ''}${
+      text: `${name}の出荷状況は、${on}時点で${own.c === '1' ? `出荷調整中です。厚生労働省の区分は「${st}」` : `「${st}」`}です${isShort(own.c) && own.t ? `（${own.t}）` : ''}。${isShort(own.c) && why ? `${why}とされています。` : ''}${
         own.c !== '0' && ok ? `同じ成分では、ほかに${ok}品目が通常出荷です。` : ''
       }`,
     };
@@ -127,10 +130,10 @@ export function supplyTexts(cur, own, name) {
   return {
     c,
     short: t.short > 0,
-    tag: t.short ? `${STATUS[c].short}あり` : '',
-    line: t.short ? `${t.all}品目中${t.short}品目が供給不足（${parts(t)}）` : `供給不足の品目なし（全${t.all}品目）`,
+    tag: t.short ? both(t) ? '出荷調整・供給停止あり' : `${STATUS[c].short}あり` : '',
+    line: t.short ? `${t.all}品目中${t.short}品目が${kind(t)}${both(t) ? `（${parts(t)}）` : ''}` : `供給不足の品目なし（全${t.all}品目）`,
     text: t.short
-      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。${t[1] ? '出荷調整は、厚生労働省の区分では「限定出荷」です。' : ''}`
+      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が${kind(t)}${both(t) ? `（${parts(t)}）` : ''}、${t[0]}品目が通常出荷です。`
       : `${name}の出荷状況は、${on}時点で出荷調整（限定出荷）・供給停止の品目はありません（全${t.all}品目）。`,
   };
 }

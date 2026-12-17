@@ -2845,6 +2845,36 @@ th:not(.n) > .sp-sort {
   color: inherit;
   cursor: pointer;
 }
+.dr-table th .st-sort {
+  margin-left: 2px;
+  color: #9aa3b2;
+}
+.dr-table th button:hover,
+.dr-table th button.on,
+.dr-table th button.on .st-sort {
+  color: #3451d1;
+}
+.dr-sort {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.dr-sort select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dr-sort button {
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid #d5dae3;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: #23389c;
+  cursor: pointer;
+}
 .dr-table td small {
   color: #5b6474;
   white-space: nowrap;
@@ -2853,6 +2883,8 @@ th:not(.n) > .sp-sort {
   .sp-gens {
     grid-template-columns: 1fr 1fr;
   }
+}
+@media (min-width: 700px) {
   .dr-sort {
     display: none !important;
   }
@@ -2881,69 +2913,146 @@ th:not(.n) > .sp-sort {
     min-width: 170px;
   }
 }
-/* スマホは1つの薬を数行に組み、横に動かさなくても全部の項目が見えるようにする */
-@media (max-width: 899px) {
+/* スマホも見出しのある表のまま、1つの薬を3段に詰める（横に動かさなくても全部の項目が見える） */
+@media (max-width: 699px) {
   .dr-table,
+  .dr-table thead,
   .dr-table tbody {
     display: block;
   }
-  .dr-table thead {
-    display: none;
-  }
-  .dr-table tbody tr {
+  .dr-table tr {
     display: grid;
-    grid-template-columns: 22px 30px minmax(0, 1fr) minmax(0, 1fr) minmax(92px, 1fr);
-    gap: 6px 8px;
-    align-items: center;
-    padding: 11px 6px;
-    border-bottom: 1px solid #eef0f5;
+    grid-template-columns: 26px 34px minmax(0, 1fr) 84px 62px;
+    grid-template-rows: auto auto 1fr;
+    gap: 1px 6px;
+    align-items: start;
+    padding: 7px 4px;
+    border-bottom: 1px solid #e4e8ef;
   }
-  table.dr-table tbody td {
+  .dr-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #fff;
+  }
+  .dr-table thead tr {
+    padding: 5px 4px;
+    border-bottom: 2px solid #d5dae3;
+  }
+  table.dr-table th,
+  table.dr-table td {
     display: block;
     padding: 0;
     border: 0;
     text-align: left;
     white-space: normal;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  table.dr-table th {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .dr-table th button {
+    padding: 4px 0;
+  }
+  table.dr-table :is(th:first-child, td.chk) {
+    grid-area: 1 / 1;
+  }
+  table.dr-table .rnk {
+    grid-area: 2 / 1;
+  }
+  table.dr-table th.rnk {
+    grid-area: 1 / 1 / span 3;
+  }
+  table.dr-table th.rnk .st-sort {
+    display: block;
+  }
+  table.dr-table .dnm {
+    grid-area: 1 / 2 / auto / span 2;
   }
   table.dr-table td.dnm {
-    grid-column: 3 / -1;
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 600;
   }
-  table.dr-table td.sum {
-    grid-column: 1 / 5;
-    padding-right: 10px;
+  table.dr-table .dng {
+    grid-area: 2 / 2 / auto / span 2;
   }
-  table.dr-table td.trend {
-    grid-column: 5;
-    min-width: 92px;
+  table.dr-table .gn2 {
+    grid-area: 3 / 2;
+  }
+  table.dr-table .sup {
+    grid-area: 3 / 3;
+  }
+  table.dr-table.gen .sup {
+    grid-area: 2 / 2 / span 2 / span 2;
+  }
+  table.dr-table .sum {
+    grid-area: 1 / 4;
+    text-align: right;
+  }
+  table.dr-table .dpf {
+    grid-area: 2 / 4;
+    text-align: right;
+  }
+  table.dr-table .sls {
+    grid-area: 1 / 5;
+    text-align: right;
+  }
+  table.dr-table :is(.dp2, .gum) {
+    grid-area: 2 / 5;
+    text-align: right;
+  }
+  table.dr-table .trend {
+    grid-area: 3 / 4 / auto / span 2;
     justify-self: end;
   }
-  table.dr-table td:is(.dpf, .dp2, .sls, .gum, .gn2, .dng)::before {
-    content: attr(data-t);
+  .dr-table .st-vbar {
     display: block;
-    font-size: 11px;
-    color: #5b6474;
   }
-  table.dr-table td.dpf {
-    grid-column: 1 / 4;
+  .dr-table .st-vbar b {
+    display: block;
+    min-width: 0;
+    font-size: 13px;
   }
-  table.dr-table td.gn2 {
-    grid-column: 1 / 4;
+  .dr-table .st-vbar .track {
+    display: block;
+    height: 5px;
+    min-width: 0;
   }
-  table.dr-table td.dng {
-    grid-column: 4 / -1;
+  .dr-table .st-rank {
+    min-width: 0;
+    padding: 0 5px;
+    font-size: 12px;
   }
-  table.dr-table td.sup {
-    grid-column: 1 / -1;
-    order: -1;
+  .dr-table .st-spark {
+    display: block;
+    height: 22px;
   }
-  table.dr-table td:is(.chk, .rnk, .dnm) {
-    order: -2;
+  .dr-table .sp-badge {
+    margin-right: 6px;
+    font-size: 12px;
   }
-  table.dr-table td.sup:empty,
-  table.dr-table td.trend:empty {
-    display: none;
+  .drs .st-filterbar {
+    gap: 6px;
+    padding: 8px;
+  }
+  .drs .st-filterbar .st-chips {
+    gap: 5px;
+  }
+  .drs .st-filterbar .st-chips button {
+    padding: 4px 10px;
+    font-size: 12.5px;
+  }
+  .drs .dr-slide {
+    flex: 1 1 100px;
+    min-width: 100px;
+  }
+  .drs .dr-gen,
+  .drs .st-input {
+    flex: 1 1 120px;
+    width: 0;
+    min-width: 0;
+    max-width: none;
   }
 }

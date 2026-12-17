@@ -160,7 +160,7 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
   };
 
   return (
-    <section className='st-card' id={kind} ref={ref}>
+    <section className='st-card drs' id={kind} ref={ref}>
       <h2 className='st-h2'>
         【{what}】{def.enm}の推移グラフ（{kbnName}）{def.tmn}〜{def.tmx}年度
       </h2>
@@ -176,13 +176,13 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
       ) : (
         <p className='st-note dr-wait'>{full === null ? '推移のデータを読み込めませんでした。' : 'グラフのデータを読み込んでいます…'}</p>
       )}
-      <p className='st-note'>下の表のチェックで、グラフに出す薬を選べます（8つまで）。</p>
+      <p className='st-note'>下の表のチェックで、グラフに出す薬を選べます（8つまで）。表の見出しを押すと並べ替わります。</p>
 
       <h2 className='st-h2 dr-sec'>
         【{what}】{def.enm}の処方数・売上ランキング {year}年度（{kbnName}）
       </h2>
       <div className='st-filterbar st-yearbar'>
-        <span>表示年度: <b>{year}</b>年度</span>
+        <span><b>{year}</b>年度</span>
         <span className='st-chips'>
           <button type='button' onClick={() => step(-1)} aria-label='前の年度'>－</button>
           <button type='button' onClick={() => step(1)} aria-label='次の年度'>＋</button>
@@ -204,14 +204,13 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
           </select>
         )}
         <input className='st-input' value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${data.length}件から名前で探す`} aria-label='薬の名前で絞り込む' />
-        <label className='dr-sort'>
-          並べ替え{' '}
-          <select value={`${sort.key} ${sort.dir}`} onChange={(e) => { const [key, d] = e.target.value.split(' '); setSort({ key, dir: Number(d) }); }}>
-            {COLS[kind].filter(([k]) => k !== 'trend').flatMap(([k, t]) => (TEXT.includes(k) ? [[k, 1, `${t}（五十音順）`]] : k === 'rnk' ? [[k, 1, '順位']] : k === 'sup' ? [[k, -1, '供給不足を先に']] : k === 'gn2' ? [[k, -1, '後発品を先に']] : [[k, -1, `${t}（大きい順）`], [k, 1, `${t}（小さい順）`]])).concat(sort.key === 'rnk' && sort.dir < 0 ? [['rnk', -1, '順位（下から）']] : []).map(([k, d, t]) => (
-              <option key={k + d} value={`${k} ${d}`}>{t}</option>
-            ))}
+        <span className='dr-sort'>
+          並べ替え
+          <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: UP.includes(e.target.value) ? 1 : -1 })} aria-label='並べ替える項目'>
+            {COLS[kind].filter(([k]) => k !== 'trend').map(([k, t]) => <option key={k} value={k}>{t}</option>)}
           </select>
-        </label>
+          <button type='button' onClick={() => setSort((s) => ({ ...s, dir: -s.dir }))}>{TEXT.includes(sort.key) ? (sort.dir > 0 ? '▲ 五十音順' : '▼ 逆順') : sort.key === 'rnk' ? (sort.dir > 0 ? '▲ 1位から' : '▼ 下位から') : sort.dir > 0 ? '▲ 小さい順' : '▼ 大きい順'}</button>
+        </span>
       </div>
       <div className='dr-scroll'>
         <table className={`st-full dr-table ${kind}`}>
@@ -220,7 +219,7 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
               <th />
               {COLS[kind].map(([k, t]) => (
                 <th key={k} className={k} aria-sort={sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
-                  {k === 'trend' ? t : <button type='button' onClick={() => by(k)}>{t}<span className='st-sort'>{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : ''}</span></button>}
+                  {k === 'trend' ? t : <button type='button' className={sort.key === k ? 'on' : undefined} title={`${t}で並べ替える`} onClick={() => by(k)}>{t}<span className='st-sort'>{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button>}
                 </th>
               ))}
             </tr>
@@ -229,7 +228,7 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
             {rows.map((r) => (
               <tr key={r.dnm[1]}>
                 <td className='chk'><input type='checkbox' checked={picked.includes(r.dnm[1])} onChange={() => toggle(r.dnm[1])} aria-label={`${r.dnm[0]}をグラフに表示`} /></td>
-                {COLS[kind].map(([k, t]) => <td key={k} className={k} data-t={t}>{cell[k](r)}</td>)}
+                {COLS[kind].map(([k]) => <td key={k} className={k}>{cell[k](r)}</td>)}
               </tr>
             ))}
           </tbody>

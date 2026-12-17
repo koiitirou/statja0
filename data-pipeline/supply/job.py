@@ -188,9 +188,9 @@ def publish(keep, pub, state, r, newest, added, ver):
     gone = sorted(set(old) - set(new))
     print(f'上げる成分ファイル {len(jobs)} / {len(new)}、無くなった成分 {len(gone)}')
 
-    def put(x):
+    def put(x, age=3600):
         b = pub.blob(x[0])
-        b.cache_control = 'public, max-age=3600,no-transform'
+        b.cache_control = f'public, max-age={age},no-transform'
         b.content_encoding = 'gzip'
         b.upload_from_string(gzip.compress(x[1], mtime=0), content_type='application/json')
 
@@ -205,8 +205,9 @@ def publish(keep, pub, state, r, newest, added, ver):
     with ThreadPoolExecutor(16) as ex:
         list(ex.map(put, jobs))
         list(ex.map(drop, gone))
-    for f in ('days.json', 'trend.json', 'now.json'):
-        put((f'supply/{f}', open(os.path.join(build.OUT, f), 'rb').read()))
+    # 画面に更新の時刻を出すので、まとめのファイルは5分で読み直させる（days.json は成分ファイルと同じ長さにそろえる）
+    for f in ('days.json', 'trend.json', 'moved.json', 'log.json', 'now.json'):
+        put((f'supply/{f}', open(os.path.join(build.OUT, f), 'rb').read()), 3600 if f == 'days.json' else 300)
 
     # 4. 全部上がってから記録する（途中で失敗したら、次の回が同じ差分をやり直す）
     for d in added:

@@ -16,7 +16,7 @@ function buildAll() {
   const entry = (p) => ({ url: `${SITE_URL}${p}`, lastModified: now, changeFrequency: 'daily', priority: 0.7 });
 
   // Static pages
-  const staticPaths = ['/', '/bed', '/city', '/dpc', '/dpc/alternative', '/hospital', '/ndb', '/ndb/checkup', '/supply', '/medical', '/prefecture', '/world', '/post/privacypolicy'];
+  const staticPaths = ['/', '/bed', '/city', '/dpc', '/dpc/alternative', '/hospital', '/ndb', '/ndb/checkup', '/supply', '/supply/changes', '/supply/better', '/supply/worse', '/supply/trend', '/supply/impact', '/supply/list', '/medical', '/prefecture', '/world', '/post/privacypolicy'];
   const urls = staticPaths.map(entry);
 
   // /hospital/[hospital]

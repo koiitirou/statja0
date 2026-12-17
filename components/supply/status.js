@@ -24,6 +24,7 @@ export const jaShort = (s) => {
 /** 何か月前か。記録が少ない時期は、実際の間隔をそのまま出す */
 export const ago = (from, to) => {
   const m = Math.round((Date.parse(to) - Date.parse(from)) / 864e5 / 30.4);
+  if (m >= 12) return m % 12 ? `約${Math.floor(m / 12)}年${m % 12}か月前` : `${m / 12}年前`;
   return m === 6 ? '半年前' : m < 1 ? '1か月以内' : `${m === 1 ? '' : '約'}${m}か月前`;
 };
 export const isShort = (c) => c === '1' || c === '2';

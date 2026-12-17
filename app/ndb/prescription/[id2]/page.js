@@ -3,8 +3,6 @@ import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
 import { server } from '@/components/config';
 import PrescriptionClient from './PrescriptionClient';
 import JsonLd from '@/components/JsonLd';
-import { loadSupply } from '@/components/supply/load';
-import { supplyTexts } from '@/components/supply/status';
 
 export const dynamic = 'force-static';
 export const dynamicParams = true;
@@ -29,14 +27,11 @@ export async function generateMetadata({ params }) {
   // 数字入りの説明（作れないときは定型文）
   const plain = ndbDrugInsight(ssg2).plain;
   const base = plain || `${con_name}の処方数・売上高・薬価の推移データ。男女別・年齢別・都道府県別に分析。`;
-  // いまの出荷状況。供給不足なら題名と説明の先頭に、そうでなければ説明の後ろに入れる
-  const cur = await loadSupply(ssg2.def.dc2);
-  const own = cur && ssg2.def.ei2 === 'ind' ? cur.items.find((x) => x.id === ssg2.def.i_1) : undefined;
-  const sup = supplyTexts(cur, own, con_name);
-  const description1 = (!sup ? base : sup.short ? sup.text + base : base.slice(0, 200) + sup.text).slice(0, 300);
-  const title = sup && sup.short
-    ? `${con_name}の出荷状況【${sup.tag}】と処方数・売上・薬価の推移`
-    : `${con_name}の【処方数・売上・薬価】の推移${cur && cur.ever ? 'と出荷状況' : ''}`;
+  // 出荷状況は日々変わるので、題名と説明文には今の状況を入れない。どの薬でも同じ言葉
+  // （広く：出荷調整、絞られている：限定出荷、止まっている：供給停止）を入れ、中身はブラウザで最新を出す
+  const SUPPLY_WORDS = '出荷調整・限定出荷・供給停止';
+  const description1 = `${base.slice(0, 230)}出荷状況（${SUPPLY_WORDS}）とその推移も毎日更新しています。`;
+  const title = `${con_name}の出荷状況（${SUPPLY_WORDS}）と処方数・売上・薬価の推移`;
   return {
     title,
     description: description1,
@@ -55,7 +50,6 @@ export default async function PrescriptionPage({ params }) {
   if (!res2) notFound();
 
   const con_name = res2.def.dn2;
-  const supply = await loadSupply(res2.def.dc2);
   const breadcrumbItems = [
     { name: 'トップ', href: '/' },
     { name: '処方ランキング', href: '/ndb' },
@@ -74,7 +68,7 @@ export default async function PrescriptionPage({ params }) {
   return (
     <>
       <JsonLd data={datasetJsonLd} />
-      <PrescriptionClient id2={id2} res2={res2} con_name={con_name} breadcrumbItems={breadcrumbItems} supply={supply} />
+      <PrescriptionClient id2={id2} res2={res2} con_name={con_name} breadcrumbItems={breadcrumbItems} />
     </>
   );
 }

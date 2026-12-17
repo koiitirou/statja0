@@ -1,42 +1,23 @@
-import { notFound } from 'next/navigation';
 import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
-import { server } from '@/components/config';
 import SupplyFoot from '@/components/supply/SupplyFoot';
 import { SupplyMain } from '@/components/supply/SupplyClient';
-import { jaDate, jaMonth } from '@/components/supply/status';
 
-// ページ作成時の数字で出し、推移・一覧と最新の数字はブラウザで読む。費用を抑えるため、作り直しは1日に1回まで
-export const revalidate = 86400;
+// 出荷状況の数字はすべてブラウザで最新のものを読む。ページは作り直さない（時間での作り直しも無し）
+export const dynamic = 'force-static';
 
-const getNow = async () => {
-  const res = await fetch(`${server}/supply/now.json`, { next: { revalidate: 86400 } });
-  if (res.status === 404) return null;
-  // 一時的な失敗は例外にする（前に作ったページがそのまま使われる）
-  if (!res.ok) throw new Error(`supply/now.json: HTTP ${res.status}`);
-  return res.json();
-};
-const nf = (n) => n.toLocaleString('ja-JP');
+const title = '薬の出荷調整・供給停止の一覧と推移【限定出荷・出荷停止】';
+const description =
+  '医療用医薬品の出荷調整（限定出荷）・供給停止（出荷停止）の品目数を毎日更新。推移と、出荷改善・悪化した薬、薬ごとの出荷状況の移り変わりが分かります。';
+export const metadata = { title, description, openGraph: { title, description }, alternates: { canonical: 'https://statja.com/supply' } };
 
-export async function generateMetadata() {
-  const title = '薬の出荷調整・供給停止の一覧と推移【限定出荷・出荷停止】';
-  const d = await getNow();
-  const description = d
-    ? `${jaDate(d.date)}時点の出荷調整（限定出荷）は${nf(d.now[0])}品目、供給停止（出荷停止）は${nf(d.now[1])}品目。${jaMonth(d.first)}からの推移と、出荷改善・悪化した薬、薬ごとの出荷状況の移り変わりが分かります。`
-    : '医療用医薬品の出荷調整（限定出荷）・供給停止の推移です。';
-  return { title, description, openGraph: { title, description }, alternates: { canonical: 'https://statja.com/supply' } };
-}
-
-export default async function SupplyPage() {
-  const d = await getNow();
-  if (!d) notFound();
-  const { list, change, ...initial } = d; // 大きい一覧は、ページに埋め込まずブラウザで読む
+export default function SupplyPage() {
   return (
     <Layout bare>
       <div className='st-page'>
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '薬の出荷調整・供給停止' }]} />
         <h1 className='st-h1'>薬の出荷調整・供給停止の一覧と推移【限定出荷・出荷停止】</h1>
-        <SupplyMain initial={initial} />
+        <SupplyMain />
         <section className='st-card' id='words'>
           <h2 className='st-h2'>出荷調整・限定出荷・供給停止・出荷停止の違い</h2>
           <dl className='sp-words'>

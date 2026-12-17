@@ -22,18 +22,18 @@ const Pyramid2 = dynamic(
   { ssr: false }
 );
 
-export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItems, supply }) {
+export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItems }) {
   // 見出しと要点はページ作成時に出す（表とグラフはブラウザで描く）
   const insight = ndbDrugInsight(res2);
   const def = res2.def || {};
-  // ページは作られたときの出荷状況で固定されるので、ブラウザで読んだ最新のものに差し替える
-  const got = useSupply(supply ? `drug/${def.dc2}` : null);
-  const days = useSupply(supply ? 'days' : null);
+  // 出荷状況はページに入れず、いつもブラウザで最新のものを読む
+  const got = useSupply(def.dc2 ? `drug/${def.dc2}` : null);
+  const days = useSupply(def.dc2 ? 'days' : null);
   const live = useMemo(() => {
     if (got === undefined || days === undefined) return undefined;
     return isDrugFile(got) ? withDays(got, days) : null;
   }, [got, days]);
-  const cur = live ? summarize(live) : supply;
+  const cur = live ? summarize(live) : null;
   const own = cur && def.ei2 === 'ind' ? cur.items.find((x) => x.id === def.i_1) : undefined;
   return (
     <Layout bare>

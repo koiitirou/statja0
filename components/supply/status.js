@@ -107,7 +107,7 @@ const both = (t) => t[1] > 0 && t[2] > 0;
 const kind = (t) => (both(t) ? '供給不足' : t[2] ? '供給停止' : '出荷調整（限定出荷）');
 const parts = (t) => [t[1] && `出荷調整${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
 
-/** ページ作成時に出す文章と題名。cur は loadSupply の戻り値、own はこのページの品目（一般名ページでは無し） */
+/** ページ作成時に出す文章と題名。cur は summarize の戻り値、own はこのページの品目（一般名ページでは無し） */
 export function supplyTexts(cur, own, name) {
   if (!cur) return null;
   const on = jaDate(cur.date);

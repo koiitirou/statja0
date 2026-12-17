@@ -24,7 +24,7 @@ export default function CsvButtons({ items }) {
   return (
     <Box id='csv' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.5 }}>
       <Box component='span' sx={{ fontSize: 13, color: tokens.sub }}>
-        CSVダウンロード（無料）
+        CSVダウンロード
       </Box>
       {items.map((it) => (
         <Box

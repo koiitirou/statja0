@@ -70,7 +70,7 @@ function Makers({ items, c, picked, onPick }) {
 const Product = ({ x }) => (x.id ? <Link prefetch={false} href={`/ndb/prescription/sum_${x.id}`}>{x.n}</Link> : x.n);
 
 const csvRows = (d) => [
-  ['成分', 'YJコード', '品目', '会社', '始まった日', '状況', '日付の確かさ'],
+  ['薬（一般名）', 'YJコード', '品目', '会社', '始まった日', '状況', '日付の確かさ'],
   ...d.items.flatMap((x) => x.h.map((r, i) => [d.name, x.y, x.n, x.m, r[0], STATUS[r[1]].name, i === 0 ? '最初の記録日（始まりは不明）' : r[2] ? '更新日の記載あり' : '変化に気づいた記録日'])),
   [],
   ['出典：厚生労働省「医療用医薬品供給状況」を加工して作成（統計リアル https://statja.com）'],

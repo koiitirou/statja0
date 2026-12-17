@@ -48,12 +48,12 @@ def channel():
     return ours[0]['id']
 
 
-def create(channel_id, text, image, alt, due=None, draft=False):
-    """投稿を作り、ID を返す。due（UTC の ISO 形式）があればその時刻に、無ければすぐ出す。draft なら下書きだけで、X には出ない"""
+def create(channel_id, text, images, due=None, draft=False):
+    """投稿を1つ作り、ID を返す。images は [(URL, 説明), …] で、1つの投稿に並べる（X は4枚まで）。due（UTC の ISO 形式）があればその時刻に、無ければすぐ出す。draft なら下書きだけで、X には出ない"""
     when = {'mode': 'customScheduled', 'dueAt': due} if due else {'mode': 'shareNow'}
     r = query('''mutation($i: CreatePostInput!){ createPost(input:$i){ __typename
         ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }''', {'i': {
-        'channelId': channel_id, 'text': text, 'assets': [{'image': {'url': image, 'metadata': {'altText': alt}}}],
+        'channelId': channel_id, 'text': text, 'assets': [{'image': {'url': u, 'metadata': {'altText': a}}} for u, a in images],
         'schedulingType': 'automatic', 'saveToDraft': draft, **({'mode': 'addToQueue'} if draft else when)}})['createPost']
     if r['__typename'] != 'PostActionSuccess':
         raise Rejected(f"Buffer が断った: {r.get('message')}")

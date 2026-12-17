@@ -57,16 +57,17 @@ def put_post(keep, pub, newest, name, night, same):
 
     days = [d for d in build.recorded() if d <= newest and build.read_cached(d)]
     now = build.read_cached(days[-1])
-    path = os.path.join(tempfile.mkdtemp(), 'post.jpg')
-    text = post.make(build.OUT, now if same else build.read_cached(days[-2]), now, build.drug_pages()[0], path, night)
-    img = open(path, 'rb').read()
-    b = pub.blob(f'supply/post/{hashlib.sha256(img).hexdigest()[:24]}.jpg')
-    b.cache_control = 'public, max-age=86400'
-    b.upload_from_string(img, content_type='image/jpeg')
-    url = f'https://storage.googleapis.com/{pub.name}/{b.name}'
-    with urllib.request.urlopen(url, timeout=30) as r:
-        if r.headers.get('content-type') != 'image/jpeg':
-            raise RuntimeError('画像が公開されていない')
+    text, files = post.make(build.OUT, now if same else build.read_cached(days[-2]), now, build.drug_pages()[0], os.path.join(tempfile.mkdtemp(), 'post'), night)
+    images = []
+    for path, alt in files:
+        img = open(path, 'rb').read()
+        b = pub.blob(f'supply/post/{hashlib.sha256(img).hexdigest()[:24]}.jpg')
+        b.cache_control = 'public, max-age=86400'
+        b.upload_from_string(img, content_type='image/jpeg')
+        images.append((f'https://storage.googleapis.com/{pub.name}/{b.name}', alt))
+        with urllib.request.urlopen(images[-1][0], timeout=30) as r:
+            if r.headers.get('content-type') != 'image/jpeg':
+                raise RuntimeError('画像が公開されていない')
     channel = buffer_x.channel()  # 投稿先がおかしければ、ここで止まる（印を付ける前なので次の回がやり直す）
 
     # 先に印を付ける。2つ同時に動いても、途中で落ちても、同じものを二度作らない
@@ -74,11 +75,11 @@ def put_post(keep, pub, newest, name, night, same):
     draft, due = os.environ['POST'] == 'draft', None
     if not draft and (t.hour >= 23 or t.hour < 7):  # 夜遅くに分かったものは、朝7:30に出す
         due = (t + timedelta(hours=1)).replace(hour=7, minute=30, second=0, microsecond=0)
-    rec = {'status': 'sending', 'text': text, 'image': url, 'at': t.isoformat(), 'due': due and due.isoformat()}
+    rec = {'status': 'sending', 'text': text, 'images': [u for u, _ in images], 'at': t.isoformat(), 'due': due and due.isoformat()}
     mark = keep.blob(name)
     mark.upload_from_string(json.dumps(rec, ensure_ascii=False), content_type='application/json', if_generation_match=0)
     try:
-        rec['id'] = buffer_x.create(channel, text, url, text.split('https://')[0].strip(), due and due.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z'), draft)
+        rec['id'] = buffer_x.create(channel, text, images, due and due.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z'), draft)
         rec['status'] = 'draft' if draft else 'accepted'
     except Exception as e:
         rec.update(status='rejected' if isinstance(e, buffer_x.Rejected) else 'unknown', error=str(e)[:300])
@@ -188,9 +189,9 @@ def publish(keep, pub, state, r, newest, added, ver):
     gone = sorted(set(old) - set(new))
     print(f'上げる成分ファイル {len(jobs)} / {len(new)}、無くなった成分 {len(gone)}')
 
-    def put(x):
+    def put(x, age=3600):
         b = pub.blob(x[0])
-        b.cache_control = 'public, max-age=3600,no-transform'
+        b.cache_control = f'public, max-age={age},no-transform'
         b.content_encoding = 'gzip'
         b.upload_from_string(gzip.compress(x[1], mtime=0), content_type='application/json')
 
@@ -205,8 +206,9 @@ def publish(keep, pub, state, r, newest, added, ver):
     with ThreadPoolExecutor(16) as ex:
         list(ex.map(put, jobs))
         list(ex.map(drop, gone))
-    for f in ('days.json', 'trend.json', 'now.json'):
-        put((f'supply/{f}', open(os.path.join(build.OUT, f), 'rb').read()))
+    # 画面に更新の時刻を出すので、まとめのファイルは5分で読み直させる（days.json は成分ファイルと同じ長さにそろえる）
+    for f in ('days.json', 'trend.json', 'moved.json', 'log.json', 'now.json'):
+        put((f'supply/{f}', open(os.path.join(build.OUT, f), 'rb').read()), 3600 if f == 'days.json' else 300)
 
     # 4. 全部上がってから記録する（途中で失敗したら、次の回が同じ差分をやり直す）
     for d in added:

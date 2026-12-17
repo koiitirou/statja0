@@ -1,6 +1,8 @@
 """raw/*.xlsx（日ごとの供給状況）から、サイトが読む JSON を out/supply/ に作る。
 
-now.json          最新の数字、処方数でみた影響、改善・悪化した成分、成分の一覧、直近の変化
+now.json          更新した時刻、最新の数字、1週間前〜最初の記録の数字（marks）、処方数でみた影響、改善・悪化した成分の上位、成分の一覧、直近3回の変化
+moved.json        改善・悪化した成分の全件（/supply/better と /supply/worse がブラウザで読む）
+log.json          記録ごとの変化。直近20回まで（/supply/changes がブラウザで読む）
 days.json         記録のある日の一覧（成分ファイルを毎日書き換えずに済むよう、ブラウザはこちらの日付を使う）
 trend.json        日ごとの品目数と、now.json に出る成分の推移（ブラウザで読む）
 drug/<成分>.json  品目ごとの状況の移り変わり（推移はブラウザで読み、今の状況だけページ作成時に使う。成分は処方薬ページの ID と同じ）
@@ -17,7 +19,7 @@ import shutil
 import sys
 import unicodedata
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import openpyxl
 
@@ -209,21 +211,51 @@ def main():
     better = sorted((r for r in moved if rate(r['b']) < rate(r['a'])), key=lambda r: rate(r['b']) - rate(r['a']))[:8]
     worse = sorted((r for r in moved if rate(r['b']) > rate(r['a'])), key=lambda r: rate(r['a']) - rate(r['b']))[:8]
 
-    # 1か月前・半年前に一番近い記録と比べて、改善・悪化した成分（画面はこちらを使う。上の better と worse は前の版の画面のため）
+    # 供給不足の品目が、2024年度の処方数でどれだけを占めるか（錠数など）。処方数の9割以上を品目に割り当てられないときは None
+    def volume(d):
+        o = defaultdict(lambda: [0, 0])
+        for yj, v in snap[d].items():
+            if yj in link:
+                q = (prod.get((norm(v[1]), v[3])) or (0, 0, 0))[2]
+                o[link[yj]][0] += q
+                o[link[yj]][1] += q if short(v[0]) else 0
+        return {g: round(b) if 0.9 <= a / ings[g]['q'] <= 1.1 else None for g, (a, b) in o.items() if ings[g]['q']}
+
+    # 1週間前・1か月前・3か月前・半年前・1年前に一番近い記録と、最初の記録と比べる（上の better と worse は前の版の画面のため）
     to_d = lambda d: date(2000 + int(d[:2]), int(d[2:4]), int(d[4:]))
-    periods = []
-    for back in (30, 182):
+    near = []
+    for back in (7, 30, 91, 182, 365):
         d = min(days[:-1], key=lambda x: abs((to_d(last) - to_d(x)).days - back))
-        if any(x['from'] == iso(d) for x in periods):
-            continue
-        L = []
-        for r in rows:
-            a = by[d][r['g']]
-            if r['q'] >= 5e7 and r['id'] and len(a) >= 5 and r['b'][1] >= 5:
-                L.append({**r, 'a': [sum(short(c) for c in a), len(a)]})
-        diff = lambda r: rate(r['b']) - rate(r['a'])
-        periods.append({'from': iso(d), 'better': sorted((r for r in L if diff(r) < 0), key=lambda r: (diff(r), -r['q']))[:8],
-                        'worse': sorted((r for r in L if diff(r) > 0), key=lambda r: (-diff(r), -r['q']))[:8]})
+        if d not in near:
+            near.append(d)
+    near = sorted({*near, first}, reverse=True)
+    vb = volume(last)
+    diff = lambda r: rate(r['b']) - rate(r['a'])
+    full = []
+    for d in near:
+        va = volume(d)
+        L = [{**r, 'a': [sum(short(c) for c in by[d][r['g']]), len(by[d][r['g']])], 'v': [va.get(r['g']), vb.get(r['g'])]} for r in rows if by[d][r['g']]]
+        full.append({'from': iso(d), 'better': sorted((r for r in L if diff(r) < 0), key=lambda r: (diff(r), -r['q'])),
+                     'worse': sorted((r for r in L if diff(r) > 0), key=lambda r: (-diff(r), -r['q']))})
+    # 最初の画面には、処方数と品目数が少なくないものだけを出す
+    main8 = lambda L: [r for r in L if r['q'] >= 5e7 and r['id'] and r['a'][1] >= 5 and r['b'][1] >= 5][:8]
+    periods = [{'from': x['from'], 'better': main8(x['better']), 'worse': main8(x['worse'])} for x in full]
+
+    # 記録ごとの変化（新しい順）。間が空きすぎた記録どうしは比べない
+    log = []
+    for x, d in reversed(list(zip(days, days[1:]))):
+        if len(log) >= 20 or (to_d(d) - to_d(x)).days > 14:
+            break
+        items = []
+        for yj, v in snap[d].items():
+            p = snap[x].get(yj)
+            if not p or p[0] == v[0] or p[0] not in '012' or v[0] not in '012':
+                continue
+            g = link.get(yj)
+            items.append({'k': 'stop' if v[0] == '2' else 'back' if v[0] == '0' else 'limit' if p[0] == '0' else 'ease', 'i': ings[g]['name'] if g else v[7] or v[1],
+                          'n': v[1], 'm': v[2], 'p': p[4], 's': v[4], 'r': v[5], 'id': g if g and ings[g]['page'] else None, 'q': ings[g]['q'] if g else 0})
+        items.sort(key=lambda o: (-o['q'], o['i'], o['n']))
+        log.append({'d': iso(d), 'from': iso(x), 'items': [{k: v for k, v in o.items() if k != 'q'} for o in items]})
 
     # 直近の変化：6日以上前で一番近い記録と比べる
     prev = next((d for d in reversed(days[:-1]) if (to_d(last) - to_d(d)).days >= 6), days[0])
@@ -246,7 +278,10 @@ def main():
     dump(os.path.join(OUT, 'now.json'), {
         'date': iso(last), 'first': iso(first), 'now': trend[-1][1:], 'was': trend[0][1:], 'panel': panel,
         'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg,
-        'moved': [{'from': x['from'], 'better': pub(x['better']), 'worse': pub(x['worse'])} for x in periods]})
+        'at': datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%dT%H:%M'), 'marks': [{'from': iso(d), 'v': trend[days.index(d)][1:]} for d in near],
+        'log': log[:3], 'moved': [{'from': x['from'], 'better': pub(x['better']), 'worse': pub(x['worse'])} for x in periods]})
+    dump(os.path.join(OUT, 'log.json'), log)
+    dump(os.path.join(OUT, 'moved.json'), [{'from': x['from'], 'better': pub(x['better']), 'worse': pub(x['worse'])} for x in full])
     dump(os.path.join(OUT, 'days.json'), [iso(d) for d in days])
     dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse + [r for x in periods for r in x['better'] + x['worse']]}})
 

@@ -2,8 +2,9 @@
 // 状況の1文字（data-pipeline/supply/build.py と同じ）
 export const STATUS = {
   0: { name: '通常出荷', color: '#5cb583' },
-  1: { name: '限定出荷', color: '#d98200' },
-  2: { name: '供給停止', color: '#c22f3d' },
+  // 広く使われている「出荷調整」を主にし、厚労省の区分名「限定出荷」を添える。絞っている（1）と止まっている（2）は混ぜない
+  1: { name: '出荷調整（限定出荷）', short: '出荷調整', color: '#d98200' },
+  2: { name: '供給停止', short: '供給停止', color: '#c22f3d' },
   3: { name: '薬価削除（販売終了へ）', color: '#8a93a3' },
   '-': { name: '記録なし', color: 'transparent' },
 };
@@ -23,9 +24,14 @@ export const jaShort = (s) => {
 };
 /** 何か月前か。記録が少ない時期は、実際の間隔をそのまま出す */
 export const ago = (from, to) => {
-  const m = Math.round((Date.parse(to) - Date.parse(from)) / 864e5 / 30.4);
-  return m === 6 ? '半年前' : m < 1 ? '1か月以内' : `${m === 1 ? '' : '約'}${m}か月前`;
+  const n = (Date.parse(to) - Date.parse(from)) / 864e5;
+  if (n <= 10) return n >= 5 ? '約1週間前' : `${n}日前`;
+  const m = Math.round(n / 30.4);
+  if (m >= 12) return m % 12 ? `約${Math.floor(m / 12)}年${m % 12}か月前` : `${m / 12}年前`;
+  return m === 6 ? '半年前' : `${m === 1 ? '' : '約'}${m}か月前`;
 };
+/** 期間の切り替えボタンの文字。例：1か月、8か月、1年3か月 */
+export const span = (from, to) => ago(from, to).replace(/^約|前$/g, '');
 export const isShort = (c) => c === '1' || c === '2';
 
 const nfkc = (s) => s.normalize('NFKC').replace(/\s/g, '');
@@ -96,7 +102,10 @@ export function tally(items) {
   return t;
 }
 
-const parts = (t) => [t[1] && `限定出荷${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
+// 言い分け：両方を合わせて言うときは「供給不足」、どちらか一方だけなら「出荷調整」か「供給停止」と名指しする
+const both = (t) => t[1] > 0 && t[2] > 0;
+const kind = (t) => (both(t) ? '供給不足' : t[2] ? '供給停止' : '出荷調整（限定出荷）');
+const parts = (t) => [t[1] && `出荷調整${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
 
 /** ページ作成時に出す文章と題名。cur は loadSupply の戻り値、own はこのページの品目（一般名ページでは無し） */
 export function supplyTexts(cur, own, name) {
@@ -110,9 +119,9 @@ export function supplyTexts(cur, own, name) {
     return {
       c: own.c,
       short: isShort(own.c),
-      tag: STATUS[own.c].name,
+      tag: STATUS[own.c].short || STATUS[own.c].name,
       line: st,
-      text: `${name}の出荷状況は、${on}時点で「${st}」です${isShort(own.c) && own.t ? `（${own.t}）` : ''}。${isShort(own.c) && why ? `${why}とされています。` : ''}${
+      text: `${name}の出荷状況は、${on}時点で${own.c === '1' ? `出荷調整中です。厚生労働省の区分は「${st}」` : `「${st}」`}です${isShort(own.c) && own.t ? `（${own.t}）` : ''}。${isShort(own.c) && why ? `${why}とされています。` : ''}${
         own.c !== '0' && ok ? `同じ成分では、ほかに${ok}品目が通常出荷です。` : ''
       }`,
     };
@@ -121,10 +130,10 @@ export function supplyTexts(cur, own, name) {
   return {
     c,
     short: t.short > 0,
-    tag: t.short ? `${STATUS[c].name}あり` : '',
-    line: t.short ? `${t.all}品目中${t.short}品目が供給不足（${parts(t)}）` : `供給不足の品目なし（全${t.all}品目）`,
+    tag: t.short ? both(t) ? '出荷調整・供給停止あり' : `${STATUS[c].short}あり` : '',
+    line: t.short ? `${t.all}品目中${t.short}品目が${kind(t)}${both(t) ? `（${parts(t)}）` : ''}` : `供給不足の品目なし（全${t.all}品目）`,
     text: t.short
-      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。`
-      : `${name}の出荷状況は、${on}時点で限定出荷・供給停止の品目はありません（全${t.all}品目）。`,
+      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が${kind(t)}${both(t) ? `（${parts(t)}）` : ''}、${t[0]}品目が通常出荷です。`
+      : `${name}の出荷状況は、${on}時点で出荷調整（限定出荷）・供給停止の品目はありません（全${t.all}品目）。`,
   };
 }

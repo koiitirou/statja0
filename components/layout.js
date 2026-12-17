@@ -56,7 +56,7 @@ export const navGroups = [
     label: '医療の統計',
     links: [
       { href: '/ndb/', label: '処方薬ランキング' },
-      { href: '/supply', label: '薬の供給不足の推移' },
+      { href: '/supply', label: '薬の出荷調整・供給停止' },
       { href: '/medical/', label: '医科診療行為データ' },
       { href: '/ndb/checkup/', label: '特定健診データ' },
     ],

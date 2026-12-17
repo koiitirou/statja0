@@ -1,4 +1,4 @@
-"""取得・変換・アップロードと、X の下書き作りを行う。Cloud Run ジョブから平日の夕方〜深夜に15分おきに動かす（手順は README.md）。
+"""取得・変換・アップロードと、X への投稿を行う。Cloud Run ジョブから平日の夕方〜深夜に15分おきに動かす（手順は README.md）。
 新しい Excel が無ければ、公表ページを1回見るだけで終わる。
 
 環境変数
@@ -6,7 +6,8 @@
   PUBLIC_BUCKET  サイトが読むバケット（supply/ の下だけに書く）
   SHARED_DAYS    1 なら、記録日が増えただけの成分ファイルは上げない（画面が days.json を読む版になってから 1 にする）
   DRY_RUN        1 なら公開側に書かない
-  POST           draft なら、新しい記録ごとに X 用の文章と画像を作り、Buffer の下書きに入れる（BUFFER_API_KEY が要る）
+  POST           live なら、新しい記録ごとに X 用の文章と画像を作り、Buffer を通して投稿する（BUFFER_API_KEY が要る）。
+                 draft なら Buffer の下書きに入れるだけで、X には出さない
 
 おかしいときは公開側を書き換えずに終了コード1で止まる（通知が届く）。
 """
@@ -50,7 +51,7 @@ def check(r, prev):
 
 
 def put_post(keep, pub, newest, name, night, same):
-    """X 用の文章と画像を作り、Buffer の下書きに入れる。same なら新着ではなく成分の紹介にする"""
+    """X 用の文章と画像を作り、Buffer に渡す。same なら新着ではなく成分の紹介にする"""
     import buffer_x
     import post
 
@@ -69,30 +70,46 @@ def put_post(keep, pub, newest, name, night, same):
     channel = buffer_x.channel()  # 投稿先がおかしければ、ここで止まる（印を付ける前なので次の回がやり直す）
 
     # 先に印を付ける。2つ同時に動いても、途中で落ちても、同じものを二度作らない
-    rec = {'status': 'sending', 'text': text, 'image': url, 'at': datetime.now(JST).isoformat()}
+    t = datetime.now(JST)
+    draft, due = os.environ['POST'] == 'draft', None
+    if not draft and (t.hour >= 23 or t.hour < 7):  # 夜遅くに分かったものは、朝7:30に出す
+        due = (t + timedelta(hours=1)).replace(hour=7, minute=30, second=0, microsecond=0)
+    rec = {'status': 'sending', 'text': text, 'image': url, 'at': t.isoformat(), 'due': due and due.isoformat()}
     mark = keep.blob(name)
     mark.upload_from_string(json.dumps(rec, ensure_ascii=False), content_type='application/json', if_generation_match=0)
     try:
-        rec['id'] = buffer_x.draft(channel, text, url, text.split('https://')[0].strip())
-        rec['status'] = 'draft'
+        rec['id'] = buffer_x.create(channel, text, url, text.split('https://')[0].strip(), due and due.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z'), draft)
+        rec['status'] = 'draft' if draft else 'accepted'
     except Exception as e:
         rec.update(status='rejected' if isinstance(e, buffer_x.Rejected) else 'unknown', error=str(e)[:300])
         raise
     finally:
         keep.blob(name).upload_from_string(json.dumps(rec, ensure_ascii=False), content_type='application/json', if_generation_match=mark.generation)
-    print('下書きを作った', name, rec['id'])
+    print('Buffer に渡した', name, rec['status'], rec['id'], rec['due'] or '')
 
 
-def look_back(blobs):
-    """直前の下書き作りが失敗していたら、その説明を返す（ジョブの自動やり直しが成功して、失敗が隠れるのを防ぐ）"""
-    names = [n for n in blobs if n.startswith('post/')]
-    if not names:
-        return None
-    name = max(names, key=lambda n: blobs[n].time_created)
-    rec = json.loads(blobs[name].download_as_bytes())
-    age = datetime.now(JST) - datetime.fromisoformat(rec['at'])
-    if rec['status'] != 'draft' and timedelta(minutes=5 if rec['status'] == 'sending' else 0) < age < timedelta(hours=1):
-        return f"X の下書きができていない（{rec['status']}）。Buffer を見て、同じものが無いか確かめること: {name} {rec.get('error', '')}"
+def look_back(keep, blobs):
+    """最近の投稿が X に出たかを確かめて記録する。出ていなければ、その説明を返す（ジョブの自動やり直しで失敗が隠れないよう、1時間は返し続ける）"""
+    import buffer_x
+
+    now, bad = datetime.now(JST), None
+    for name in sorted((n for n in blobs if n.startswith('post/')), key=lambda n: blobs[n].time_created)[-3:]:
+        rec = json.loads(blobs[name].download_as_bytes())
+        if rec['status'] == 'accepted':
+            try:
+                p = buffer_x.look(rec['id'])
+            except Exception as e:
+                print('投稿の状態を見られなかった（次の回に見る）', name, e)
+                continue
+            late = now - datetime.fromisoformat(rec['due'] or rec['at']) > timedelta(minutes=30)
+            if p['status'] in ('sent', 'error') or late:
+                rec.update(status=p['status'] if p['status'] in ('sent', 'error') else 'late', link=p['externalLink'], checked=now.isoformat())
+                keep.blob(name).upload_from_string(json.dumps(rec, ensure_ascii=False), content_type='application/json')
+                print('投稿の結果', name, rec['status'], rec['link'])
+        age = now - datetime.fromisoformat(rec.get('checked') or rec['at'])
+        if rec['status'] not in ('draft', 'accepted', 'sent') and timedelta(minutes=5 if rec['status'] == 'sending' else 0) <= age < timedelta(hours=1):
+            bad = f"X の投稿が確かめられない（{rec['status']}）。Buffer と X を見て、出ているか確かめること: {name} {rec.get('error', '')}"
+    return bad
 
 
 def main():
@@ -118,12 +135,12 @@ def main():
         raise RuntimeError(f'{age}日間、新しい Excel が出ていない。公表のしかたが変わっていないか確かめること')
     fresh = not (state.get('last') == newest and state.get('shared') == on('SHARED_DAYS'))
 
-    # X の下書き：新しい記録ごとに1つ。その夜の最後の回（1:45ごろ）まで何も無ければ、成分の紹介を1つ
+    # X の投稿：新しい記録ごとに1つ。その夜の最後の回（1:45ごろ）まで何も無ければ、成分の紹介を1つ
     t = datetime.now(JST)
     night = (t - timedelta(hours=12)).date()
     todo = trouble = None
-    if os.environ.get('POST') == 'draft':
-        trouble = look_back(blobs)
+    if os.environ.get('POST') in ('draft', 'live'):
+        trouble = look_back(keep, blobs)
         if not any(n.startswith('post/') and n.endswith(f'_{newest}.json') for n in blobs):
             todo = f'post/{night}_{newest}.json'
         elif (1, 40) <= (t.hour, t.minute) < (4, 0) and not any(n.startswith(f'post/{night}_') for n in blobs):

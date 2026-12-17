@@ -1,4 +1,4 @@
-"""Buffer を通して X のアカウントに下書きを作る。
+"""Buffer を通して X のアカウントに投稿する（または下書きを作る）。
 
 鍵は環境変数 BUFFER_API_KEY から読む。画面やログには出さない。
 作成の依頼は、応答がはっきりしなくても自動ではやり直さない（二重投稿を防ぐため）。
@@ -48,14 +48,20 @@ def channel():
     return ours[0]['id']
 
 
-def draft(channel_id, text, image, alt):
-    """下書きを作り、ID を返す。X には出ない"""
+def create(channel_id, text, image, alt, due=None, draft=False):
+    """投稿を作り、ID を返す。due（UTC の ISO 形式）があればその時刻に、無ければすぐ出す。draft なら下書きだけで、X には出ない"""
+    when = {'mode': 'customScheduled', 'dueAt': due} if due else {'mode': 'shareNow'}
     r = query('''mutation($i: CreatePostInput!){ createPost(input:$i){ __typename
         ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }''', {'i': {
         'channelId': channel_id, 'text': text, 'assets': [{'image': {'url': image, 'metadata': {'altText': alt}}}],
-        'schedulingType': 'automatic', 'mode': 'addToQueue', 'saveToDraft': True}})['createPost']
+        'schedulingType': 'automatic', 'saveToDraft': draft, **({'mode': 'addToQueue'} if draft else when)}})['createPost']
     if r['__typename'] != 'PostActionSuccess':
-        raise Rejected(f"Buffer が下書きを断った: {r.get('message')}")
-    if r['post']['status'] != 'draft':
-        raise RuntimeError(f"下書きのはずが {r['post']['status']} になっている: {r['post']['id']}")
+        raise Rejected(f"Buffer が断った: {r.get('message')}")
+    if (r['post']['status'] == 'draft') != draft:
+        raise RuntimeError(f"思わぬ状態 {r['post']['status']} になっている: {r['post']['id']}")
     return r['post']['id']
+
+
+def look(post_id):
+    """作った投稿の今の状態（scheduled / sending / sent / error）と、X での場所"""
+    return query('query($i: PostInput!){ post(input:$i){ status externalLink } }', {'i': {'id': post_id}})['post']

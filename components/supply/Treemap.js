@@ -110,12 +110,7 @@ export default function Treemap({ rows }) {
       </div>
       {cls && <p className='sp-hit'><button type='button' ref={back} onClick={() => open(null)}>← すべての分類</button><b>{cls}</b>{vol(groups.get(cls)?.v || 0)}錠・カプセル/年（{groups.get(cls)?.n || 0}種類）</p>}
       <p className='sp-note'>
-        {classes ? '分類を押すと、その中の薬に分かれます。' : (
-          <>
-            <span className='sp-mouse'>薬を押すと、その薬の出荷状況のページへ移ります。</span>
-            <span className='sp-touch'>薬を押すと詳しい数字が出ます。もう一度押すと、その薬のページへ移ります。</span>
-          </>
-        )}
+        {classes ? '分類を押すと、その中の薬に分かれます。' : '薬を押すと、その薬の出荷状況のページへ移ります（スマホでは1回目で詳しい数字が出て、もう一度押すと移ります）。'}
       </p>
       <div className='sp-tree' ref={box} style={{ height: H }}>
         <div key={cls || String(byClass)} className={zoom ? 'sp-zoom' : undefined} style={zoom || undefined}>

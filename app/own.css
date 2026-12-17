@@ -2377,17 +2377,6 @@ table.st-prank.wide:has(td.trend) th {
   margin-top: 10px;
   overflow: hidden;
 }
-.sp-touch {
-  display: none;
-}
-@media (hover: none) {
-  .sp-mouse {
-    display: none;
-  }
-  .sp-touch {
-    display: inline;
-  }
-}
 .sp-tree > div {
   position: absolute;
   inset: 0;

@@ -7,7 +7,7 @@ export default function SupplyFoot({ view }) {
   return (
     <>
       <ul className='sp-links'>
-        {view && <li><Link prefetch={false} href='/supply'>薬の供給不足の推移</Link></li>}
+        {view && <li><Link prefetch={false} href='/supply'>薬の出荷調整・供給停止</Link></li>}
         {Object.entries(VIEWS).filter(([k]) => k !== view).map(([k, v]) => <li key={k}><Link prefetch={false} href={`/supply/${k}`}>{v.name}</Link></li>)}
       </ul>
       <p className='st-source'>

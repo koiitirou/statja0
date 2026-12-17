@@ -3,8 +3,8 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { STATUS, jaDate, time } from './data';
 
 const SERIES = [
-  ['限定出荷', STATUS[1].color],
-  ['供給停止', STATUS[2].color],
+  ['出荷調整（限定出荷）', STATUS[1].color],
+  ['供給停止（出荷停止）', STATUS[2].color],
 ];
 const nf = (v) => Number(v).toLocaleString('ja-JP');
 
@@ -27,7 +27,7 @@ function Tip({ active, payload }) {
 
 /** rows: [[日付, 限定出荷, 供給停止, 薬価削除, 全品目], …]。横軸は日付の間隔どおりに置く */
 export default function Trend({ rows, height = 300, zero = true }) {
-  const data = rows.map(([d, a, b]) => ({ d, t: time(d), 限定出荷: a, 供給停止: b }));
+  const data = rows.map(([d, a, b]) => ({ d, t: time(d), [SERIES[0][0]]: a, [SERIES[1][0]]: b }));
   const t0 = data[0].t;
   const t1 = data[data.length - 1].t;
   // 短い期間は、記録のある日から間隔をあけて選ぶ

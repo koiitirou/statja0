@@ -47,8 +47,8 @@ const dayName = (s, today) => {
 
 const KIND = {
   stop: ['供給停止', STATUS[2].color],
-  limit: ['限定出荷', '#a86400'],
-  ease: ['停止→限定出荷', '#a86400'],
+  limit: ['出荷調整', '#a86400'],
+  ease: ['停止→出荷調整', '#a86400'],
   back: ['出荷改善', '#2f7d52'],
 };
 const Tag = ({ k }) => <span className='sp-tag' style={{ background: KIND[k][1] }}>{KIND[k][0]}</span>;
@@ -100,8 +100,8 @@ function Latest({ log }) {
 
 const signed = (n) => (n > 0 ? `+${nf(n)}` : n < 0 ? `−${nf(-n)}` : '±0');
 const KINDS = [
-  ['限定出荷（出荷調整）', (v) => v[0]],
-  ['供給停止', (v) => v[1]],
+  ['出荷調整（限定出荷）', (v) => v[0]],
+  ['供給停止（出荷停止）', (v) => v[1]],
   ['合計', (v) => v[0] + v[1]],
   ['別枠：薬価削除', (v) => v[2]],
 ];
@@ -115,7 +115,7 @@ function Compare({ d }) {
   return (
     <>
       <section className='st-card' id='compare'>
-        <h2 className='st-h2'>限定出荷・供給停止の品目数の比較</h2>
+        <h2 className='st-h2'>出荷調整・供給停止の品目数の比較</h2>
         <div className='sp-scroll'>
           <table className='sp-table'>
             <thead>
@@ -185,7 +185,7 @@ function TrendCard({ d, from, onPick }) {
   const { panel, first } = d;
   return (
     <section className='st-card' id='trend'>
-      <h2 className='st-h2'>限定出荷・供給停止の品目数の推移</h2>
+      <h2 className='st-h2'>出荷調整・供給停止の品目数の推移</h2>
       <Chart d={d} from={from} onPick={onPick} />
       <p className='sp-note'>
         点は記録のある日です。2026年9月より前は記録が少なく、間は線でつないでいます。薬価削除（販売終了に向かう品目）は含みません。
@@ -320,7 +320,7 @@ function ImpactTable({ rows, sort }) {
 }
 const ImpactNote = () => (
   <p className='sp-note'>
-    「影響する量」は、いま供給不足（限定出荷・供給停止）の品目が、2024年度の1年間に処方されていた量です。いまの状況が1年続いた場合の目安（年換算）で、実際に足りない量ではありません。限定出荷の品目は、出荷が続いている分も含みます。錠剤・カプセルで、処方数の9割以上を品目に割り当てられた薬だけを比べています。
+    「影響する量」は、いま供給不足（出荷調整・供給停止）の品目が、2024年度の1年間に処方されていた量です。いまの状況が1年続いた場合の目安（年換算）で、実際に足りない量ではありません。出荷調整の品目は、出荷が続いている分も含みます。錠剤・カプセルで、処方数の9割以上を品目に割り当てられた薬だけを比べています。
   </p>
 );
 
@@ -487,7 +487,7 @@ export function SupplyMain({ initial }) {
       <LeadBox
         title={`${jaDate(d.date)}時点の要点`}
         lines={[
-          `限定出荷（出荷調整）は${nf(d.now[0])}品目、供給停止は${nf(d.now[1])}品目です。合わせて**${nf(b)}品目**が供給不足で、${past.join('、')}です。全体は${nf(d.now[3])}品目です。`,
+          `出荷調整（限定出荷）は${nf(d.now[0])}品目、供給停止（出荷停止）は${nf(d.now[1])}品目です。合わせて**${nf(b)}品目**が供給不足で、${past.join('、')}です。全体は${nf(d.now[3])}品目です。`,
           m.better.length > 0 && `${since}と比べて出荷改善が大きい薬は、${names(m.better)}です。`,
           m.worse.length > 0 && `${since}と比べて出荷の悪化が大きい薬は、${names(m.worse)}です。`,
         ].filter(Boolean)}
@@ -502,7 +502,7 @@ export function SupplyMain({ initial }) {
         <To view='impact'>影響の大きい薬をすべて見る</To>
       </section>
       <section className='st-card' id='list'>
-        <h2 className='st-h2'>限定出荷・供給停止の薬の一覧{live && `（${live.list.length}種類）`}</h2>
+        <h2 className='st-h2'>出荷調整・供給停止の薬の一覧{live && `（${live.list.length}種類）`}</h2>
         {live ? <FullList d={live} step={20} /> : <Wait data={live} />}
         <To view='list'>一覧だけのページで見る</To>
       </section>
@@ -589,7 +589,7 @@ function TrendView({ now }) {
       <div className='sp-scroll'>
         <table className='sp-table'>
           <thead>
-            <tr>{['記録日', '限定出荷', '供給停止', '合計', '薬価削除', '全品目'].map((h, i) => <th key={h} className={i ? 'n' : undefined}>{h}</th>)}</tr>
+            <tr>{['記録日', '出荷調整（限定出荷）', '供給停止', '合計', '薬価削除', '全品目'].map((h, i) => <th key={h} className={i ? 'n' : undefined}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {[...t.all].reverse().map(([d, a, b, c, n]) => (
@@ -605,7 +605,7 @@ function TrendView({ now }) {
           </tbody>
         </table>
       </div>
-      <CsvButtons items={[{ label: '品目数の推移', filename: '薬の供給不足の推移.csv', rows: () => [['記録日', '限定出荷', '供給停止', '薬価削除による限定・停止', '全品目'], ...t.all, [], SRC] }]} />
+      <CsvButtons items={[{ label: '品目数の推移', filename: '薬の供給不足の推移.csv', rows: () => [['記録日', '出荷調整（限定出荷）', '供給停止', '薬価削除による出荷調整・停止', '全品目'], ...t.all, [], SRC] }]} />
     </>
   );
 }

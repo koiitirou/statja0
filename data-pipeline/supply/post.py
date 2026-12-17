@@ -109,10 +109,11 @@ def news(a, b, prod):
     return res
 
 
-HEAD = {'stop': '供給停止', 'limit': '限定出荷', 'back': '出荷改善'}
-LABEL = {**HEAD, 'limit': '限定出荷（出荷調整）'}  # 画像の見出し
+# 広く使われている「出荷調整」を主にし、厚労省の区分名「限定出荷」を添える。絞っている（出荷調整）と止まっている（供給停止）は混ぜない
+HEAD = {'stop': '供給停止', 'limit': '出荷調整（限定出荷）', 'back': '出荷改善'}
+LABEL = {**HEAD, 'stop': '供給停止（出荷停止）'}  # 画像の見出し
 MARK = {'stop': '🔴', 'limit': '🟡', 'back': '🟢'}
-TITLE, TAG = '【薬の限定出荷・出荷調整】', '#薬不足'
+TITLE, TAG = '【薬の出荷調整・供給停止】', '#薬不足'
 
 
 def news_text(now, before, chg):
@@ -246,11 +247,11 @@ def news_image(now, before, chg, path):
 def total_image(trend, marks, impact, path):
     """2枚目：全体の品目数の推移と、影響の大きい薬"""
     now, total = trend[-1], lambda t: t[1] + t[2]
-    im, d = frame('限定出荷・供給停止の全体', f'{jd(now[0])}時点  全{nf(now[4])}品目のうち{nf(total(now))}品目')
+    im, d = frame('出荷調整・供給停止の全体', f'{jd(now[0])}時点  全{nf(now[4])}品目のうち{nf(total(now))}品目')
     # 1か月前に一番近い記録
     o = lambda t: date.fromisoformat(t).toordinal()
     old = min(marks, key=lambda x: abs(o(now[0]) - o(x['from']) - 30))
-    for x, name, i, c in ((40, '限定出荷（出荷調整）', 1, AMBER), (612, '供給停止', 2, RED)):
+    for x, name, i, c in ((40, '出荷調整（限定出荷）', 1, AMBER), (612, '供給停止（出荷停止）', 2, RED)):
         d.rounded_rectangle((x, 246, x + 548, 486), 18, fill=BG)
         d.text((x + 30, 264), name, font=font(40, True), fill=c)
         d.text((x + 30, 312), nf(now[i]), font=font(96, True), fill=INK)
@@ -269,7 +270,7 @@ def total_image(trend, marks, impact, path):
         d.text((x0 - 14, Y(v)), nf(v), font=font(30), fill=SUB, anchor='rm')
     for yy in range(int(a[0][:4]) + 1, int(now[0][:4]) + 1):
         d.text((X(f'{yy}-01-01'), y0 + 14), f'{yy}年', font=font(30), fill=SUB, anchor='ma')
-    for i, c, name in ((1, AMBER, '限定出荷'), (2, RED, '供給停止')):
+    for i, c, name in ((1, AMBER, '出荷調整'), (2, RED, '供給停止')):
         pts = [(X(t[0]), Y(t[i])) for t in trend]
         d.line(pts, fill=c, width=7, joint='curve')
         d.ellipse((pts[-1][0] - 10, pts[-1][1] - 10, pts[-1][0] + 10, pts[-1][1] + 10), fill=c)
@@ -312,7 +313,7 @@ def pick_text(now, r, name, s, brand):
     x, y = b[1] - a[1], b[1] * a[2] - a[1] * b[2]  # 品目数と割合の両方が同じ向きに動いたときだけ、改善・悪化と書く
     move = '当時より出荷は改善しています。' if x < 0 and y < 0 else '当時より出荷は悪化しています。' if x > 0 and y > 0 else ''
     return (f"{TITLE}今日の薬\n{yen(name)}" + (f'（商品名：{brand}など）' if brand else '') + f"\n{yen(r['c'])}\n\n"
-            f"供給不足（限定出荷・供給停止）は{b[2]}品目中{b[1]}品目（{md(now[0])}時点）。{ym}は{a[2]}品目中{a[1]}品目でした。{move}\n\n"
+            f"供給不足（出荷調整・供給停止）は{b[2]}品目中{b[1]}品目（{md(now[0])}時点）。{ym}は{a[2]}品目中{a[1]}品目でした。{move}\n\n"
             f"{TAG}\nhttps://statja.com/ndb/prescription/sum_{r['id']}")
 
 
@@ -321,7 +322,7 @@ def pick_image(now, r, name, s, path):
     im, d = frame(yen(name), f'{jd(now[0])}時点の出荷状況')
     a, b = s[0], s[-1]
     put(d, (56, 250), yen(r['c']), 36, W - 112, fill=SUB)
-    d.text((56, 306), '供給不足の品目（限定出荷・供給停止）', font=font(42, True), fill=INK)
+    d.text((56, 306), '供給不足の品目（出荷調整・供給停止）', font=font(42, True), fill=INK)
     d.text((56, 366), str(b[1]), font=font(150, True), fill=AMBER)
     d.text((76 + d.textlength(str(b[1]), font=font(150, True)), 466), f'/ {b[2]}品目中', font=font(54, True), fill=INK)
     d.text((56, 560), f"2024年度の処方数の{r['s']:.0f}%を占めていた品目です", font=font(38), fill=INK)
@@ -364,7 +365,7 @@ def make(folder, a, b, prod, stem, day):
         text = pick_text(trend[-1], r, name, s, Brands(b, prod).find(r['id'][:7]))
     total_image(trend, now['marks'], now['impact'], p2)
     t = trend[-1]
-    alt = (f'{jd(t[0])}時点の限定出荷（出荷調整）は{nf(t[1])}品目、供給停止は{nf(t[2])}品目。供給不足の品目が1年間の処方数に占める割合：'
+    alt = (f'{jd(t[0])}時点の出荷調整（限定出荷）は{nf(t[1])}品目、供給停止は{nf(t[2])}品目。供給不足の品目が1年間の処方数に占める割合：'
            + '、'.join(f"{yen(r['n'])} {r['s']:.0f}%" for r in now['impact'][:5]))
     return text, [(p1, text.split('https://')[0].strip()), (p2, alt)]
 

@@ -2,8 +2,9 @@
 // 状況の1文字（data-pipeline/supply/build.py と同じ）
 export const STATUS = {
   0: { name: '通常出荷', color: '#5cb583' },
-  1: { name: '限定出荷', color: '#d98200' },
-  2: { name: '供給停止', color: '#c22f3d' },
+  // 広く使われている「出荷調整」を主にし、厚労省の区分名「限定出荷」を添える。絞っている（1）と止まっている（2）は混ぜない
+  1: { name: '出荷調整（限定出荷）', short: '出荷調整', color: '#d98200' },
+  2: { name: '供給停止', short: '供給停止', color: '#c22f3d' },
   3: { name: '薬価削除（販売終了へ）', color: '#8a93a3' },
   '-': { name: '記録なし', color: 'transparent' },
 };
@@ -101,7 +102,7 @@ export function tally(items) {
   return t;
 }
 
-const parts = (t) => [t[1] && `限定出荷${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
+const parts = (t) => [t[1] && `出荷調整${t[1]}`, t[2] && `供給停止${t[2]}`].filter(Boolean).join('・');
 
 /** ページ作成時に出す文章と題名。cur は loadSupply の戻り値、own はこのページの品目（一般名ページでは無し） */
 export function supplyTexts(cur, own, name) {
@@ -115,7 +116,7 @@ export function supplyTexts(cur, own, name) {
     return {
       c: own.c,
       short: isShort(own.c),
-      tag: STATUS[own.c].name,
+      tag: STATUS[own.c].short || STATUS[own.c].name,
       line: st,
       text: `${name}の出荷状況は、${on}時点で「${st}」です${isShort(own.c) && own.t ? `（${own.t}）` : ''}。${isShort(own.c) && why ? `${why}とされています。` : ''}${
         own.c !== '0' && ok ? `同じ成分では、ほかに${ok}品目が通常出荷です。` : ''
@@ -126,10 +127,10 @@ export function supplyTexts(cur, own, name) {
   return {
     c,
     short: t.short > 0,
-    tag: t.short ? `${STATUS[c].name}あり` : '',
+    tag: t.short ? `${STATUS[c].short}あり` : '',
     line: t.short ? `${t.all}品目中${t.short}品目が供給不足（${parts(t)}）` : `供給不足の品目なし（全${t.all}品目）`,
     text: t.short
-      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。${t[1] ? '限定出荷は「出荷調整」とも呼ばれます。' : ''}`
-      : `${name}の出荷状況は、${on}時点で限定出荷・供給停止の品目はありません（全${t.all}品目）。`,
+      ? `${name}の出荷状況は、${on}時点で${t.all}品目のうち${t.short}品目が供給不足（${parts(t)}）、${t[0]}品目が通常出荷です。${t[1] ? '出荷調整は、厚生労働省の区分では「限定出荷」です。' : ''}`
+      : `${name}の出荷状況は、${on}時点で出荷調整（限定出荷）・供給停止の品目はありません（全${t.all}品目）。`,
   };
 }

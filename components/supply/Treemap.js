@@ -141,7 +141,7 @@ export default function Treemap({ rows }) {
         </ul>
       )}
       <p className='sp-note'>
-        面積は「影響する量」です。いま供給不足（限定出荷・供給停止）の品目が、2024年度の1年間に処方されていた量で、実際に足りない量ではありません。錠剤・カプセルで計算できる薬の{items.length > LIMIT ? `うち、多い順に${LIMIT}${classes ? '分類' : '種類'}` : `${items.length}${classes ? '分類' : '種類'}`}を出しています。
+        面積は「影響する量」です。いま供給不足（出荷調整・供給停止）の品目が、2024年度の1年間に処方されていた量で、実際に足りない量ではありません。錠剤・カプセルで計算できる薬の{items.length > LIMIT ? `うち、多い順に${LIMIT}${classes ? '分類' : '種類'}` : `${items.length}${classes ? '分類' : '種類'}`}を出しています。
       </p>
     </>
   );

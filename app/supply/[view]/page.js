@@ -21,7 +21,7 @@ export default async function SupplyViewPage({ params }) {
   return (
     <Layout bare>
       <div className='st-page'>
-        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '薬の供給不足の推移', href: '/supply' }, { name: v.name }]} />
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '薬の出荷調整・供給停止', href: '/supply' }, { name: v.name }]} />
         <h1 className='st-h1'>{v.title}</h1>
         <p className='sp-note'>{v.lead}</p>
         <SupplyView view={view} />

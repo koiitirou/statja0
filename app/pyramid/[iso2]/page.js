@@ -3,6 +3,7 @@ import pop_path0 from '@/components/pop/pop_path.json';
 import pop_path11 from '@/components/pop/jpop_path1.json';
 import pop_path12 from '@/components/pop/jpop_path2.json';
 import PyramidClient from './PyramidClient';
+import { pyramidInsight } from '@/components/data/function/world_insight';
 
 const pop_path = pop_path0.concat(pop_path11).concat(pop_path12);
 
@@ -82,10 +83,13 @@ export default async function PyramidPage({ params }) {
     { name: `${con_name}の人口ピラミッド` },
   ];
 
+  // 要点の文章と年の範囲だけページに入れる。各年の人口（推移）はブラウザで GCS から読む
+  const span = res2.length ? [res2[0].yrs, res2[res2.length - 1].yrs] : null;
   return (
     <PyramidClient
       iso2={iso2}
-      res2={res2}
+      span={span}
+      insight={span ? pyramidInsight(res2, con_name) : null}
       res3={res3 || null}
       con_name={con_name}
       breadcrumbItems={breadcrumbItems}

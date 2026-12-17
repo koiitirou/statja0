@@ -3,9 +3,14 @@
 import * as React from 'react';
 import { Spark } from '@/components/kaigo/charts';
 import { val, sign } from './data';
+import { useGcs } from '@/components/data/gcs';
 
-/** rows: [{id, n, g, lv, u, s, r:最新の順位, r0:最初の順位, q:3年平均の順位, x:全国比%}] */
-export default function ItemTable({ groups, rows, years, city }) {
+/**
+ * rows: [{id, n, g, lv, u, v:最新の金額, k:元データの行番号, r:最新の順位, q:3年平均の順位, x:全国比%}]
+ * 各項目の推移（スパークライン）はページに入れず、ブラウザで src（GCS の市のデータ）から読む
+ */
+export default function ItemTable({ groups, rows, years, city, src }) {
+  const d = useGcs(src);
   const [g, setG] = React.useState(groups[0][0]);
   const [q, setQ] = React.useState('');
   const L = years.length - 1;
@@ -45,12 +50,12 @@ export default function ItemTable({ groups, rows, years, city }) {
                 <td style={{ paddingLeft: w ? undefined : 8 + Math.max(0, r.lv - 1) * 9, fontWeight: r.lv < 4 ? 700 : 400 }}>
                   <a href={`/kakei/item/${r.id}`}>{r.n}</a>
                 </td>
-                <td>{val(r.s[L], r.u)}</td>
+                <td>{val(r.v, r.u)}</td>
                 <td>{sign(r.x)}</td>
                 <td>{r.r ? `${r.r}位` : '－'}</td>
                 <td>{r.q ? `${r.q}位` : '－'}</td>
                 <td>
-                  <Spark values={r.s} years={years} name={`${city}の${r.n}`} unit={r.u} suffix='年' />
+                  {d && d.rows[r.k] ? <Spark values={d.rows[r.k].s} years={years} name={`${city}の${r.n}`} unit={r.u} suffix='年' /> : null}
                 </td>
               </tr>
             ))}

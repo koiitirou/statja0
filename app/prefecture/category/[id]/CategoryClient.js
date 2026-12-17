@@ -1,4 +1,5 @@
 'use client';
+import { useGcs } from '@/components/data/gcs';
 import { Layout } from '@/components/layout';
 import Pr2_map from '@/components/data/function/pr2_map';
 import RankDuo from '@/components/data/function/rank_duo';
@@ -15,6 +16,8 @@ import { KpiRow, Tag, LeadBox } from '@/components/ui';
 const fmt = (v) => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).format(v);
 
 export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRef1, thisRef2, thisRelated, insight, regions = {} }) {
+  // 年ごとの表（推移）はページに入れず、ブラウザで GCS から読む
+  const yearRows = useGcs(insight && insight.hasYearRows ? `insight/pref/${id}.json` : null)?.yearRows;
   var marks = [];
   const tml0 = Array.isArray(initialSsg1.def.tml) ? initialSsg1.def.tml : [initialSsg1.def.tml];
   for (let i = 0; i < tml0.length; i++) {
@@ -240,7 +243,8 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
                     </tr>
                   </thead>
                   <tbody>
-                    {[...insight.yearRows].reverse().map((r) => (
+                    {!yearRows && (<tr><td colSpan={9}>読み込み中…</td></tr>)}
+                    {[...(yearRows || [])].reverse().map((r) => (
                       <tr key={r.year}>
                         <td>{r.year}</td>
                         <td>{r.total == null ? '－' : fmt(r.total)}</td>

@@ -64,5 +64,5 @@ export default async function VegetablePage({ params }) {
   const related = me ? array4.filter((s) => s.params.c1 == me.params.c1).map((s) => ({ id: s.params.yasai, nm: s.params.nm })) : [];
   const group = me && yasai_path.refs[me.params.c1] ? yasai_path.refs[me.params.c1].params : null;
 
-  return <VegetableClient ssg1={ssg1} yasai={yasai} insight={insight} regions={regions} related={related} group={group ? { nam: group.nam, lnk: group.lnk } : null} />;
+  return <VegetableClient ssg1={ssg1} yasai={yasai} insight={insight && { ...insight, yearRows: undefined, hasYearRows: !!(insight.yearRows && insight.yearRows.length) }} regions={regions} related={related} group={group ? { nam: group.nam, lnk: group.lnk } : null} />;
 }

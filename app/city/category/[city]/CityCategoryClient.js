@@ -1,4 +1,5 @@
 'use client';
+import { useGcs } from '@/components/data/gcs';
 import { Layout } from '@/components/layout';
 import { Box } from '@mui/material';
 import Link from 'next/link';
@@ -122,7 +123,7 @@ export default function CityCategoryClient({ ssg1, city, total, insight }) {
         )}
         <div id='ranking' />
         <Retable did1={did1} ssg1={ssg1} total={total} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} />
-        {insight && <CityInsightCards insight={insight} name={ssg1.def.tl1} unit={unit1} />}
+        {insight && <CityInsightCards insight={insight} name={ssg1.def.tl1} unit={unit1} city={city} />}
           <p className='st-source'>出典：「政府統計の総合窓口(e-Stat)」</p>
       </Box>
     </Layout>
@@ -130,7 +131,9 @@ export default function CityCategoryClient({ ssg1, city, total, insight }) {
 }
 
 /** 文章と表の欄：人口あたり、都道府県ごとの1位、推移 */
-function CityInsightCards({ insight, name, unit }) {
+function CityInsightCards({ insight, name, unit, city }) {
+  // 年ごとの表（推移）はページに入れず、ブラウザで GCS から読む
+  const yearRows = useGcs(insight && insight.hasYearRows ? `insight/city/${city}.json` : null)?.yearRows;
   const nf = (v, d = 2, min = 0) => new Intl.NumberFormat('ja-JP', { minimumFractionDigits: min, maximumFractionDigits: d }).format(v);
   const { per } = insight;
   const cell = (code, label) => (
@@ -237,7 +240,8 @@ function CityInsightCards({ insight, name, unit }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {[...insight.yearRows].reverse().map((r) => (
+                  {!yearRows && (<tr><td colSpan={9}>読み込み中…</td></tr>)}
+                    {[...(yearRows || [])].reverse().map((r) => (
                     <tr key={r.year}>
                       <td>{r.year}</td>
                       <td>{r.total == null ? '－' : nf(r.total)}</td>

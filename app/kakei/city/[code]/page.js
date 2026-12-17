@@ -154,7 +154,8 @@ export default async function CityPage({ params }) {
           groups={ix.groups}
           years={ys}
           city={d.n}
-          rows={rows.map((r) => ({ id: r.i.id, n: r.i.n, g: r.i.g, lv: r.i.lv, u: r.i.u, s: r.s, r: r.r[L], q: r.r3, x: r.i.nat[L] && r.s[L] != null ? (r.s[L] / r.i.nat[L] - 1) * 100 : null }))}
+          src={`kakei/city/${code}.json`}
+          rows={rows.map((r, k) => ({ id: r.i.id, n: r.i.n, g: r.i.g, lv: r.i.lv, u: r.i.u, v: r.s[L], k, r: r.r[L], q: r.r3, x: r.i.nat[L] && r.s[L] != null ? (r.s[L] / r.i.nat[L] - 1) * 100 : null }))}
         />
       </section>
       <section className='st-card'>

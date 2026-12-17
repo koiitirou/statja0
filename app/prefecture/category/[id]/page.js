@@ -99,7 +99,7 @@ export default async function CategoryPage({ params }) {
       thisRef1={thisRef1}
       thisRef2={thisRef2}
       thisRelated={thisRelated}
-      insight={insight}
+      insight={insight && { ...insight, yearRows: undefined, hasYearRows: !!(insight.yearRows && insight.yearRows.length) }}
       regions={regions}
     />
   );

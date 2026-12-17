@@ -7,13 +7,17 @@ import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
 import Search_dpc from '@/components/data/function/search_dpc';
 import { KpiRow, Tag, fmtNum, LeadBox, YearTable, DpcAbout } from '@/components/ui';
+import { GcsWait, useGcs } from '@/components/data/gcs';
 
 export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, nidName, otherPrefs, otherDiseases }) {
   const { ken, dis, year, kpi, nat } = insight;
   // 元データの列をそのまま使う（順位・都道府県・病院名のあとに、件数と在院日数の各列）
-  const years = Object.keys(insight.byYear).sort();
+  // ページには当年度の分だけ入れ、年度ごとの表（推移）はブラウザで GCS から読む
+  const full = useGcs(`insight/dpc_pref/${did}_${insight.sq}.json`);
+  const byYear = useMemo(() => (full && full.byYear) || { [year]: { columns, rows: insight.rows } }, [full, year, columns, insight]);
+  const years = Object.keys(byYear).sort();
   const [yr, setYr] = useState(year);
-  const cur = insight.byYear[yr] || { columns, rows: insight.rows };
+  const cur = byYear[yr] || { columns, rows: insight.rows };
   const groups = cur.columns.filter((c) => Array.isArray(c.columns));
   // グラフに出す病院（初期値は最新年度の県内上位3病院）
   const [picked, setPicked] = useState(() => insight.rows.slice(0, 3).map((r) => r.hkj[1]));
@@ -28,14 +32,14 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
   const m = metrics.find((x) => x.key === metric);
   const names = useMemo(() => {
     const o = {};
-    years.forEach((y) => insight.byYear[y].rows.forEach((r) => (o[r.hkj[1]] = String(r.hkj[0]).replace(/\s+/g, ' ').trim())));
+    years.forEach((y) => byYear[y].rows.forEach((r) => (o[r.hkj[1]] = String(r.hkj[0]).replace(/\s+/g, ' ').trim())));
     return o;
-  }, [insight]);
+  }, [byYear]);
   const chartData = useMemo(
     () =>
       years.map((y) => {
         const row = { year: y };
-        insight.byYear[y].rows.forEach((r) => {
+        byYear[y].rows.forEach((r) => {
           if (picked.includes(r.hkj[1])) {
             const v = Number(String(r[metric] ?? '').trim());
             row[r.hkj[1]] = String(r[metric] ?? '').trim() === '' || !Number.isFinite(v) ? null : v;
@@ -43,7 +47,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
         });
         return row;
       }),
-    [insight, picked, metric],
+    [byYear, picked, metric],
   );
   const maxKll = cur.rows.reduce((mx, r) => Math.max(mx, Number(r.kll) || 0), 0);
   const kpiItems = [
@@ -100,7 +104,11 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
             </label>
             <span className='st-note'>表の左端のチェックで病院を選べます（8病院まで）</span>
           </Box>
-          <TrendChart data={chartData} series={picked.map((id) => ({ key: id, name: names[id] || id }))} unit={m.unit} reversed={!!m.rev} />
+          {full ? (
+            <TrendChart data={chartData} series={picked.map((id) => ({ key: id, name: names[id] || id }))} unit={m.unit} reversed={!!m.rev} />
+          ) : (
+            <GcsWait data={full} height={340} />
+          )}
         </div>
 
         <Box className='st-duo-table' id='ranking'>

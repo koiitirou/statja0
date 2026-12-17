@@ -2,7 +2,7 @@
 // 処方薬ページの「出荷状況」。今の状況（cur）はページ作成時に文字で出し、推移（d）はブラウザで読む。
 //   一般名のページ：成分全体の推移と、どの会社が出せているか
 //   商品のページ　：その品目の推移と、通常出荷の同成分品
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import CsvButtons from '@/components/CsvButtons';

@@ -515,6 +515,10 @@ main input[type='checkbox'] {
   color: #8c4310;
 }
 
+/* 画面幅を狭めた直後、グラフが前の幅のまま残る一瞬に、ページを横へ押し広げないようにする */
+.recharts-responsive-container {
+  overflow-x: clip;
+}
 /* グラフのツールチップ（recharts）。枠を付け、スマホではグラフを覆わない大きさに抑える */
 .recharts-tooltip-wrapper .MuiBox-root {
   background: rgba(255, 255, 255, 0.97) !important;

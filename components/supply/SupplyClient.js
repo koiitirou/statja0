@@ -456,10 +456,15 @@ function FullList({ d, step }) {
   );
 }
 
-/** /supply の本体。ページ作成時の数字で出し、ブラウザで最新のものに差し替える */
-export function SupplyMain({ initial }) {
+/** /supply の本体。数字はすべてブラウザで最新のものを読む */
+export function SupplyMain() {
   const live = useSupply('now');
-  const d = live && live.log && live.date >= initial.date ? live : initial;
+  if (!live) return <div style={{ minHeight: '100vh' }}><Wait data={live} /></div>;
+  return <SupplyBody live={live} />;
+}
+
+function SupplyBody({ live }) {
+  const d = live;
   // moved の無い古いデータなら、最初の記録との比較を出す
   const periods = d.moved?.length ? d.moved : [{ from: d.first, better: d.better, worse: d.worse }];
   const [from, setFrom] = useState(null);

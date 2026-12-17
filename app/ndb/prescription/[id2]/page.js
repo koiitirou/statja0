@@ -55,7 +55,6 @@ export default async function PrescriptionPage({ params }) {
   if (!res2) notFound();
 
   const con_name = res2.def.dn2;
-  const supply = await loadSupply(res2.def.dc2);
   const breadcrumbItems = [
     { name: 'トップ', href: '/' },
     { name: '処方ランキング', href: '/ndb' },
@@ -74,7 +73,7 @@ export default async function PrescriptionPage({ params }) {
   return (
     <>
       <JsonLd data={datasetJsonLd} />
-      <PrescriptionClient id2={id2} res2={res2} con_name={con_name} breadcrumbItems={breadcrumbItems} supply={supply} />
+      <PrescriptionClient id2={id2} res2={res2} con_name={con_name} breadcrumbItems={breadcrumbItems} />
     </>
   );
 }

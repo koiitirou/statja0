@@ -1,6 +1,7 @@
 """raw/*.xlsx（日ごとの供給状況）から、サイトが読む JSON を out/supply/ に作る。
 
 now.json          最新の数字、処方数でみた影響、改善・悪化した成分、成分の一覧、直近の変化
+days.json         記録のある日の一覧（成分ファイルを毎日書き換えずに済むよう、ブラウザはこちらの日付を使う）
 trend.json        日ごとの品目数と、now.json に出る成分の推移（ブラウザで読む）
 drug/<成分>.json  品目ごとの状況の移り変わり（推移はブラウザで読み、今の状況だけページ作成時に使う。成分は処方薬ページの ID と同じ）
 
@@ -8,10 +9,12 @@ drug/<成分>.json  品目ごとの状況の移り変わり（推移はブラウ
 「供給不足」は 1 と 2 の合計。3 は販売終了に向かう品目なので分けて数える。
 """
 import glob
+import gzip
 import json
 import os
 import re
 import shutil
+import sys
 import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -20,6 +23,8 @@ import openpyxl
 
 DATA = os.environ.get('STATJA_DATA_DIR', 'C:/Folder/statja-data')
 RAW = os.path.join(DATA, 'supply', 'raw')
+PARSED = os.path.join(DATA, 'supply', 'parsed', 'v1')  # read() の結果の控え。read() を変えたら v を上げる
+NDB_MAP = os.path.join(DATA, 'supply', 'ndb_map.json')  # drug_pages() の結果の控え。処方薬の出力が無い環境で使う
 OUT = os.path.join(DATA, 'supply', 'out', 'supply')
 NDB = os.path.join(DATA, 'ndb', 'out')
 FORM = {'内': 'nai', '外': 'gai', '注': 'tyu'}
@@ -81,7 +86,37 @@ def read(path):
     return out
 
 
+def read_cached(d):
+    """read() を、控えがあればそこから返す（Excel の読み込みは1つ数秒かかるため）"""
+    p = os.path.join(PARSED, f'{d}.json.gz')
+    if os.path.exists(p):
+        with gzip.open(p, 'rt', encoding='utf-8') as f:
+            o = json.load(f)
+    else:
+        o = read(os.path.join(RAW, f'{d}.xlsx'))
+        os.makedirs(PARSED, exist_ok=True)
+        with gzip.open(p, 'wt', encoding='utf-8') as f:
+            json.dump(o, f, ensure_ascii=False)
+    # 同じ文字が何百日分も並ぶので、1つにまとめてメモリを抑える
+    one = lambda x: sys.intern(x) if isinstance(x, str) else x
+    return o and {one(k): tuple(one(x) for x in v) for k, v in o.items()}
+
+
+def recorded():
+    """記録のある日（Excel か控えのどちらかがあるもの）"""
+    return sorted({os.path.basename(p)[:6] for p in glob.glob(os.path.join(RAW, '*.xlsx')) + glob.glob(os.path.join(PARSED, '*.json.gz'))})
+
+
 def drug_pages():
+    if not glob.glob(os.path.join(NDB, 'shohou', 'sum_*_ind_ssg.json')):
+        j = json.load(open(NDB_MAP, encoding='utf-8'))
+        return {(n, f): tuple(v) for n, f, *v in j['prod']}, j['ings']
+    prod, ings = from_ndb()
+    dump(NDB_MAP, {'prod': [[*k, *v] for k, v in prod.items()], 'ings': ings})
+    return prod, ings
+
+
+def from_ndb():
     """処方薬ランキング（最新年度）から、品名 → (成分ID, 商品ID, 処方数) と、成分ID → 情報"""
     prod, ings = {}, {}
     for p in glob.glob(os.path.join(NDB, 'shohou', 'sum_*_ind_ssg.json')):
@@ -110,9 +145,8 @@ def dump(path, o):
 
 def main():
     snap = {}
-    for p in sorted(glob.glob(os.path.join(RAW, '*.xlsx'))):
-        d = os.path.basename(p)[:6]
-        s = read(p)
+    for d in recorded():
+        s = read_cached(d)
         if s is None:
             print('YJコードの列が無いので使わない', d)
         elif len(s) < 10000:
@@ -175,8 +209,23 @@ def main():
     better = sorted((r for r in moved if rate(r['b']) < rate(r['a'])), key=lambda r: rate(r['b']) - rate(r['a']))[:8]
     worse = sorted((r for r in moved if rate(r['b']) > rate(r['a'])), key=lambda r: rate(r['a']) - rate(r['b']))[:8]
 
-    # 直近の変化：6日以上前で一番近い記録と比べる
+    # 1か月前・半年前に一番近い記録と比べて、改善・悪化した成分（画面はこちらを使う。上の better と worse は前の版の画面のため）
     to_d = lambda d: date(2000 + int(d[:2]), int(d[2:4]), int(d[4:]))
+    periods = []
+    for back in (30, 182):
+        d = min(days[:-1], key=lambda x: abs((to_d(last) - to_d(x)).days - back))
+        if any(x['from'] == iso(d) for x in periods):
+            continue
+        L = []
+        for r in rows:
+            a = by[d][r['g']]
+            if r['q'] >= 5e7 and r['id'] and len(a) >= 5 and r['b'][1] >= 5:
+                L.append({**r, 'a': [sum(short(c) for c in a), len(a)]})
+        diff = lambda r: rate(r['b']) - rate(r['a'])
+        periods.append({'from': iso(d), 'better': sorted((r for r in L if diff(r) < 0), key=lambda r: (diff(r), -r['q']))[:8],
+                        'worse': sorted((r for r in L if diff(r) > 0), key=lambda r: (-diff(r), -r['q']))[:8]})
+
+    # 直近の変化：6日以上前で一番近い記録と比べる
     prev = next((d for d in reversed(days[:-1]) if (to_d(last) - to_d(d)).days >= 6), days[0])
     chg = {'from': iso(prev), 'down': [], 'up': []}
     for yj, v in now.items():
@@ -196,8 +245,10 @@ def main():
     pub = lambda L: [{k: v for k, v in r.items() if k != 'g'} for r in L]
     dump(os.path.join(OUT, 'now.json'), {
         'date': iso(last), 'first': iso(first), 'now': trend[-1][1:], 'was': trend[0][1:], 'panel': panel,
-        'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg})
-    dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse}})
+        'impact': pub(impact), 'better': pub(better), 'worse': pub(worse), 'list': pub(lst), 'change': chg,
+        'moved': [{'from': x['from'], 'better': pub(x['better']), 'worse': pub(x['worse'])} for x in periods]})
+    dump(os.path.join(OUT, 'days.json'), [iso(d) for d in days])
+    dump(os.path.join(OUT, 'trend.json'), {'all': trend, 'ing': {r['id']: ser(r['g']) for r in better + worse + [r for x in periods for r in x['better'] + x['worse']]}})
 
     def runs(yj):
         """[[始まった日, 状況, 日付が確かなら1], …]。記録の間の変化は、更新した日があればその日、無ければ気づいた記録の日"""
@@ -238,6 +289,7 @@ def main():
     print(f'成分ページへの対応 {sum(y in link for y in now) / len(now):.1%}、供給不足の品目では {sum(y in link for y in bad) / len(bad):.1%}')
     print(f'状況の変化 {changes} 回のうち、日付が確かなもの {exact} 回')
     print('成分ファイル', n, '一覧', len(lst), '変化', chg['from'], len(chg['down']), len(chg['up']))
+    return {'days': days, 'trend': trend, 'linked': sum(y in link for y in now) / len(now), 'files': n}
 
 
 if __name__ == '__main__':

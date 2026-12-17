@@ -1,5 +1,5 @@
 import { server, ver } from '@/components/config';
-import { isDrugFile, summarize } from './status';
+import { isDrugFile, summarize, withDays } from './status';
 
 /**
  * ページ作成時に使う「今の状況」（題名・説明文・本文の文字）。推移は入れない。
@@ -11,5 +11,9 @@ export async function loadSupply(gid) {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`supply/drug/${gid}.json: HTTP ${res.status}`);
   const d = await res.json();
-  return isDrugFile(d) ? summarize(d) : null;
+  if (!isDrugFile(d)) return null;
+  const days = await fetch(`${server}/supply/days.json${ver}`, { next: { revalidate: false } })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  return summarize(withDays(d, days));
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import CsvButtons from '@/components/CsvButtons';
 import Trend, { Spark } from './Trend';
 import { jaDate, jaMonth, useSupply } from './data';
+import { ago, jaShort } from './status';
 
 const FORM = { nai: '内服', gai: '外用', tyu: '注射' };
 const qty = (r) => (r.q >= 1e8 ? `${(r.q / 1e8).toFixed(1)}億` : `${Math.round(r.q / 1e4).toLocaleString('ja-JP')}万`) + r.u;
@@ -44,15 +45,18 @@ export function TrendCard({ panel, first }) {
   );
 }
 
-export function MovedTable({ rows, first }) {
+function MovedTable({ rows, from }) {
   const t = useSupply('trend');
+  if (!rows.length) return <p>当てはまる成分はありません。</p>;
+  // 線は、比べている期間だけを描く
+  const k = t ? t.all.findIndex((x) => x[0] >= from) : 0;
   return (
     <div className='sp-scroll'>
       <table className='sp-table'>
         <thead>
           <tr>
             <th>成分</th>
-            <th className='n'>{jaMonth(first)}</th>
+            <th className='n'>{jaShort(from)}</th>
             <th>割合の推移</th>
             <th className='n'>いま</th>
           </tr>
@@ -62,13 +66,40 @@ export function MovedTable({ rows, first }) {
             <tr key={r.n + r.f}>
               <td><Name r={r} /></td>
               <td className='n'>{r.a.join('/')}</td>
-              <td>{t && t.ing[r.id] && <Spark days={t.all.map((x) => x[0])} ser={t.ing[r.id]} />}</td>
+              <td>{t && t.ing[r.id] && <Spark days={t.all.slice(k).map((x) => x[0])} ser={t.ing[r.id].slice(k)} />}</td>
               <td className='n'><strong>{r.b.join('/')}</strong></td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** 改善・悪化した成分。比べる時期（1か月前・半年前に近い記録）を切り替えられる */
+export function Moved({ periods, date }) {
+  const [i, setI] = useState(0);
+  const p = periods[i];
+  return (
+    <>
+      <div className='sp-tools' style={{ marginTop: 16 }}>
+        <div className='sp-seg' role='group' aria-label='比べる時期'>
+          {periods.map((x, k) => (
+            <button type='button' key={x.from} aria-pressed={i === k} onClick={() => setI(k)}>{ago(x.from, date)}と比べる</button>
+          ))}
+        </div>
+        <span className='sp-note'>{jaDate(p.from)}の記録と比較</span>
+      </div>
+      <div className='st-two' style={{ marginTop: 8 }}>
+        {[['better', '改善した成分'], ['worse', '悪化した成分']].map(([k, title]) => (
+          <section className='st-card' id={k} key={k}>
+            <h2 className='st-h2'>{title}</h2>
+            <p className='sp-note'>供給不足の品目数／全品目数</p>
+            <MovedTable rows={p[k]} from={p.from} />
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
 

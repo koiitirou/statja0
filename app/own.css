@@ -2845,6 +2845,36 @@ th:not(.n) > .sp-sort {
   color: inherit;
   cursor: pointer;
 }
+.dr-table th .st-sort {
+  margin-left: 2px;
+  color: #9aa3b2;
+}
+.dr-table th button:hover,
+.dr-table th button.on,
+.dr-table th button.on .st-sort {
+  color: #3451d1;
+}
+.dr-sort {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.dr-sort select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dr-sort button {
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid #d5dae3;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: #23389c;
+  cursor: pointer;
+}
 .dr-table td small {
   color: #5b6474;
   white-space: nowrap;
@@ -2852,6 +2882,11 @@ th:not(.n) > .sp-sort {
 @media (min-width: 900px) {
   .sp-gens {
     grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 700px) {
+  .dr-sort {
+    display: none !important;
   }
   .dr-scroll {
     overflow-x: auto;
@@ -2879,7 +2914,7 @@ th:not(.n) > .sp-sort {
   }
 }
 /* スマホも見出しのある表のまま、1つの薬を3段に詰める（横に動かさなくても全部の項目が見える） */
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .dr-table,
   .dr-table thead,
   .dr-table tbody {
@@ -2917,6 +2952,9 @@ th:not(.n) > .sp-sort {
   table.dr-table th {
     font-size: 11px;
     white-space: nowrap;
+  }
+  .dr-table th button {
+    padding: 4px 0;
   }
   table.dr-table :is(th:first-child, td.chk) {
     grid-area: 1 / 1;

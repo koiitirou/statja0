@@ -204,6 +204,13 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
           </select>
         )}
         <input className='st-input' value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${data.length}件から名前で探す`} aria-label='薬の名前で絞り込む' />
+        <span className='dr-sort'>
+          並べ替え
+          <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: UP.includes(e.target.value) ? 1 : -1 })} aria-label='並べ替える項目'>
+            {COLS[kind].filter(([k]) => k !== 'trend').map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+          </select>
+          <button type='button' onClick={() => setSort((s) => ({ ...s, dir: -s.dir }))}>{TEXT.includes(sort.key) ? (sort.dir > 0 ? '▲ 五十音順' : '▼ 逆順') : sort.key === 'rnk' ? (sort.dir > 0 ? '▲ 1位から' : '▼ 下位から') : sort.dir > 0 ? '▲ 小さい順' : '▼ 大きい順'}</button>
+        </span>
       </div>
       <div className='dr-scroll'>
         <table className={`st-full dr-table ${kind}`}>
@@ -212,7 +219,7 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
               <th />
               {COLS[kind].map(([k, t]) => (
                 <th key={k} className={k} aria-sort={sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
-                  {k === 'trend' ? t : <button type='button' onClick={() => by(k)}>{t}<span className='st-sort'>{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : ''}</span></button>}
+                  {k === 'trend' ? t : <button type='button' className={sort.key === k ? 'on' : undefined} title={`${t}で並べ替える`} onClick={() => by(k)}>{t}<span className='st-sort'>{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button>}
                 </th>
               ))}
             </tr>

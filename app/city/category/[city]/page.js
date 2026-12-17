@@ -74,6 +74,6 @@ export default async function CityCategoryPage({ params }) {
   const thisRef1 = cit_path.refs[thisParams?.params?.c1];
 
   return (
-    <CityCategoryClient ssg1={ssg1} city={city} total={total} insight={insight} />
+    <CityCategoryClient ssg1={ssg1} city={city} total={total} insight={insight && { ...insight, yearRows: undefined, hasYearRows: !!(insight.yearRows && insight.yearRows.length) }} />
   );
 }

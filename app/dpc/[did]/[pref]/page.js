@@ -91,7 +91,7 @@ export default async function DpcPrefPage({ params }) {
       <DpcPrefClient
         breadcrumbItems={breadcrumbItems}
         did={did}
-        insight={insight}
+        insight={{ ...insight, byYear: undefined }}
         columns={ssg1.table.columns}
         nidName={ssg1.definition.nid_name}
         otherPrefs={otherPrefs}

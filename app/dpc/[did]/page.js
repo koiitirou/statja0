@@ -133,7 +133,7 @@ export default async function DpcDidPage({ params }) {
         dhsh={null}
         icdis={icdis}
         same={sameDept(ssg1.definition)}
-        insight={insight}
+        insight={insight && { ...insight, map: undefined, mapRaw: undefined, hasMap: !!insight.map }}
       />
     </>
   );

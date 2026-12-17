@@ -44,6 +44,7 @@ import popularDpc from '@/components/ga_popular/dpc.json';
 import { KpiRow, NextLinks, Tag, fmtNum, rich, LeadBox, YearTable, DpcAbout } from '@/components/ui';
 import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import Pr2_map from '@/components/data/function/pr2_map';
+import { GcsWait, useGcs } from '@/components/data/gcs';
 import { tokens } from '@/theme';
 
 // eslint-disable-next-line react/display-name
@@ -112,6 +113,8 @@ fuzzyTextFilterFn.autoRemove = (val) => !val;
 //////////////////////////
 ////////////////App ()
 const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArray, icdis, insight, same = [] }) => {
+  // 年度ごとの地図（推移）はページに入れず、ブラウザで GCS から読む
+  const mapFull = useGcs(insight && insight.hasMap ? `insight/dpc/${did1}.json` : null);
   /////////////////
   const tDis = dhsh ? tArray.params.dext : ssg1.definition.dis;
   const DisDes = ({ tDis, ssg1, did1 }) => {
@@ -546,7 +549,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
           </Typography>
           <Box className='st-insight'>
             <LeadBox id='pref-point' as='h3' title={`地域の要点（${insight.year}年度）`} lines={insight.pref.text} />
-            {insight.map && (
+            {insight.hasMap && (
               <Box className='st-map'>
                 <Box className='st-chips' role='group' aria-label='地図に表示する値'>
                   <button type='button' className={mapMode === 'per' ? 'on' : ''} onClick={() => setMapMode('per')}>
@@ -556,12 +559,16 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                     件数（実数）
                   </button>
                 </Box>
-                <Pr2_map
-                  key={mapMode}
-                  ssg1={mapMode === 'raw' ? insight.mapRaw : insight.map}
-                  isfetch={true}
-                  marks={insight.map.def.tml.map((y) => ({ value: Number(y) }))}
-                />
+                {mapFull && mapFull.map ? (
+                  <Pr2_map
+                    key={mapMode}
+                    ssg1={mapMode === 'raw' ? mapFull.mapRaw : mapFull.map}
+                    isfetch={true}
+                    marks={mapFull.map.def.tml.map((y) => ({ value: Number(y) }))}
+                  />
+                ) : (
+                  <GcsWait data={mapFull && null} height={600} />
+                )}
                 <p className='st-note'>
                   {mapMode === 'raw'
                     ? '病院のある都道府県ごとに、掲載病院の治療実績を合計した値です。'
@@ -631,7 +638,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
         <Kihon ssg1={ssg1} summary={summary} />
       </Box>
 
-      <DpcAbout perCapita={!!(insight && insight.map)} />
+      <DpcAbout perCapita={!!(insight && insight.hasMap)} />
 
       <NextLinks
         groups={[

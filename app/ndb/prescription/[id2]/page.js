@@ -68,7 +68,8 @@ export default async function PrescriptionPage({ params }) {
   return (
     <>
       <JsonLd data={datasetJsonLd} />
-      <PrescriptionClient id2={id2} res2={res2} con_name={con_name} breadcrumbItems={breadcrumbItems} />
+      {/* 要点の文章と当年の数字だけページに入れる。推移のデータはブラウザで GCS から読む */}
+      <PrescriptionClient id2={id2} def={res2.def} insight={ndbDrugInsight(res2)} con_name={con_name} breadcrumbItems={breadcrumbItems} />
     </>
   );
 }

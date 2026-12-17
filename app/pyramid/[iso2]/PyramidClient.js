@@ -4,11 +4,12 @@ import { Box, Typography } from '@mui/material';
 import Search_country from '@/components/data/function/search_country';
 import Pyramid2 from '@/components/data/function/Pyramid2';
 import { KpiRow, LeadBox, Tag } from '@/components/ui';
-import { pyramidInsight } from '@/components/data/function/world_insight';
+import { GcsWait, useGcs } from '@/components/data/gcs';
 import Breadcrumb from '@/components/Breadcrumb';
 
-export default function PyramidClient({ iso2, res2, res3, con_name, breadcrumbItems }) {
-  if (!res2 || res2.length === 0) {
+export default function PyramidClient({ iso2, span, insight, res3, con_name, breadcrumbItems }) {
+  const res2 = useGcs(span ? `yr5out/${iso2}.json` : null);
+  if (!span) {
     return (
       <Layout>
         <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
@@ -17,9 +18,6 @@ export default function PyramidClient({ iso2, res2, res3, con_name, breadcrumbIt
       </Layout>
     );
   }
-
-  // 要点（ページ作成時に読んだ全年のデータから作る）
-  const insight = pyramidInsight(res2, con_name);
 
   return (
     <Layout bare>
@@ -30,13 +28,13 @@ export default function PyramidClient({ iso2, res2, res3, con_name, breadcrumbIt
         <Box>
           <Tag>人口ピラミッド</Tag>
           <Tag tone='grey'>
-            {res2[0].yrs}〜{res2[res2.length - 1].yrs}年
+            {span[0]}〜{span[1]}年
           </Tag>
         </Box>
         <LeadBox title={`${insight.year}年の要点`} lines={insight.lead} id='lead' />
         <KpiRow items={insight.kpi} />
         <Box className='st-card'>
-          <Pyramid2 res2={res2} res3={res3} con_name={con_name} iso2={iso2} />
+          {res2 && res2.length ? <Pyramid2 res2={res2} res3={res3} con_name={con_name} iso2={iso2} /> : <GcsWait data={res2 && null} height={2500} />}
         </Box>
       </Box>
     </Layout>

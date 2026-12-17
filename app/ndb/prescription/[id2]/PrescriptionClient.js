@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox, Tag } from '@/components/ui';
-import { ndbDrugInsight } from '@/components/data/function/ndb_insight';
+import { GcsWait, loadGcs, useGcs } from '@/components/data/gcs';
 import CsvButtons from '@/components/CsvButtons';
 import DrugSupply, { SupplyLine } from '@/components/supply/DrugSupply';
 import { useSupply } from '@/components/supply/data';
@@ -22,10 +22,11 @@ const Pyramid2 = dynamic(
   { ssr: false }
 );
 
-export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItems }) {
-  // 見出しと要点はページ作成時に出す（表とグラフはブラウザで描く）
-  const insight = ndbDrugInsight(res2);
-  const def = res2.def || {};
+export default function PrescriptionClient({ id2, def = {}, insight, con_name, breadcrumbItems }) {
+  // 見出しと要点はページ作成時に出す。推移のデータ（グラフ・CSV）はブラウザで GCS から読む
+  const path = `prescription/${id2}.json`;
+  const res2 = useGcs(path);
+  const full = () => loadGcs(path);
   // 出荷状況はページに入れず、いつもブラウザで最新のものを読む
   const got = useSupply(def.dc2 ? `drug/${def.dc2}` : null);
   const days = useSupply(def.dc2 ? 'days' : null);
@@ -54,14 +55,14 @@ export default function PrescriptionClient({ id2, res2, con_name, breadcrumbItem
         <KpiRow items={insight.kpi} />
         <CsvButtons
           items={[
-            { label: '年度の推移', filename: `${con_name}_${def.kbd || ''}_年度推移.csv`, rows: () => drugYearRows(res2) },
-            { label: '年齢・男女別', filename: `${con_name}_${def.kbd || ''}_年齢男女別.csv`, rows: () => drugAgeRows(res2) },
-            { label: '都道府県別', filename: `${con_name}_${def.kbd || ''}_都道府県別.csv`, rows: () => drugPrefRows(res2) },
+            { label: '年度の推移', filename: `${con_name}_${def.kbd || ''}_年度推移.csv`, rows: () => full().then(drugYearRows) },
+            { label: '年齢・男女別', filename: `${con_name}_${def.kbd || ''}_年齢男女別.csv`, rows: () => full().then(drugAgeRows) },
+            { label: '都道府県別', filename: `${con_name}_${def.kbd || ''}_都道府県別.csv`, rows: () => full().then(drugPrefRows) },
           ]}
         />
         <LeadBox title='推移の要点' lines={insight.trend} id='lead-trend' />
         <Box className='st-card'>
-          <Pyramid2 res2={res2} con_name={con_name} />
+          {res2 ? <Pyramid2 res2={res2} con_name={con_name} /> : <GcsWait data={res2} height={4800} />}
         </Box>
         <Guard>
           <DrugSupply cur={cur} gid={def.dc2} own={own} name={con_name} d={live} />

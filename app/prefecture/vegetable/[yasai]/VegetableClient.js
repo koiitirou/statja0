@@ -1,4 +1,5 @@
 'use client';
+import { useGcs } from '@/components/data/gcs';
 import { Layout } from '@/components/layout';
 import Yasai_map from '@/components/data/function/yasai_map';
 import RankDuo from '@/components/data/function/rank_duo';
@@ -16,6 +17,8 @@ import { KpiRow, Tag, LeadBox } from '@/components/ui';
 const fmt = (v) => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).format(v);
 
 const VegetableClient = ({ ssg1: initialSsg1, yasai, insight, regions = {}, related = [], group }) => {
+  // 年ごとの表（推移）はページに入れず、ブラウザで GCS から読む
+  const yearRows = useGcs(insight && insight.hasYearRows ? `insight/yasai/${yasai}.json` : null)?.yearRows;
   var marks = [];
   for (let i = 0; i < initialSsg1.def.tml.length; i++) {
     var thisYear = {};
@@ -147,7 +150,8 @@ const VegetableClient = ({ ssg1: initialSsg1, yasai, insight, regions = {}, rela
                     </tr>
                   </thead>
                   <tbody>
-                    {[...insight.yearRows].reverse().map((r) => (
+                    {!yearRows && (<tr><td colSpan={9}>読み込み中…</td></tr>)}
+                    {[...(yearRows || [])].reverse().map((r) => (
                       <tr key={r.year}>
                         <td>{r.year}</td>
                         <td>{r.total == null ? '－' : fmt(r.total)}</td>

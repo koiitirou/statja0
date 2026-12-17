@@ -41,10 +41,6 @@ function buildAll() {
   const bed_path = readJson('public/comp/data/link/bed_path.json');
   bed_path.forEach((s) => urls.push(entry(`/bed/${s.params.bed}`)));
 
-  // /ndb/[eid]
-  const path1 = readJson('public/comp/data/link/path1.json');
-  path1.forEach((s) => urls.push(entry(`/ndb/${s.params.eid}`)));
-
   // /ndb/[eid] - epath has 2,953 category-level NDB prescription pages
   const sum_presc = readJson('components/path_ndb/sum_prescription_path.json');
   sum_presc.epath.forEach((s) => urls.push(entry(`/ndb/${s.params.eid}`)));

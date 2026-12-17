@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import CityTownClient from './CityTownClient';
 import { server } from '@/components/config';
 import cit_path from '@/components/cit_path/cit_path.json';
@@ -38,7 +39,11 @@ export const dynamicParams = true;
 export default async function CityTownPage({ params }) {
   const { town } = await params;
 
+  // 一覧に無い名前（市区町村コードなど）は 404 にする（前はデータが無くて 500 になっていた）
+  if (!array4.some((v) => v.params.town === town)) notFound();
   const res1 = await fetch(`${server}/citcur/${town}.json`, { next: { revalidate: false } });
+  if (res1.status === 404) notFound();
+  if (!res1.ok) throw new Error(`citcur/${town}.json: HTTP ${res1.status}`);
   // ref（全市区町村の名簿）はページでは使っていないので入れない
   const json1 = { cur: (await res1.json()).cur };
 

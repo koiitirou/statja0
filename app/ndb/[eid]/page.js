@@ -11,41 +11,35 @@ export async function generateStaticParams() {
   return [];
 }
 
+// データが無いとき（404）だけ null。一時的な失敗は例外にして、404 のページが保存されないようにする
+async function load(eid, kind) {
+  const res = await fetch(`${server}/shohou/${eid}_${kind}_ssg.json`, { next: { revalidate: false } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`shohou/${eid}_${kind}_ssg.json: HTTP ${res.status}`);
+  return res.json();
+}
+
 export async function generateMetadata({ params }) {
   const { eid } = await params;
-  try {
-    const res1 = await fetch(`${server}/shohou/${eid}_ind_ssg.json`, { next: { revalidate: false } });
-    if (!res1.ok) return { title: `処方薬ランキング ${eid}` };
-    const ssg1 = await res1.json();
-    return {
+  const ssg1 = await load(eid, 'ind');
+  if (!ssg1) return { title: `処方薬ランキング ${eid}` };
+  return {
+    title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】と出荷状況`,
+    description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。出荷調整（限定出荷）・供給停止の状況も確認できます。`,
+    openGraph: {
       title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】と出荷状況`,
       description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。出荷調整（限定出荷）・供給停止の状況も確認できます。`,
-      openGraph: {
-        title: `${ssg1.def.enm}の処方薬ランキング【売上・処方数・薬価】と出荷状況`,
-        description: `${ssg1.def.enm}の治療薬ランキング一覧です。くすりの処方数・売上・前年比の推移を比較。出荷調整（限定出荷）・供給停止の状況も確認できます。`,
-      },
-      alternates: { canonical: `https://statja.com/ndb/${eid}` },
-    };
-  } catch (e) {
-    return { title: `処方薬ランキング ${eid}` };
-  }
+    },
+    alternates: { canonical: `https://statja.com/ndb/${eid}` },
+  };
 }
 
 export default async function NdbEidPage({ params }) {
   const { eid } = await params;
   const kbn1 = { nai: '内服', gai: '外用', tyu: '注射' };
 
-  let ssg1, ssg2;
-  try {
-    const [res1, res2] = await Promise.all([
-      fetch(`${server}/shohou/${eid}_ind_ssg.json`, { next: { revalidate: false } }),
-      fetch(`${server}/shohou/${eid}_gen_ssg.json`, { next: { revalidate: false } }),
-    ]);
-    ssg1 = await res1.json();
-    ssg2 = await res2.json();
-  } catch (e) {
-    notFound();
-  }
+  const [ssg1, ssg2] = await Promise.all([load(eid, 'ind'), load(eid, 'gen')]);
+  if (!ssg1 || !ssg2) notFound();
 
   const graphList = [
     { value: 'rnk', label: '順位', unit: '位', rev: true },

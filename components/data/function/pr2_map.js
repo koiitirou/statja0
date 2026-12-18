@@ -137,6 +137,9 @@ const MapChart = (props) => {
           {ssg1.def.tl1}の都道府県別の地図ヒートマップ【{ssg1.def.tmn == ssg1.def.tmx ? `${ssg1.def.tmx}年` : `${ssg1.def.tmn}〜${ssg1.def.tmx}`}】
         </Typography>
 
+        {/* 横にあきがあるとき（.pm-wrap が広いとき）は、選んだ県の内容を地図の右に出す（own.css） */}
+        <div className='pm-wrap'>
+        <div className='pm-grid'>
         <Box sx={{ maxWidth: '600px' }}>
           <Typography fontWeight='bold' variant='body2' padding='10px'>
             平均：{Number(ssg1.val[value].mn).toLocaleString()}
@@ -266,7 +269,7 @@ const MapChart = (props) => {
           </ComposableMap>
 
           {/* Desktop: floating tooltip on hover */}
-          <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+          <Box className='pm-float' sx={{ display: { xs: 'none', sm: 'block' } }}>
             {isMounted && (
               <ReactTooltip
                 id='map-tooltip'
@@ -290,6 +293,12 @@ const MapChart = (props) => {
             {tooltipContent}
           </Box>
         </Box>
+        <div className='pm-side'>
+          {tooltipContent}
+          <p className='st-note'>地図の県にマウスをのせると、その県の値に変わります。</p>
+        </div>
+        </div>
+        </div>
       </Box>
     </>
   );

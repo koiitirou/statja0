@@ -995,9 +995,47 @@ table.hp-table td.l,
 table.st-full .spark {
   text-align: left;
 }
-table.hp-table td.l {
-  color: #5b6474;
-  font-size: 0.8rem;
+table.hp-table td.name small {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.74rem;
+  color: #6b7280;
+}
+table.hp-table td.spark,
+table.hp-table th.spark {
+  padding-left: 2px;
+}
+@media (max-width: 600px) {
+  /* 診断分類のボタンは1行にして横へ送る（表を上に寄せる） */
+  .st-chips.hp-nics {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .st-chips.hp-nics button {
+    flex: none;
+  }
+  table.hp-table th,
+  table.hp-table td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  table.hp-table td.name,
+  table.hp-table th.name {
+    min-width: 7.5em;
+    max-width: 9.5em;
+  }
+  table.hp-table .st-bar {
+    min-width: 40px;
+  }
+  table.hp-table .st-rank {
+    min-width: 22px;
+    padding: 0 3px;
+  }
+  table.st-full .st-tone {
+    width: 13px;
+    margin-left: 2px;
+  }
 }
 table.hp-table th button {
   padding: 0;
@@ -1077,7 +1115,7 @@ table.hp-basic td b.key {
 }
 table.hp-basic td.spark,
 table.hp-basic th.spark {
-  width: 112px;
+  width: 88px;
 }
 table.st-full td.spark {
   white-space: nowrap;

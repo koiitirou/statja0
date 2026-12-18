@@ -1,5 +1,5 @@
 // 表の中の小さな推移グラフの色分け。最初の年と最後の年を比べて、上昇・下降・横ばいに分ける。
-// 色だけに頼らないよう、矢印も一緒に出す（良い・悪いの意味は付けない）。
+// 色だけで示す（2026-12-18 ユーザー判断：矢印は付けない）。良い・悪いの意味は付けない。
 const TONES = {
   up: { color: '#257de0', mark: '↗', label: '上昇' },
   down: { color: '#f47230', mark: '↘', label: '下降' },
@@ -17,7 +17,4 @@ export function trendTone(values) {
   return TONES[d > FLAT ? 'up' : d < -FLAT ? 'down' : 'flat'];
 }
 
-/** 線の横に出す矢印 */
-export const ToneMark = ({ tone }) => (tone ? <span className='st-tone' style={{ color: tone.color }} title={tone.label} aria-label={tone.label}>{tone.mark}</span> : null);
-
-export const TONE_NOTE = `線の色と矢印は、最初の年度と最後の年度を比べたものです（青 ↗ 上昇、橙 ↘ 下降、灰 → 横ばい＝変化が${FLAT * 100}%未満）。`;
+export const TONE_NOTE = `線の色は、最初の年度と最後の年度を比べたものです（青：上昇、橙：下降、灰：横ばい＝変化が${FLAT * 100}%未満）。`;

@@ -11,7 +11,7 @@ import array4 from '@/public/comp/data/link/hospital_ssg_list.json';
 import index_data from '@/components/prefecture/index_data.json';
 import { Spark } from '@/components/kaigo/charts';
 import { useGcs } from '@/components/data/gcs';
-import { trendTone, ToneMark, TONE_NOTE } from '@/components/data/function/trend_tone';
+import { trendTone, TONE_NOTE } from '@/components/data/function/trend_tone';
 
 const PREFS = Object.values(index_data).flatMap((L) => L.map((t) => t.short_name));
 const num = (v) => {
@@ -27,14 +27,15 @@ const show = (v) => {
 // 入院患者数の多い順に並んでいるので、その並びを順位にする
 const ROWS = array4.map((s, i) => ({ ...s.params, rank: i + 1 }));
 const MAX_APN = num(ROWS[0].apn) || 1;
+// 推移をスマホでも最初から見える位置に置くため、病院名のすぐ右に「全患者」と「推移」を並べる
 const COLS = [
-  ['bll', '総病床'],
-  ['dpb', 'DPC病床'],
   ['apn', '全患者'],
   ['amn', '救急車搬送'],
   ['e1n', '予定外'],
   ['e2n', '救急医療'],
   ['rfn', '他院紹介'],
+  ['bll', '総病床'],
+  ['dpb', 'DPC病床'],
 ];
 const PER = 100;
 
@@ -84,16 +85,6 @@ export default function HospitalIndexClient() {
         <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '病院ランキング' }]} />
         <Search_dpc />
         <h1 className='st-h1'>DPC病院一覧と治療実績【入院患者数ランキング（月平均数）】</h1>
-        <div className='st-lead'>
-          <p>{desc2}</p>
-          <p>DPC病院一覧から、全国・各都道府県の病院の診療実績（症例数、手術数、在院日数）を比較することができます。</p>
-        </div>
-        <Box className='st-card'>
-          <h2 className='st-h2'>よく見られている病院</h2>
-          <PopularClient path='hospital' />
-          <h2 className='st-h2 hp-h2b'>よく見られている疾患名・病気</h2>
-          <PopularClient path='dpc' />
-        </Box>
         <Box className='st-card' id='ranking'>
           <h2 className='st-h2'>病院の一覧（入院患者数の多い順）</h2>
           <div className='st-filterbar'>
@@ -117,13 +108,12 @@ export default function HospitalIndexClient() {
             <table className='st-full hp-table hp-list'>
               <thead>
                 <tr className='grp'>
-                  <th colSpan={3}></th>
-                  <th colSpan={2}>病床数</th>
+                  <th colSpan={2}></th>
                   <th colSpan={6}>入院患者数（月あたりの数）</th>
+                  <th colSpan={2}>病床数</th>
                 </tr>
                 <tr>
                   <th>順位</th>
-                  <th className='l'>都道府県</th>
                   <th className='name'>病院名</th>
                   {COLS.map(([k, t]) => (
                     <SortTh key={k} k={k} t={t} sort={sort} by={by} spark={k === 'apn'} />
@@ -139,14 +129,12 @@ export default function HospitalIndexClient() {
                       <td>
                         <span className={'st-rank' + (r.rank <= 3 ? ' r' + r.rank : '')}>{r.rank}</span>
                       </td>
-                      <td className='l'>{r.short_name}</td>
                       <td className='name'>
                         <Link prefetch={false} href={'/hospital/' + r.hospital}>
                           {r.hsn}
                         </Link>
+                        <small>{r.short_name}</small>
                       </td>
-                      <td>{show(r.bll)}</td>
-                      <td>{show(r.dpb)}</td>
                       <td>
                         <span className='st-bar'>
                           {show(r.apn)}
@@ -156,8 +144,7 @@ export default function HospitalIndexClient() {
                       <td className='spark'>
                         {tone && (
                           <>
-                            <Spark values={s} years={years} name={`${r.hsn}の入院患者数（月あたり）`} unit='件' color={tone.color} />
-                            <ToneMark tone={tone} />
+                            <Spark values={s} years={years} name={`${r.hsn}の入院患者数（月あたり）`} unit='件' color={tone.color} w={60} />
                           </>
                         )}
                       </td>
@@ -165,6 +152,8 @@ export default function HospitalIndexClient() {
                       <td>{show(r.e1n)}</td>
                       <td>{show(r.e2n)}</td>
                       <td>{show(r.rfn)}</td>
+                      <td>{show(r.bll)}</td>
+                      <td>{show(r.dpb)}</td>
                     </tr>
                   );
                 })}
@@ -185,6 +174,16 @@ export default function HospitalIndexClient() {
             {TONE_NOTE}
             {trend === null && '推移のデータを読み込めませんでした。時間をおいて開き直してください。'}
           </p>
+        </Box>
+        <div className='st-lead'>
+          <p>{desc2}</p>
+          <p>DPC病院一覧から、全国・各都道府県の病院の診療実績（症例数、手術数、在院日数）を比較することができます。</p>
+        </div>
+        <Box className='st-card'>
+          <h2 className='st-h2'>よく見られている病院</h2>
+          <PopularClient path='hospital' />
+          <h2 className='st-h2 hp-h2b'>よく見られている疾患名・病気</h2>
+          <PopularClient path='dpc' />
         </Box>
       </Box>
     </Layout>

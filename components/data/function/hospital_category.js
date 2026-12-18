@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import { Spark } from '@/components/kaigo/charts';
 import { GcsWait } from '@/components/data/gcs';
-import { trendTone, ToneMark, TONE_NOTE } from '@/components/data/function/trend_tone';
+import { trendTone, TONE_NOTE } from '@/components/data/function/trend_tone';
 
 const num = (v) => {
   const s = String(v ?? '').replace(/,/g, '').trim();
@@ -19,6 +19,7 @@ const show = (v) => {
   return n == null ? '' : n.toLocaleString('ja-JP');
 };
 const MAX = 8;
+const SPARK_W = 60;
 
 export default function HospitalCategory({ ssg2, full }) {
   const pref = ssg2.def.short_name;
@@ -32,10 +33,11 @@ export default function HospitalCategory({ ssg2, full }) {
     { key: 'zes', label: '在院日数（手術あり）', unit: '日' },
     { key: 'zon', label: '在院日数（手術なし）', unit: '日' },
   ];
+  // 推移をスマホでも最初から見える位置に置くため、病気名のすぐ右に「合計」と「推移」を並べる
   const cols = [
+    ['kll', '合計'],
     ['prk', pref],
     ['ark', '全国'],
-    ['kll', '合計'],
     ['kes', '手術あり'],
     ['kon', '手術なし'],
     ['zll', '合計'],
@@ -145,17 +147,17 @@ export default function HospitalCategory({ ssg2, full }) {
           <table className='st-full hp-table'>
             <thead>
               <tr className='grp'>
-                <th colSpan={3}></th>
+                <th colSpan={2}></th>
+                <th colSpan={2}>治療実績（件数）</th>
                 <th colSpan={2}>順位</th>
-                <th colSpan={4}>治療実績（件数）</th>
+                <th colSpan={2}>手術の有無別（件数）</th>
                 <th colSpan={3}>在院日数（日）</th>
               </tr>
               <tr>
                 <th aria-label='グラフに表示'></th>
-                <th className='l'>診断分類</th>
                 <th className='name'>病気名</th>
                 {cols.map(([k, t], i) => (
-                  <FragmentTh key={k} k={k} t={t} sort={sort} by={by} spark={i === 4} />
+                  <FragmentTh key={k} k={k} t={t} sort={sort} by={by} spark={i === 0} />
                 ))}
               </tr>
             </thead>
@@ -167,17 +169,13 @@ export default function HospitalCategory({ ssg2, full }) {
                     <td>
                       <input type='checkbox' checked={on >= 0} onChange={() => toggle(r.did)} aria-label={`${r.dis}をグラフに表示`} />
                     </td>
-                    <td className='l'>{r.nic}</td>
                     <td className='name'>
                       {on >= 0 && <i className='st-dot' style={{ background: seriesColor(on) }} />}
                       <Link prefetch={false} href={'/dpc/' + r.did}>
                         {r.dis}
                       </Link>
+                      <small>{r.nic}</small>
                     </td>
-                    {['prk', 'ark'].map((k) => {
-                      const v = num(r[k]);
-                      return <td key={k}>{v == null ? '' : <span className={'st-rank' + (v <= 3 ? ' r' + v : '')}>{v}</span>}</td>;
-                    })}
                     <td>
                       {num(r.kll) != null && maxKll > 0 ? (
                         <span className='st-bar'>
@@ -188,11 +186,15 @@ export default function HospitalCategory({ ssg2, full }) {
                         show(r.kll)
                       )}
                     </td>
-                    <td>{show(r.kes)}</td>
-                    <td>{show(r.kon)}</td>
                     <td className='spark'>
                       {full && hist[r.did] && <Trend values={years.map((y) => (hist[r.did].by[y] ? num(hist[r.did].by[y].kll) : null))} years={years} name={`${r.dis}の治療実績（合計）`} />}
                     </td>
+                    {['prk', 'ark'].map((k) => {
+                      const v = num(r[k]);
+                      return <td key={k}>{v == null ? '' : <span className={'st-rank' + (v <= 3 ? ' r' + v : '')}>{v}</span>}</td>;
+                    })}
+                    <td>{show(r.kes)}</td>
+                    <td>{show(r.kon)}</td>
                     <td>{show(r.zll)}</td>
                     <td>{show(r.zes)}</td>
                     <td>{show(r.zon)}</td>
@@ -217,8 +219,7 @@ function Trend({ values, years, name }) {
   if (!tone) return null;
   return (
     <>
-      <Spark values={values} years={years} name={name} unit='件' color={tone.color} />
-      <ToneMark tone={tone} />
+      <Spark values={values} years={years} name={name} unit='件' color={tone.color} w={SPARK_W} />
     </>
   );
 }

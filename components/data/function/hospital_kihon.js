@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import TrendChart from '@/components/data/function/trend_chart';
 import { Spark } from '@/components/kaigo/charts';
 import { GcsWait } from '@/components/data/gcs';
-import { trendTone, ToneMark, TONE_NOTE } from '@/components/data/function/trend_tone';
+import { trendTone, TONE_NOTE } from '@/components/data/function/trend_tone';
 
 const num = (v) => {
   const s = String(v ?? '').replace(/,/g, '').trim();
@@ -34,8 +34,7 @@ function Trend({ values, years, name, unit }) {
   if (!tone) return null;
   return (
     <>
-      <Spark values={values} years={years} name={name} unit={unit} color={tone.color} />
-      <ToneMark tone={tone} />
+      <Spark values={values} years={years} name={name} unit={unit} color={tone.color} w={60} />
     </>
   );
 }

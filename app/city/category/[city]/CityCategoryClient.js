@@ -133,7 +133,8 @@ export default function CityCategoryClient({ ssg1, city, total, insight }) {
 /** 文章と表の欄：人口あたり、都道府県ごとの1位、推移 */
 function CityInsightCards({ insight, name, unit, city }) {
   // 年ごとの表（推移）はページに入れず、ブラウザで GCS から読む
-  const yearRows = useGcs(insight && insight.hasYearRows ? `insight/city/${city}.json` : null)?.yearRows;
+  const yearFull = useGcs(insight && insight.hasYearRows ? `insight/city/${city}.json` : null);
+  const yearRows = yearFull?.yearRows;
   const nf = (v, d = 2, min = 0) => new Intl.NumberFormat('ja-JP', { minimumFractionDigits: min, maximumFractionDigits: d }).format(v);
   const { per } = insight;
   const cell = (code, label) => (
@@ -240,7 +241,7 @@ function CityInsightCards({ insight, name, unit, city }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {!yearRows && (<tr><td colSpan={9}>読み込み中…</td></tr>)}
+                  {!yearRows && (<tr><td colSpan={9}>{yearFull === undefined ? '読み込み中…' : 'データを読み込めませんでした。時間をおいて開き直してください。'}</td></tr>)}
                     {[...(yearRows || [])].reverse().map((r) => (
                     <tr key={r.year}>
                       <td>{r.year}</td>

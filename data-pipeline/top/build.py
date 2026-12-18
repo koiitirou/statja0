@@ -315,29 +315,86 @@ W_THEMES = [
 ]
 
 
+# 国ごとの「世界上位」に使う項目（分野, コード, 名前, 単位）。大きいほど上の順位になるもののうち、名前だけで意味の分かるもの。
+# 最新の年に値のある国が150より少ない項目は使わない（動かしたときに知らせる）
+W_POOL = [
+    ('A', 'SP_POP_GROW', '人口の増加率', '%'), ('A', 'SP_URB_TOTL_IN_ZS', '都市に住む人の割合', '%'), ('A', 'SP_RUR_TOTL_ZS', '農村に住む人の割合', '%'),
+    ('A', 'SP_POP_0014_TO_ZS', '14歳以下の割合', '%'), ('A', 'SM_POP_TOTL', '移民の数', '人'), ('A', 'SM_POP_TOTL_ZS', '移民の割合', '%'),
+    ('B', 'SH_ALC_PCAP_LI', '1人あたりのアルコール消費量', 'リットル'),
+    ('C', 'NY_GDP_MKTP_KD_ZG', '経済成長率', '%'), ('C', 'BX_KLT_DINV_CD_WD', '外国からの直接投資', 'ドル'),
+    ('D', 'NV_AGR_TOTL_ZS', 'GDPに占める農林水産業の割合', '%'), ('D', 'NV_IND_TOTL_ZS', 'GDPに占める工業の割合', '%'), ('D', 'NV_SRV_TOTL_ZS', 'GDPに占めるサービス業の割合', '%'),
+    ('E', 'MS_MIL_XPND_CD', '軍事費', 'ドル'), ('E', 'MS_MIL_XPND_GD_ZS', '軍事費（GDP比）', '%'), ('E', 'MS_MIL_TOTL_P1', '軍人の数', '人'),
+    ('F', 'AG_LND_FRST_K2', '森林の面積', '平方km'), ('F', 'AG_LND_AGRI_ZS', '農地の割合', '%'), ('F', 'AG_LND_ARBL_ZS', '耕地の割合', '%'),
+    ('F', 'ER_PTD_TOTL_ZS', '自然保護区の割合', '%'), ('F', 'AG_LND_PRCP_MM', '年間の降水量', 'mm'), ('F', 'ER_H2O_INTR_PC', '1人あたりの水資源', '立方m'),
+    ('G', 'AG_PRD_CREL_MT', '穀物の生産量', 't'), ('G', 'AG_YLD_CREL_KG', '穀物の収量（1ヘクタールあたり）', 'kg'), ('G', 'ER_FSH_PROD_MT', '漁業・養殖の生産量', 't'), ('G', 'ER_FSH_AQUA_MT', '養殖の生産量', 't'),
+    ('H', 'IT_CEL_SETS_P2', '携帯電話の契約数（100人あたり）', '件'), ('H', 'IT_NET_BBND_P2', '固定ブロードバンドの契約数（100人あたり）', '件'),
+    ('H', 'IP_JRN_ARTC_SC', '科学論文の数', '本'), ('H', 'EG_ELC_RNEW_ZS', '再生可能エネルギーによる発電の割合', '%'),
+    ('I', 'SL_TLF_CACT_ZS', '労働参加率', '%'), ('I', 'SL_TLF_CACT_FE_ZS', '女性の労働参加率', '%'), ('I', 'SL_TLF_TOTL_IN', '労働力人口', '人'), ('I', 'SG_GEN_PARL_ZS', '女性議員の割合', '%'),
+    ('I', 'SL_AGR_EMPL_ZS', '農林水産業で働く人の割合', '%'), ('I', 'SL_IND_EMPL_ZS', '工業で働く人の割合', '%'), ('I', 'SL_SRV_EMPL_ZS', 'サービス業で働く人の割合', '%'),
+    ('J', 'IS_AIR_DPRT', '航空機の出発回数', '回'),
+]
+# 読みものの図の項目のうち、「世界上位」に使うもの（高いことが良くない意味になるものは外す）と、その分野
+W_POOL_THEME = {'SP_POP_TOTL': 'A', 'EN_URB_LCTY': 'A', 'EN_POP_DNST': 'A', 'SP_POP_65UP_TO_ZS': 'A', 'SP_DYN_TFRT_IN': 'A', 'SP_DYN_LE00_IN': 'B', 'SP_DYN_LE00_FE_IN': 'B', 'SP_DYN_LE00_MA_IN': 'B',
+                'NY_GDP_MKTP_CD': 'C', 'NY_GDP_PCAP_CD': 'C', 'AG_SRF_TOTL_K2': 'F', 'AG_LND_FRST_ZS': 'F'}
+W_SHORT = {'US': 'アメリカ', 'GB': 'イギリス', 'CN': '中国', 'KR': '韓国'}
+
+
 def world():
-    P = load(os.path.join(COMP, 'wor', 'wor_path.json'))['country']
-    unit = {c: u for t in W_THEMES for c, _, u in t[4]}
-    items = {}
-    for c in unit:
+    W = load(os.path.join(COMP, 'wor', 'wor_path.json'))
+    P = W['country']
+    pages = {x for t in W['topic'] for x in t['itm']}
+
+    def get(c, u):
         d = load(f'{BASE}/world/out/wo2/{c}_ssg.json')
         y = list(d['tab'])[-1]
         rows = [(x['i'], num(x['v'][0])) for x in d['tab'][y]['data'] if x['i'] in P]
-        items[c] = Item(c, '', f'/world/{c}', unit[c], y, [r for r in rows if r[1] is not None])
+        return Item(c, '', f'/world/{c}', u, y, [r for r in rows if r[1] is not None])
+
+    unit = {c: u for t in W_THEMES for c, _, u in t[4]}
+    items = {}
+    for c in unit:
+        items[c] = get(c, unit[c])
         if len(items[c].rows) < 150:
-            print('国の数が少ない:', c, y, len(items[c].rows))
+            print('国の数が少ない:', c, items[c].year, len(items[c].rows))
     place = lambda k: (P[k]['jpn'], f'/country/{k}')
+    name = lambda k: W_SHORT.get(k, P[k]['jpn'])
 
     def fill(t):  # {コード.JPr} {コード.JPv} は日本の順位と値
         t = re.sub(r'\{(\w+)\.JPr\}', lambda m: f"{items[m[1]].rank('JP')}位", t)
         return re.sub(r'\{(\w+)\.JPv\}', lambda m: items[m[1]].text(items[m[1]].val['JP']), t)
 
+    # 国ごとに、世界で上の順位の項目を、分野が重ならないように選ぶ
+    pool = [(items[c], w, W_POOL_THEME[c]) for t in W_THEMES for c, w, _ in t[4] if c in W_POOL_THEME]
+    for g, c, w, u in W_POOL:
+        i = get(c, u)
+        if c not in pages:
+            print('ランキングのページが無い（使わない）:', c)
+        elif len(i.rows) < 150:
+            print('国の数が少ない（世界上位には使わない）:', c, i.year, len(i.rows))
+        else:
+            pool.append((i, w, g))
+    best = {}
+    for k in P:
+        L = sorted(((i.rank(k), n, i, g) for n, (i, w, g) in enumerate(pool) if k in i.val), key=lambda x: x[:2])
+        pick, used = [], {}
+        for cap in (1, 2, 9):  # まず分野が違うものから
+            for r in L:
+                if len(pick) < 5 and r not in pick and used.get(r[3], 0) < cap:
+                    pick.append(r)
+                    used[r[3]] = used.get(r[3], 0) + 1
+        pick.sort(key=lambda x: x[:2])
+        best[k] = [[n, r, i.text(i.val[k])] for r, n, i, _ in pick]
+    # 国の並び：五十音の行（aka）ごと。項目が1つも無い国は出さない
+    order = sorted((k for k in P if best[k]), key=lambda k: ('アカサタナハマヤラワ'.index(P[k]['aka']), P[k]['jpn']))
+
     def row(i, w):
         k, v = i.rows[0]
         return {'n': w, 'h': i.href, 'y': i.year, 'all': len(i.rows), 'top': [P[k]['jpn'], f'/country/{k}', i.text(v)],
-                'r': [i.rank(c) for c in W_SHOW], 't': [i.text(i.val[c]) if c in i.val else None for c in W_SHOW]}
+                'r': [i.rank(c) for c in order], 't': [i.text(i.val[c]) if c in i.val else None for c in order]}
 
-    save('world', {'show': [{'k': c, 'n': {'US': 'アメリカ', 'GB': 'イギリス', 'CN': '中国', 'KR': '韓国'}.get(c, P[c]['jpn'])} for c in W_SHOW],
+    save('world', {'cs': [{'k': k, 'n': name(k), 'a': P[k]['aka'], 'b': best[k]} for k in order],
+                   'pool': [{'n': w, 'h': i.href, 'y': i.year, 'all': len(i.rows)} for i, w, _ in pool],
+                   'show': [order.index(c) for c in W_SHOW],
                    'themes': [{'id': a, 'tab': b, 'q': q, 'p': segments(fill(t), items, place), 'rows': [row(items[c], w) for c, w, _ in L]} for a, b, q, t, L in W_THEMES]})
 
 

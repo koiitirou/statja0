@@ -162,16 +162,43 @@ export function CityStories({ data }) {
 }
 
 // ------------------------------------------------------------ 世界
+const KANA = ['ア', 'カ', 'サ', 'タ', 'ナ', 'ハ', 'マ', 'ヤ', 'ラ'];
+
 export function WorldStories({ data }) {
-  const [sel, setSel] = useState(0);
-  const { show, themes } = data;
+  const { cs, pool, show, themes } = data;
+  const [sel, setSel] = useState(Math.max(0, cs.findIndex((c) => c.k === 'JP')));
+  const [tab, setTab] = useState(''); // '' は主な国、ほかは五十音の行
+  const list = tab ? cs.map((c, i) => [c, i]).filter(([c]) => c.a === tab) : show.map((i) => [cs[i], i]);
+  const me = cs[sel];
   return (
     <>
-      <Jump items={themes.map((t) => [t.id, t.tab])} />
-      <div className='st-card tp-pick'>
-        <p>図で赤く出す国を選ぶ</p>
-        <div className='st-chips'>{show.map((c, i) => <button key={c.k} type='button' className={i === sel ? 'on' : undefined} aria-pressed={i === sel} onClick={() => setSel(i)}>{c.n}</button>)}</div>
-      </div>
+      <Jump items={[['no1', '国の世界上位'], ...themes.map((t) => [t.id, t.tab])]} />
+      <section className='st-card' id='no1'>
+        <h2 className='st-h2'>国を押すと、世界上位の項目がわかる</h2>
+        <div className='tp-no1'>
+          <div>
+            <div className='st-chips tp-kana' role='group' aria-label='国の名前の行'>
+              <button type='button' className={tab === '' ? 'on' : undefined} aria-pressed={tab === ''} onClick={() => setTab('')}>主な国</button>
+              {KANA.filter((a) => cs.some((c) => c.a === a)).map((a) => (
+                <button key={a} type='button' className={tab === a ? 'on' : undefined} aria-pressed={tab === a} onClick={() => setTab(a)}>{a}行</button>
+              ))}
+            </div>
+            <div className='tp-cs' role='group' aria-label='国を選ぶ'>
+              {list.map(([c, i]) => <button key={c.k} type='button' aria-pressed={i === sel} onClick={() => setSel(i)}>{c.n}</button>)}
+            </div>
+          </div>
+          <div>
+            <h3 className='tp-pref'><Go h={`/country/${me.k}`}>{me.n}</Go></h3>
+            <ul className='tp-best'>
+              {me.b.map(([n, r, t]) => (
+                <li key={n}><span className={r === 1 ? 'on' : undefined}>{r}位</span><Go h={pool[n].h}>{pool[n].n}</Go><small>{t}</small></li>
+              ))}
+            </ul>
+            <p className='st-note'><Go h={`/country/${me.k}`}>{me.n}の順位をすべて見る →</Go></p>
+          </div>
+        </div>
+        <p className='st-note'>順位は、値の大きいほうから数えています。選んだ国は、下の図でも赤い点で出ます。</p>
+      </section>
       {themes.map((t) => (
         <Theme key={t.id} t={t}>
           <div className='tp-rows'>
@@ -181,18 +208,18 @@ export function WorldStories({ data }) {
                 <div className='tp-strip rank'>
                   <svg viewBox='0 0 100 20' preserveAspectRatio='none' aria-hidden='true'>
                     <path d='M0 10H100' className='axis' />
-                    <path d={r.r.filter((a) => a).map((a) => `M${(98 - ((a - 1) / (r.all - 1)) * 96).toFixed(1)} 10h.01`).join('')} className='dots' />
+                    <path d={show.map((i) => r.r[i]).filter((a) => a).map((a) => `M${(98 - ((a - 1) / (r.all - 1)) * 96).toFixed(1)} 10h.01`).join('')} className='dots' />
                   </svg>
                   {r.r[sel] && <i style={{ left: `${98 - ((r.r[sel] - 1) / (r.all - 1)) * 96}%` }} />}
                 </div>
                 <div className='tp-ends'><span>{r.all}位</span><span>1位 <Go h={r.top[1]}>{r.top[0]}</Go> {r.top[2]}</span></div>
-                <p className='tp-me'><Go h={`/country/${show[sel].k}`}>{show[sel].n}</Go> {r.r[sel] ? <><b>{r.r[sel]}位</b>（{r.t[sel]}）</> : 'データなし'}</p>
+                <p className='tp-me'><Go h={`/country/${me.k}`}>{me.n}</Go> {r.r[sel] ? <><b>{r.r[sel]}位</b>（{r.t[sel]}）</> : 'データなし'}</p>
               </div>
             ))}
           </div>
         </Theme>
       ))}
-      <p className='st-note'>順位は、値の大きいほうから数えています。薄い点は、{show.map((c) => c.n).join('・')}の8か国です。</p>
+      <p className='st-note'>順位は、値の大きいほうから数えています。薄い点は、{show.map((i) => cs[i].n).join('・')}の8か国です。</p>
     </>
   );
 }

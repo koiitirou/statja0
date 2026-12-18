@@ -17,7 +17,8 @@ const fmt = (v) => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).
 
 export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRef1, thisRef2, thisRelated, insight, regions = {} }) {
   // 年ごとの表（推移）はページに入れず、ブラウザで GCS から読む
-  const yearRows = useGcs(insight && insight.hasYearRows ? `insight/pref/${id}.json` : null)?.yearRows;
+  const yearFull = useGcs(insight && insight.hasYearRows ? `insight/pref/${id}.json` : null);
+  const yearRows = yearFull?.yearRows;
   var marks = [];
   const tml0 = Array.isArray(initialSsg1.def.tml) ? initialSsg1.def.tml : [initialSsg1.def.tml];
   for (let i = 0; i < tml0.length; i++) {
@@ -243,7 +244,7 @@ export default function CategoryClient({ ssg1: initialSsg1, id, thisRef0, thisRe
                     </tr>
                   </thead>
                   <tbody>
-                    {!yearRows && (<tr><td colSpan={9}>読み込み中…</td></tr>)}
+                    {!yearRows && (<tr><td colSpan={9}>{yearFull === undefined ? '読み込み中…' : 'データを読み込めませんでした。時間をおいて開き直してください。'}</td></tr>)}
                     {[...(yearRows || [])].reverse().map((r) => (
                       <tr key={r.year}>
                         <td>{r.year}</td>

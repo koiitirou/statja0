@@ -1,12 +1,11 @@
 'use client';
 import { Box, Typography } from '@mui/material';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Layout } from '@/components/layout';
 import Search_dpc from '@/components/data/function/search_dpc';
 import HospitalCategory from '@/components/data/function/hospital_category';
 import HospitalKihon from '@/components/data/function/hospital_kihon';
-import { server } from '@/components/config';
-import { json } from 'd3-fetch';
+import { useGcs } from '@/components/data/gcs';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, LeadBox, NextLinks, Tag, fmtNum } from '@/components/ui';
 import { hospitalInsight } from '@/components/data/function/hospital_insight';
@@ -14,14 +13,8 @@ import { tokens } from '@/theme';
 import popularHospital from '@/components/ga_popular/hospital.json';
 
 export default function HospitalDetailClient({ ssg2, hospital1, near }) {
-  const [ydata, setYdata] = useState(null);
-  const [isLoaded, setIsLoaded] = useState(false);
-  useEffect(() => {
-    json(`${server}/hospital3/${hospital1}_int.json`).then((collection) => {
-      setYdata(collection);
-      setIsLoaded(true);
-    });
-  }, [hospital1]);
+  // ページには最新年度だけ入っている。年度ごとのデータ（推移）はブラウザで GCS から読む
+  const full = useGcs(`hospital3/${hospital1}_int.json`);
 
   const title1 = `${ssg2.def.hospital}の手術件数・入院数・治療実績ランキング${ssg2.def.time_list2[0]}〜${ssg2.def.time_list2[ssg2.def.time_list2.length - 1]}`;
   const timeYear = ssg2.def.time_list2[ssg2.def.time_list2.length - 1];
@@ -81,13 +74,13 @@ export default function HospitalDetailClient({ ssg2, hospital1, near }) {
 
         {ssg2.def.time_category && (
           <Box className='st-card' id='category'>
-            <HospitalCategory hospital1={hospital1} ssg2={ssg2} isLoaded={isLoaded} ydata={ydata} />
+            <HospitalCategory ssg2={ssg2} full={full} />
           </Box>
         )}
         <LeadBox title='入院・救急・退院の要点' lines={insight.basic} id='lead-basic' />
         {ssg2.def.time_basic && (
           <Box className='st-card' id='basic'>
-            <HospitalKihon hospital1={hospital1} ssg2={ssg2} isLoaded={isLoaded} ydata={ydata} />
+            <HospitalKihon hospital1={hospital1} ssg2={ssg2} full={full} />
           </Box>
         )}
 

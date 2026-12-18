@@ -1,657 +1,146 @@
 'use client';
-import { Box, Typography, Grid } from '@mui/material';
-import classes from '@/components/d3css/retableh.module.css';
-import theme from '@/theme';
+// 病院ページ：基本情報（病床、入院、救急、退院時の状況など）。左に推移のグラフ、右に表（各行に推移の小さなグラフ）。
+// 表の項目を押すと、その項目がグラフに出る。ページに入っているのは最新年度だけで、ほかの年度（full）はブラウザで GCS から読む。
 import Link from 'next/link';
-import React from 'react';
+import { useMemo, useState } from 'react';
+import TrendChart from '@/components/data/function/trend_chart';
+import { Spark } from '@/components/kaigo/charts';
+import { GcsWait } from '@/components/data/gcs';
 
-import { useState, useEffect } from 'react';
-import dynamic from 'next/dynamic';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  Surface,
-  Symbols,
-} from 'recharts';
-const Select = dynamic(() => import('react-select').then((mod) => mod.default), {
-  ssr: false,
-  loading: () => null,
-});
+const num = (v) => {
+  const s = String(v ?? '').replace(/,/g, '').trim();
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+};
 
-const App = ({ ssg2, hospital1, isLoaded, ydata }) => {
-  const yearList = [];
+// [データの置き場所, 見出し, リンク先, グラフでの名前の頭, [[キー, 名前, 単位, 字下げ]]]
+const GROUPS = [
+  ['bed', '病床分類', '/bed/bed/', '', [['bll', '総病床', '床'], ['dpb', 'DPC病床', '床'], ['bre', '回復期リハビリテーション病床', '床'], ['bti', '地域包括ケア病床', '床'], ['bps', '精神病床', '床'], ['bry', '療養病床', '床'], ['bke', '結核病床', '床']]],
+  ['ambulance', '入院患者数', '/hospital/', '', [['apn', '入院患者数　1ヶ月あたりの数', '件']]],
+  ['ambulance', '救急搬送による入院', '/bed/ambulance/', '', [['amn', '救急車による搬送　1ヶ月あたりの数', '件'], ['amr', '救急車による搬送の割合', '%']]],
+  ['emergent', '予定外入院・救急医療入院', '/bed/emergent/', '', [['e1n', '予定外入院　1ヶ月あたりの数', '件'], ['e1r', '予定外入院の割合', '%'], ['e2n', '救急医療入院　1ヶ月あたりの数', '件'], ['e2r', '救急医療入院の割合', '%']]],
+  ['referrel', '他院よりの紹介入院', '/bed/referrel/', '', [['rfn', '他院よりの紹介入院　1ヶ月あたりの数', '件'], ['rfr', '他院よりの紹介入院の割合', '%']]],
+  ['outcome', '退院時転帰', '/bed/outcome/', '退院時転帰: ', [['o01', '治癒・軽快', '%'], ['o02', '寛解', '%'], ['o03', '不変', '%'], ['o04', '増悪', '%'], ['o05', '医療資源を最も投入した傷病による死亡', '%'], ['o06', '医療資源を最も投入した傷病以外による死亡', '%'], ['o07', 'その他', '%']]],
+  ['route', '入院経路', '/bed/route/', '入院経路: ', [['h01', '家庭からの入院', '%'], ['h02', '他の病院・診療所からの転院', '%'], ['h03', '介護施設・福祉施設', '%'], ['h04', '院内で出生', '%'], ['h05', 'その他', '%']]],
+  ['discharge', '退院先', '/bed/discharge/', '退院先: ', [['d01', '家庭への退院（当院へ通院）', '%'], ['d02', '家庭への退院（他院へ通院）', '%'], ['d03', '家庭への退院（その他）', '%'], ['d04', '他の病院・診療所への転院', '%'], ['d05', '介護老人保健施設', '%'], ['d06', '介護老人福祉施設', '%'], ['d07', '社会福祉施設、有料老人ホーム等', '%'], ['d08', '終了（死亡等）', '%'], ['d09', 'その他', '%']]],
+  ['readmission', '再入院の状況', '/bed/readmission/', '再入院の状況: ', [['r01', '再入院', '%'], ['r02', '同一疾患での4週間以内の再入院', '%', 1], ['r03', '同一疾患での4週間を超えての再入院', '%', 1], ['r04', '異なる疾患での4週間以内の再入院', '%', 1], ['r05', '異なる疾患での4週間を超えての再入院', '%', 1]]],
+];
+const ITEMS = GROUPS.flatMap(([g, , , head, L]) => L.map(([k, n, u]) => ({ g, k, u, label: head + n.replace('　', ' ') })));
 
-  for (let i = 0; i < ssg2.def.time_basic.length; i++) {
-    var thisYear = {};
-    thisYear['value'] = ssg2.def.time_basic[i];
-    thisYear['label'] = ssg2.def.time_basic[i];
-    yearList.push(thisYear);
-  }
+export default function HospitalKihon({ ssg2, hospital1, full }) {
+  const latest = ssg2.def.time_basic[ssg2.def.time_basic.length - 1];
+  const byYear = useMemo(() => (full && full.basic) || { [latest]: ssg2.basic[latest] }, [full, ssg2, latest]);
+  const years = useMemo(() => Object.keys(byYear).sort(), [byYear]);
+  const [yr, setYr] = useState(latest);
+  const data = byYear[yr] || ssg2.basic[latest];
+  const [pick, setPick] = useState('apn');
+  const it = ITEMS.find((x) => x.k === pick);
+  const at = (y, g, k) => (byYear[y] && byYear[y][g] ? num(byYear[y][g][k]) : null);
+  const chartData = useMemo(() => years.map((y) => ({ year: y, v: at(y, it.g, it.k) })), [years, byYear, it]);
 
-  const yearLatest = ssg2.def.time_basic[ssg2.def.time_basic.length - 1];
-  const [year, setYear] = useState(yearLatest);
-  const [data, setData] = useState(ssg2.basic[yearLatest]);
-  useEffect(() => {
-    if (isLoaded) {
-      ydata ? setData(ydata.basic[year]) : '';
-    }
-  }, [ydata, isLoaded, year]);
-
-  const graphList = [
-    { mdc: 'bed', value: 'bll', label: '総病床', unit: '床', rev: false },
-    { mdc: 'bed', value: 'dpb', label: 'DPC病床', unit: '床', rev: false },
-    { mdc: 'bed', value: 'bri', label: '回復期リハビリテーション病床', unit: '床', rev: false },
-    { mdc: 'bed', value: 'bti', label: '地域包括ケア病床', unit: '床', rev: false },
-    { mdc: 'bed', value: 'bps', label: '精神病床', unit: '床', rev: false },
-    { mdc: 'bed', value: 'bry', label: '療養病床', unit: '床', rev: false },
-    { mdc: 'bed', value: 'bke', label: '結核病床', unit: '床', rev: false },
-    {
-      mdc: 'ambulance',
-      value: 'apn',
-      label: '入院患者数　1ヶ月あたりの数',
-      unit: '件',
-      rev: false,
-    },
-    {
-      mdc: 'ambulance',
-      value: 'amn',
-      label: '救急車による搬送　1ヶ月あたりの数',
-      unit: '件',
-      rev: false,
-    },
-    {
-      mdc: 'ambulance',
-      value: 'amr',
-      label: '救急車による搬送の割合',
-      unit: '%',
-      rev: false,
-    },
-    { mdc: 'emergent', value: 'e1n', label: '予定外入院　1ヶ月あたりの数', unit: '件', rev: false },
-    { mdc: 'emergent', value: 'e1r', label: '予定外入院の割合', unit: '%', rev: false },
-    {
-      mdc: 'emergent',
-      value: 'e2n',
-      label: '救急医療入院　1ヶ月あたりの数',
-      unit: '件',
-      rev: false,
-    },
-    { mdc: 'emergent', value: 'e2r', label: '救急医療入院の割合', unit: '%', rev: false },
-    {
-      mdc: 'referrel',
-      value: 'rfn',
-      label: '他院よりの紹介入院　1ヶ月あたりの数',
-      unit: '件',
-      rev: false,
-    },
-    { mdc: 'referrel', value: 'rfr', label: '他院よりの紹介入院の割合', unit: '%', rev: false },
-    { mdc: 'outcome', value: 'o01', label: '退院時転帰: 治癒・軽快', unit: '%', rev: false },
-    { mdc: 'outcome', value: 'o02', label: '退院時転帰: 寛解', unit: '%', rev: false },
-    { mdc: 'outcome', value: 'o03', label: '退院時転帰: 不変', unit: '%', rev: false },
-    { mdc: 'outcome', value: 'o04', label: '退院時転帰: 増悪', unit: '%', rev: false },
-    {
-      mdc: 'outcome',
-      value: 'o05',
-      label: '退院時転帰: 医療資源を最も投入した傷病による死亡',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'outcome',
-      value: 'o06',
-      label: '退院時転帰: 医療資源を最も投入した傷病以外による死亡',
-      unit: '%',
-      rev: false,
-    },
-    { mdc: 'outcome', value: 'o07', label: '退院時転帰: その他', unit: '%', rev: false },
-    { mdc: 'route', value: 'h01', label: '入院経路: 家庭からの入院', unit: '%', rev: false },
-    {
-      mdc: 'route',
-      value: 'h02',
-      label: '入院経路: 他の病院・診療所からの転院',
-      unit: '%',
-      rev: false,
-    },
-    { mdc: 'route', value: 'h03', label: '入院経路: 介護施設・福祉施設', unit: '%', rev: false },
-    { mdc: 'route', value: 'h04', label: '入院経路: 院内で出生', unit: '%', rev: false },
-    { mdc: 'route', value: 'h05', label: '入院経路: その他', unit: '%', rev: false },
-    {
-      mdc: 'discharge',
-      value: 'd01',
-      label: '退院先: 家庭への退院（当院へ通院）',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd02',
-      label: '退院先: 家庭への退院（他院へ通院）',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd03',
-      label: '退院先: 家庭への退院（その他）',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd04',
-      label: '退院先: 他の病院・診療所への転院',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd05',
-      label: '退院先: 介護老人保健施設',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd06',
-      label: '退院先: 介護老人福祉施設',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd07',
-      label: '退院先: 社会福祉施設、有料老人ホーム等',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd08',
-      label: '退院先: 終了（死亡等）',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'discharge',
-      value: 'd09',
-      label: '退院先: その他',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'readmission',
-      value: 'r01',
-      label: '再入院の状況: 再入院',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'readmission',
-      value: 'r02',
-      label: '再入院の状況: 同一疾患での4週間以内の再入院',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'readmission',
-      value: 'r03',
-      label: '再入院の状況: 同一疾患での4週間を超えての再入院',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'readmission',
-      value: 'r04',
-      label: '再入院の状況: 異なる疾患での4週間以内の再入院',
-      unit: '%',
-      rev: false,
-    },
-    {
-      mdc: 'readmission',
-      value: 'r05',
-      label: '再入院の状況: 異なる疾患での4週間を超えての再入院',
-      unit: '%',
-      rev: false,
-    },
-  ];
-  const [graph, setGraph] = useState(graphList[7]);
-  const [chartData, setChartData] = useState([]);
-  useEffect(() => {
-    if (ydata) {
-      var child1 = [];
-      Object.keys(ydata.basic).forEach((v0, i0) => {
-        var child2 = {};
-        child2['year'] = v0;
-        child2[graph.label] = Number(ydata.basic[v0][graph.mdc][graph.value]);
-        child1.push(child2);
-      });
-      setChartData(child1);
-    }
-  }, [graph, ydata]);
   return (
-    <Box className={classes.retable}>
-      {chartData != [] && (
-        <Suiig
-          ssg2={ssg2}
-          graphList={graphList}
-          graph={graph}
-          setGraph={setGraph}
-          chartData={chartData}
-        />
-      )}
-      <Typography variant='h2' component='h2'>
-        {ssg2.def.hospital}の基本情報と病床数 {year}
-      </Typography>
-      <Box sx={{ maxWidth: '400px' }}>
-        {isLoaded && (
-          <Select
-            placeholder={'年度を選択する'}
-            filterOption={false}
-            options={yearList}
-            onChange={(e) => {
-              setYear(e.value);
-            }}
-            isSearchable={false}
-            id='selectbox3'
-            instanceId='selectbox3'
-          />
-        )}
-      </Box>
-      <Typography variant='body1'>
-        病院類型：<span style={{ fontWeight: 'bold' }}>{data.bed.dpi}</span>
-      </Typography>
-      <Typography variant='body1'>
-        DPC算定病床の入院基本料：<span style={{ fontWeight: 'bold' }}>{data.bed.dpk}</span>
-      </Typography>
-      <Box
-        sx={{
-          [theme.breakpoints.up('md')]: { width: '67%' },
-        }}
-      >
-        <table className={[classes.hospital1, classes.table6].join(' ')}>
+    <div className='st-duo hp-kihon'>
+      <div className='st-duo-chart' id='basic-chart'>
+        <h2 className='st-h2'>{ssg2.def.hospital}の基本情報と病床数の推移</h2>
+        <div className='st-filterbar'>
+          <label>
+            表示する項目{' '}
+            <select value={pick} onChange={(e) => setPick(e.target.value)}>
+              {GROUPS.map(([g, t, , head, L]) => (
+                <optgroup key={t} label={t}>
+                  {L.map(([k, n]) => (
+                    <option key={k} value={k}>
+                      {n.replace('　', ' ')}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        </div>
+        {full ? <TrendChart data={chartData} series={[{ key: 'v', name: it.label, color: '#3451d1' }]} unit={it.u} /> : <GcsWait data={full} height={340} />}
+        <p className='st-note'>右の表の項目を押すと、その項目の推移に変わります。</p>
+      </div>
+
+      <div className='st-duo-table' id='basic-table'>
+        <h2 className='st-h2'>
+          {ssg2.def.hospital}の基本情報と病床数 {yr}
+        </h2>
+        <div className='st-filterbar'>
+          <label>
+            年度{' '}
+            <select value={yr} onChange={(e) => setYr(e.target.value)}>
+              {[...years].reverse().map((y) => (
+                <option key={y} value={y}>
+                  {y}年度
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <dl className='hp-type'>
+          <div>
+            <dt>病院類型</dt>
+            <dd>{data.bed.dpi}</dd>
+          </div>
+          <div>
+            <dt>DPC算定病床の入院基本料</dt>
+            <dd>{data.bed.dpk}</dd>
+          </div>
+        </dl>
+        <table className='st-full hp-basic'>
           <thead>
             <tr>
-              <th>項目</th>
-              <th>値</th>
+              <th className='name'>項目</th>
+              <th>{yr}年度</th>
+              <th className='spark'>推移</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/bed/#${hospital1}`}>
-                  病床分類
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　総病床</td>
-              <td>{data.bed.bll}</td>
-            </tr>
-            <tr>
-              <td style={{ fontWeight: 'bold' }}>　DPC病床</td>
-              <td style={{ fontWeight: 'bold' }}>{data.bed.dpb}</td>
-            </tr>
-            <tr>
-              <td>　回復期リハビリテーション病床</td>
-              <td>{data.bed.bre}</td>
-            </tr>
-            <tr>
-              <td>　地域包括ケア病床</td>
-              <td>{data.bed.bti}</td>
-            </tr>
-            <tr>
-              <td>　精神病床</td>
-              <td>{data.bed.bps}</td>
-            </tr>
-            <tr>
-              <td>　療養病床</td>
-              <td>{data.bed.bry}</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　結核病床</td>
-              <td>{data.bed.bke}</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/hospital/#${hospital1}`}>
-                  入院患者数
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　入院患者数 1ヶ月あたりの数</td>
-              <td>{data.ambulance.apn}件</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/ambulance/#${hospital1}`}>
-                  救急搬送による入院
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　救急車による搬送 1ヶ月あたりの数</td>
-              <td>{data.ambulance.amn}件</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　救急車による搬送の割合</td>
-              <td>{data.ambulance.amr}％</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/emergent/#${hospital1}`}>
-                  予定外入院・救急医療入院
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　予定外入院　1ヶ月あたりの数</td>
-              <td>{data.emergent.e1n}件</td>
-            </tr>
-            <tr>
-              <td>　予定外入院の割合</td>
-              <td>{data.emergent.e1r}％</td>
-            </tr>
-            <tr>
-              <td>　救急医療入院　1ヶ月あたりの数</td>
-              <td>{data.emergent.e2n}件</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　救急医療入院の割合</td>
-              <td>{data.emergent.e2r}％</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/referrel/#${hospital1}`}>
-                  他院よりの紹介入院
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　他院よりの紹介入院　1ヶ月あたりの数</td>
-              <td>{data.referrel.rfn}件</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　他院よりの紹介入院　割合</td>
-              <td>{data.referrel.rfr}％</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/outcome/#${hospital1}`}>
-                  退院時転帰
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　治癒・軽快</td>
-              <td>{data.outcome.o01}％</td>
-            </tr>
-            <tr>
-              <td>　寛解</td>
-              <td>{data.outcome.o02}％</td>
-            </tr>
-            <tr>
-              <td>　不変</td>
-              <td>{data.outcome.o03}％</td>
-            </tr>
-            <tr>
-              <td>　増悪</td>
-              <td>{data.outcome.o04}％</td>
-            </tr>
-            <tr>
-              <td>　医療資源を最も投入した傷病による死亡</td>
-              <td>{data.outcome.o05}％</td>
-            </tr>
-            <tr>
-              <td>　医療資源を最も投入した傷病以外による死亡</td>
-              <td>{data.outcome.o06}％</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　その他</td>
-              <td>{data.outcome.o07}％</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/route/#${hospital1}`}>
-                  入院経路
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　家庭からの入院</td>
-              <td>{data.route.h01}％</td>
-            </tr>
-            <tr>
-              <td>　他の病院・診療所からの転院</td>
-              <td>{data.route.h02}％</td>
-            </tr>
-            <tr>
-              <td>　介護施設・福祉施設</td>
-              <td>{data.route.h03}％</td>
-            </tr>
-            <tr>
-              <td>　院内で出生</td>
-              <td>{data.route.h04}％</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　その他</td>
-              <td>{data.route.h05}％</td>
-            </tr>
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/discharge/#${hospital1}`}>
-                  退院先
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　家庭への退院（当院へ通院）</td>
-              <td>{data.discharge.d01}％</td>
-            </tr>
-            <tr>
-              <td>　家庭への退院（他院へ通院）</td>
-              <td>{data.discharge.d02}％</td>
-            </tr>
-            <tr>
-              <td>　家庭への退院（その他）</td>
-              <td>{data.discharge.d03}％</td>
-            </tr>
-            <tr>
-              <td>　他の病院・診療所への転院</td>
-              <td>{data.discharge.d04}％</td>
-            </tr>
-            <tr>
-              <td>　介護老人保健施設</td>
-              <td>{data.discharge.d05}％</td>
-            </tr>
-            <tr>
-              <td>　介護老人福祉施設</td>
-              <td>{data.discharge.d06}％</td>
-            </tr>
-            <tr>
-              <td>　社会福祉施設、有料老人ホーム等</td>
-              <td>{data.discharge.d07}％</td>
-            </tr>
-            <tr>
-              <td>　終了（死亡等）</td>
-              <td>{data.discharge.d08}％</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　その他</td>
-              <td>{data.discharge.d09}％</td>
-            </tr>
-
-            <tr>
-              <td>
-                <Link prefetch={false} href={`/bed/readmission/#${hospital1}`}>
-                  再入院の状況
-                </Link>
-              </td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>　再入院</td>
-              <td>{data.readmission.r01}％</td>
-            </tr>
-            <tr>
-              <td>　　同一疾患での4週間以内の再入院</td>
-              <td>{data.readmission.r02}％</td>
-            </tr>
-            <tr>
-              <td>　　同一疾患での4週間を超えての再入院</td>
-              <td>{data.readmission.r03}％</td>
-            </tr>
-            <tr>
-              <td>　　異なる疾患での4週間以内の再入院</td>
-              <td>{data.readmission.r04}％</td>
-            </tr>
-            <tr style={{ borderBottom: 'solid 1px' }}>
-              <td>　　異なる疾患での4週間を超えての再入院</td>
-              <td>{data.readmission.r05}％</td>
-            </tr>
-          </tbody>
-        </table>
-      </Box>
-    </Box>
-  );
-};
-export default App;
-
-const Suiig = ({ ssg2, graphList, setGraph, graph, chartData }) => {
-  const CustomTooltip2 = (prps2) => {
-    const payload = prps2.payload;
-    const label = prps2.label;
-
-    if (prps2.active && payload && payload.length) {
-      return (
-        <>
-          <div>
-            <Box
-              sx={{
-                backgroundColor: 'white',
-                opacity: '0.9',
-                padding: '5px 10px 5px 10px',
-              }}
-            >
-              <Typography style={{ fontSize: '14px', color: 'dimgrey' }}>
-                {label} {ssg2.def.hospital}
-              </Typography>
-              <table className={classes.tiptable} style={{ fontSize: '14px' }}>
-                <thead>
-                  <tr>
-                    <th>項目名</th>
-                    <th>値</th>
+          {GROUPS.map(([g, t, href, head, L]) => (
+            <tbody key={t}>
+              <tr className='hd'>
+                <th colSpan={3} scope='rowgroup'>
+                  <Link prefetch={false} href={`${href}#${hospital1}`}>
+                    {t}
+                  </Link>
+                </th>
+              </tr>
+              {L.map(([k, n, u, sub]) => {
+                const v = data[g] ? num(data[g][k]) : null;
+                return (
+                  <tr key={k} className={pick === k ? 'on' : undefined}>
+                    <td className={'name' + (sub ? ' sub' : '')}>
+                      <button type='button' aria-pressed={pick === k} title={`${n}の推移をグラフに出す`} onClick={() => setPick(k)}>
+                        {n}
+                      </button>
+                    </td>
+                    <td>
+                      {v == null ? (
+                        '－'
+                      ) : u === '%' ? (
+                        <span className='st-bar'>
+                          {v.toLocaleString('ja-JP')}％<i style={{ width: `${Math.min(100, Math.max(0, v))}%` }} />
+                        </span>
+                      ) : (
+                        <b className={k === 'dpb' || k === 'apn' ? 'key' : undefined}>
+                          {v.toLocaleString('ja-JP')}
+                          {u}
+                        </b>
+                      )}
+                    </td>
+                    <td className='spark'>{full && <Spark values={years.map((y) => at(y, g, k))} years={years} name={head + n.replace('　', ' ')} unit={u} />}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {payload.map((v, i) => {
-                    return (
-                      <React.Fragment key={'t' + i}>
-                        <tr>
-                          <td>
-                            <Surface width={10} height={10}>
-                              <Symbols
-                                cx={5}
-                                cy={5}
-                                type='circle'
-                                size={50}
-                                fill={payload[i].color}
-                              />
-                            </Surface>
-                            {payload[i].dataKey}
-                          </td>
-                          <td style={{ color: payload[i].color }}>
-                            {payload[i].value}
-                            {graph.unit}
-                          </td>
-                        </tr>
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Box>
-          </div>
-        </>
-      );
-    }
-
-    return null;
-  };
-  ////////////////////////
-  return (
-    <>
-      <Typography variant='h2' component='h2'>
-        {ssg2.def.hospital}の基本情報と病床数の推移
-      </Typography>
-      <Box sx={{ maxWidth: '600px' }}>
-        <Select
-          placeholder={'項目を選択する'}
-          filterOption={false}
-          options={graphList}
-          onChange={(e) => {
-            setGraph(e);
-          }}
-          isSearchable={false}
-          id='selectbox4'
-          instanceId='selectbox4'
-        />
-      </Box>
-      <ResponsiveContainer height={400}>
-        <LineChart
-          width={600}
-          height={400}
-          data={chartData}
-          margin={{
-            top: 5,
-            right: 5,
-            left: -50,
-            bottom: 5,
-          }}
-        >
-          <Line
-            connectNulls
-            type='monotone'
-            dataKey={graph.label}
-            stroke={'#464D9A'}
-            dot={{ r: 0 }}
-          />
-
-          <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-          <YAxis
-            domain={['auto', 'auto']}
-            tickMargin={0}
-            tick={{ fontSize: 12, dx: 43, dy: -7, width: 0 }}
-            orientation='left'
-            tickFormatter={(tick) => {
-              if (tick >= 1000 && tick < 1000000) return Number(tick.toPrecision(3)) / 1000 + 'K';
-              else if (tick >= 1000000 && tick < 1000000000)
-                return Number(tick.toPrecision(3)) / 1000000 + 'M';
-              else if (tick >= 1000000000) return Number(tick.toPrecision(3)) / 1000000000 + 'B';
-              else return tick;
-            }}
-            reversed={graph.rev}
-          />
-          <Tooltip content={CustomTooltip2} wrapperStyle={{ zIndex: 1000 }} />
-          <Legend
-            align='left'
-            wrapperStyle={{ paddingLeft: '50px' }}
-            formatter={(value, entry, index) => <span className='text-color-class'>{value}</span>}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+        <p className='st-note'>
+          見出しを押すと、その項目の病院ランキングが開きます。「推移」の線の高さは行ごとの最小〜最大です。
+          {full === null && '年度ごとのデータを読み込めなかったため、最新年度だけを出しています。'}
+        </p>
+      </div>
+    </div>
   );
-};
+}

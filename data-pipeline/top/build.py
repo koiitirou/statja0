@@ -262,6 +262,24 @@ C_THEMES = [
 ]
 
 
+# 市区町村ごとの「全国上位」に使う項目。大きいほど上の順位になるもののうち、名前だけで意味の分かるもの（分野, コード, 名前）
+C_POOL = [
+    ('A', 'A1101', '人口'), ('A', 'A01202', '住める土地1平方kmあたりの人口'), ('A', 'A05101', '人口の増える割合'), ('A', 'A05307', '転入超過率'),
+    ('M', 'A01302', '昼夜間人口比率'), ('M', 'F02701', 'ほかの市区町村へ通勤する人の割合'), ('M', 'F02702', 'ほかの市区町村から通勤してくる人の割合'),
+    ('N', 'A03504', '15歳未満の人の割合'), ('N', 'A03506', '65歳以上の人の割合'), ('N', 'A01601', '外国人の数（人口10万人あたり）'), ('N', 'A4101', '生まれた子どもの数'), ('N', 'A9101', '婚姻の件数'),
+    ('S', 'A161001', '結婚したことのない人の割合'), ('S', 'A06202', '核家族の割合'), ('S', 'A06302', '高齢の夫婦だけの世帯の割合'), ('S', 'A06304', '65歳以上のひとり暮らしの割合'),
+    ('B', 'B1102', '面積'), ('B', 'C3107', '耕地の面積'),
+    ('C', 'C3401', '製造品出荷額'), ('C', 'C04505', '従業者1人あたりの商品販売額'),
+    ('D', 'D02206', '納税者1人あたりの課税所得'), ('D', 'D2201', '財政力指数'),
+    ('E', 'E2501', '小学生の数'), ('E', 'G01101', '公民館（人口100万人あたり）'), ('E', 'G01104', '図書館（人口100万人あたり）'),
+    ('F', 'F01201', '農林漁業で働く人の割合'), ('F', 'F01202', '製造業や建設業などで働く人の割合'), ('F', 'F01203', 'サービス業などで働く人の割合'), ('F', 'F0350303', '働く人のうち65歳以上の割合'),
+    ('H', 'H01301', '持ち家の割合'), ('H', 'H02103', '1住宅あたりの延べ面積'), ('H', 'H5614', 'ごみのリサイクル率'),
+    ('K', 'H06127', '小売店（人口千人あたり）'), ('K', 'H06130', '飲食店（人口千人あたり）'), ('K', 'H06131', '大型小売店（人口10万人あたり）'),
+    ('I', 'I0910103', '病院（人口10万人あたり）'), ('I', 'I0910105', '診療所（人口10万人あたり）'), ('I', 'I6100', '医師の数'),
+]
+C_FIRST = 's13'  # 最初に出す都道府県（ページに入れる）。ほかは押したときに public/top/city/ から読む
+
+
 def city():
     pop, name = {}, {}
 
@@ -287,8 +305,41 @@ def city():
         mid = sorted(L)[len(L) // 2]
         return {'n': w, 'h': i.href, 'y': i.year, 'rows': [{'n': short(k), 'h': f'/city/cinfo/{k}', 'v': v, 't': i.text(v)} for k, v in i.rows[:5]], 'mid': {'v': mid, 't': i.text(mid)}}
 
-    save('city', {'themes': [{'id': a, 'tab': b, 'q': q, 'p': segments(t, items, place), 'bars': [bars(items[c], w) for c, w in L]} for a, b, q, t, L in C_THEMES]})
+    # 市区町村ごとに、全国で上の順位の項目を、分野が重ならないように選ぶ（順位はランキングのページと同じく、すべての市区町村の中で数える）
+    CP = load(os.path.join(COMP, 'cit_path', 'cit_path.json'))['pref']
+    pool = [(get(c, w), w, g) for g, c, w in C_POOL]
+    ranks = []
+    for i, _, _ in pool:  # 同じ値は同じ順位
+        r, last, o = {}, None, 0
+        for n, (k, v) in enumerate(i.rows):
+            if v != last:
+                o, last = n + 1, v
+            r[k] = o
+        ranks.append(r)
+    by = {}
+    for k in sorted(CP):
+        L = sorted((ranks[n][k], n, g) for n, (i, w, g) in enumerate(pool) if k in i.val)
+        pick, used = [], {}
+        for cap in (1, 2, 9):  # まず分野が違うものから
+            for r in L:
+                if len(pick) < 5 and r not in pick and used.get(r[2], 0) < cap:
+                    pick.append(r)
+                    used[r[2]] = used.get(r[2], 0) + 1
+        if pick:
+            by.setdefault(CP[k]['tsq'], []).append([k, CP[k]['jsh'], [[n, r, pool[n][0].text(pool[n][0].val[k])] for r, n, _ in sorted(pick)]])
+    out = os.path.join(HERE, '..', '..', 'public', 'top', 'city')
+    os.makedirs(out, exist_ok=True)
+    for q, L in by.items():
+        with open(os.path.join(out, q + '.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(L, f, ensure_ascii=False, separators=(',', ':'))
+    print('市区町村', sum(len(L) for L in by.values()), '都道府県', len(by), '最大', max(os.path.getsize(os.path.join(out, q + '.json')) for q in by) // 1024, 'KB')
+    # 最初に選んでおく市区町村：その都道府県で人口のいちばん多いところ（政令指定都市の区は除く。東京の区は入れる）
+    big = {q: max(range(len(L)), key=lambda n: pop.get(L[n][0], 0) if ' ' not in L[n][1] and L[n][1] != '特別区部' else 0) for q, L in by.items()}
 
+    save('city', {'prefs': [{'k': q, 'n': PREF[q]['td_lt'], 's': PREF[q]['short_name'], 'd': big[q]} for q in sorted(by)],
+                  'pool': [{'n': w, 'h': i.href, 'y': i.year, 'all': len(i.rows)} for i, w, _ in pool],
+                  'first': C_FIRST, 'cs': by[C_FIRST],
+                  'themes': [{'id': a, 'tab': b, 'q': q, 'p': segments(t, items, place), 'bars': [bars(items[c], w) for c, w in L]} for a, b, q, t, L in C_THEMES]})
 
 # ---------------------------------------------------------------- 世界
 W_SHOW = ['JP', 'US', 'CN', 'KR', 'IN', 'DE', 'GB', 'FR']

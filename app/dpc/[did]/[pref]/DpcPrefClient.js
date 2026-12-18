@@ -9,7 +9,7 @@ import Search_dpc from '@/components/data/function/search_dpc';
 import { KpiRow, Tag, fmtNum, LeadBox, YearTable, DpcAbout } from '@/components/ui';
 import { GcsWait, useGcs } from '@/components/data/gcs';
 
-export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, nidName, otherPrefs, otherDiseases }) {
+export default function DpcPrefClient({ breadcrumbItems, did, label, insight, columns, nidName, otherPrefs, otherDiseases }) {
   const { ken, dis, year, kpi, nat } = insight;
   // 元データの列をそのまま使う（順位・都道府県・病院名のあとに、件数と在院日数の各列）
   // ページには当年度の分だけ入れ、年度ごとの表（推移）はブラウザで GCS から読む
@@ -63,7 +63,7 @@ export default function DpcPrefClient({ breadcrumbItems, did, insight, columns, 
         <Breadcrumb items={breadcrumbItems} />
         <Search_dpc />
         <h1 className='st-h1'>
-          {ken}の{dis}の病院ランキング {year}【治療実績・在院日数】
+          {ken}の{label || dis}の病院ランキング {year}【治療実績・在院日数】
         </h1>
         <Box>
           <Tag>{nidName}</Tag>

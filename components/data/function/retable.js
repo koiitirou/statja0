@@ -1,72 +1,43 @@
 'use client';
-import regeneratorRuntime from 'regenerator-runtime';
-import {
-  useTable,
-  useSortBy,
-  useFilters,
-  useGlobalFilter,
-  useAsyncDebounce,
-  useRowSelect,
-  usePagination,
-} from 'react-table';
-import { useMemo, Fragment, useState, useEffect, memo } from 'react';
+// 病気ごとの病院ランキング（/dpc/<病気> と /dpc/alternative/<別名>）。
+// 上に病院別の推移グラフ、下に表（各行に「手術あり」の件数の推移の小さなグラフ）。最初の並びは手術ありの件数の多い順。
+// ページに入っているのは最新年度だけ。ほかの年度（retable/<did>_all.json）はブラウザで GCS から読む。
+import { useMemo, useState, memo } from 'react';
 import React from 'react';
-import {
-  Box,
-  Typography,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  IconButton,
-  Button,
-} from '@mui/material';
+import { Box, Typography, Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import index_data from '@/components/prefecture/index_data.json';
 import classes from '@/components/d3css/retable.module.css';
 import Link from 'next/link';
-import { matchSorter } from 'match-sorter';
-import dynamic from 'next/dynamic';
-import { server } from '@/components/config';
-import { json } from 'd3-fetch';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  Surface,
-  Symbols,
-} from 'recharts';
-import palette1 from '@/components/dpc/palette.json';
 import popularDpc from '@/components/ga_popular/dpc.json';
-import { KpiRow, NextLinks, Tag, fmtNum, rich, LeadBox, YearTable, DpcAbout } from '@/components/ui';
+import { KpiRow, NextLinks, Tag, fmtNum, LeadBox, YearTable, DpcAbout } from '@/components/ui';
 import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import Pr2_map from '@/components/data/function/pr2_map';
 import { GcsWait, useGcs } from '@/components/data/gcs';
+import { Spark } from '@/components/kaigo/charts';
+import { trendTone, TONE_NOTE } from '@/components/data/function/trend_tone';
 import { tokens } from '@/theme';
 
-// eslint-disable-next-line react/display-name
-const IndeterminateCheckbox = React.forwardRef(({ indeterminate, ...rest }, ref) => {
-  const defaultRef = React.useRef();
-  const resolvedRef = ref || defaultRef;
-
-  React.useEffect(() => {
-    resolvedRef.current.indeterminate = indeterminate;
-  }, [resolvedRef, indeterminate]);
-
-  return (
-    <>
-      <input type='checkbox' ref={resolvedRef} {...rest} />
-    </>
-  );
-});
-
-const Select = dynamic(() => import('react-select').then((mod) => mod.default), {
-  ssr: false,
-  loading: () => null,
-});
+const num = (v) => {
+  const t = String(v ?? '').replace(/,/g, '').trim();
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+};
+const show = (v) => {
+  const n = num(v);
+  return n == null ? '' : n.toLocaleString('ja-JP');
+};
+const MAX = 8; // グラフに出せる病院の数
+const PER = 100; // 表の1ページの行数
+const sub = (cols, head) => (cols.find((c) => c.Header === head) || {}).columns || [];
+/** 手術あり＝「合計」「手術なし」以外の件数の列（手術の種類ごと）の合計。どれも空なら null */
+const surgKeys = (cols) => sub(cols, '治療実績(件数)').map((c) => c.accessor).filter((k) => k !== 'kll' && k !== 'kon');
+const withKes = (rows, keys) =>
+  rows.map((r) => {
+    const a = keys.map((k) => num(r[k])).filter((v) => v != null);
+    return { ...r, kes: a.length ? a.reduce((x, y) => x + y, 0) : null };
+  });
 
 ///////////////////////
 ///////////////都道府県
@@ -77,38 +48,6 @@ o1.forEach((s) => {
     options1.push(t.short_name);
   });
 });
-
-///////////////////////////
-////////////////////////////////
-function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) {
-  const count = preGlobalFilteredRows.length;
-  const [value, setValue] = useState(globalFilter);
-  const onChange = useAsyncDebounce((value) => {
-    setGlobalFilter(value || undefined);
-  }, 200);
-
-  return (
-    <label className='grow'>
-      検索
-      <input
-        type='search'
-        aria-label='病院名で絞り込む'
-        value={value || ''}
-        onChange={(e) => {
-          setValue(e.target.value);
-          onChange(e.target.value);
-        }}
-        placeholder={`病院名で絞り込む（${count} 件）`}
-      />
-    </label>
-  );
-}
-function fuzzyTextFilterFn(rows, id, filterValue) {
-  return matchSorter(rows, filterValue, { keys: [(row) => row.values[id]] });
-}
-
-// Let the table remove the filter if the string is empty
-fuzzyTextFilterFn.autoRemove = (val) => !val;
 
 //////////////////////////
 ////////////////App ()
@@ -132,152 +71,97 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
     );
   };
 
-  columns[1].Filter = SelectColumnFilter;
-  /////////////////
-  const [graph, setGraph] = useState(graphList[1]);
   const [mapMode, setMapMode] = useState('per');
-  const [year, setYear] = useState(ssg1.definition.tim);
-  const [summary, setSummary] = useState(ssg1);
-  const [ydata, setYdata] = useState(null);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [init1, setInit1] = useState([]);
-  const [chartData, setChartData] = useState([]);
-  const [did_list1, setDid] = useState(ssg1.definition.rank123_kok);
-  const [dis_list1, setDnm] = useState(ssg1.definition.rank123_pre);
-  useEffect(() => {
-    setInit1([]);
-  }, [year]);
+  const [year, setYear] = useState(String(ssg1.definition.tim));
+  const full = useGcs(`retable/${did1}_all.json`);
+  const summary = (full && full[year] && full[year][0]) || ssg1;
+  const years = useMemo(() => (full ? Object.keys(full).sort() : time_list2.map(String)), [full, time_list2]);
+  const cols = summary.table.columns;
+  const countCols = sub(cols, '治療実績(件数)');
+  const stayCols = sub(cols, '在院日数(日)');
+  const keys = useMemo(() => surgKeys(cols), [cols]);
+  const hasKes = keys.length > 0;
+  // 最初の並びと、表の中の推移に使う値：手術ありが半分以上の病気は「手術あり」、手術の少ない病気（肺炎など）は「合計」。
+  // 年度を切り替えても変わらないよう、最新年度（ページに入っている分）で決める
+  const useKes = useMemo(() => {
+    const L = withKes(ssg1.table.data, surgKeys(ssg1.table.columns));
+    const sum = (k) => L.reduce((a, r) => a + (num(r[k]) || 0), 0);
+    return sum('kes') >= sum('kll') * 0.5 && sum('kes') > 0;
+  }, [ssg1]);
+  const main = useKes ? 'kes' : 'kll';
+  const mainLabel = useKes ? '手術あり' : '合計';
+  // 件数の列の並び：最初の並びに使う値を先頭に置き、そのすぐ右に推移を出す
+  const kesCol = { accessor: 'kes', Header: '手術あり' };
+  const countList = useKes ? [kesCol, ...countCols] : [...countCols.filter((c) => c.accessor === 'kll'), ...(hasKes ? [kesCol] : []), ...countCols.filter((c) => c.accessor !== 'kll')];
+  const data = useMemo(() => withKes(summary.table.data, keys), [summary, keys]);
 
-  useEffect(() => {
-    json(`${server}/retable/${did1}_all.json`).then((collection) => {
-      setYdata(collection);
-      setIsLoaded(true);
-    });
-    /////////////////
-    if (did_list1 != undefined) {
-      var init2 = {
-        selectedRowIds: {},
-      };
-      did_list1.forEach((v0, i0) => {
-        if (i0 > 10) {
-          return;
-        }
-        init2.selectedRowIds[summary.table.data.findIndex((s) => s.hkj[1] == v0)] = true;
+  // 病院ごとの年度別の行（グラフと、表の中の推移に使う）
+  const hist = useMemo(() => {
+    const o = {};
+    if (!full) return o;
+    years.forEach((y) => {
+      const t = full[y][0].table;
+      withKes(t.data, surgKeys(t.columns)).forEach((r) => {
+        const h = (o[r.hkj[1]] ||= { by: {} });
+        h.by[y] = r;
+        h.name = r.hkj[0]; // 名前は新しい年度のものを使う
       });
-    } else {
-      var init2 = {
-        selectedRowIds: {
-          0: true,
-        },
-      };
-    }
-    setInit1(init2);
-  }, []);
-  useEffect(() => {
-    if (isLoaded & (ydata != null)) {
-      setSummary(ydata[year][0]);
-    }
-  }, [ydata, isLoaded, year]);
-  /////
+    });
+    return o;
+  }, [full, years]);
 
-  // Define a default UI for filtering
-
-  const filterTypes = useMemo(
-    () => ({
-      fuzzyText: fuzzyTextFilterFn,
-      text: (rows, id, filterValue) => {
-        return rows.filter((row) => {
-          const rowValue = row.values[id];
-          return rowValue !== undefined
-            ? String(rowValue).toLowerCase().startsWith(String(filterValue).toLowerCase())
-            : true;
-        });
-      },
-    }),
-    [],
+  const metrics = useMemo(
+    () => [
+      ...(useKes ? [{ value: 'kes', label: '治療実績(手術あり)', unit: '件' }] : []),
+      ...graphList.filter((g) => g.value !== 'ran'),
+      ...(hasKes && !useKes ? [{ value: 'kes', label: '治療実績(手術あり)', unit: '件' }] : []),
+      { value: 'ran', label: '順位(全国・合計)', unit: '位', rev: true },
+    ],
+    [graphList, hasKes, useKes],
+  );
+  const [metric, setMetric] = useState(main);
+  const m = metrics.find((x) => x.value === metric) || metrics[0];
+  // グラフに出す病院（初期値は、最初の並びの上から3つ）
+  const [picked, setPicked] = useState(() =>
+    withKes(ssg1.table.data, surgKeys(ssg1.table.columns))
+      .map((r, i) => ({ r, i, v: num(r[main]) }))
+      .filter((x) => x.v != null)
+      .sort((a, b) => b.v - a.v || a.i - b.i)
+      .slice(0, 3)
+      .map((x) => x.r.hkj[1]),
+  );
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-MAX)));
+  const nameOf = (id) => String((hist[id] && hist[id].name) || (data.find((r) => r.hkj[1] === id) || { hkj: [id] }).hkj[0]).replace(/\s+/g, ' ').trim();
+  const chartData = useMemo(
+    () => years.map((y) => ({ year: y, ...Object.fromEntries(picked.map((id) => [id, hist[id] && hist[id].by[y] ? num(hist[id].by[y][m.value]) : null])) })),
+    [years, hist, picked, m],
   );
 
-  const data = summary.table.data;
-  const {
-    getTableProps,
-    getTableBodyProps,
-    headerGroups,
-    page,
-    rows,
-    canPreviousPage,
-    canNextPage,
-    pageOptions,
-    pageCount,
-    gotoPage,
-    nextPage,
-    previousPage,
-    prepareRow,
-    preGlobalFilteredRows,
-    visibleColumns,
-    setGlobalFilter,
-    state,
-    selectedFlatRows,
-    state: { selectedRowIds, pageIndex },
-  } = useTable(
-    {
-      columns,
-      data,
-      initialState: { ...init1, pageSize: 100, pageIndex: 0 },
-      filterTypes,
-      autoResetFilters: false,
-      autoResetSortBy: false,
-      autoResetGlobalFilter: false,
-      autoResetPage: false,
-    },
-    useFilters,
-    useGlobalFilter,
-    useSortBy,
-    usePagination,
-    useRowSelect,
-    (hooks) => {
-      hooks.visibleColumns.push((columns) => [
-        {
-          id: 'selection',
-          Header: ({ getToggleAllRowsSelectedProps }) => (
-            <div>
-              <IndeterminateCheckbox {...getToggleAllRowsSelectedProps()} />
-            </div>
-          ),
-          Cell: ({ row }) => (
-            <div>
-              <IndeterminateCheckbox {...row.getToggleRowSelectedProps()} />
-            </div>
-          ),
-        },
-        ...columns,
-      ]);
-    },
-  );
+  const [pref, setPref] = useState('');
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState({ key: main, dir: -1 });
+  const [pageNo, setPageNo] = useState(0);
+  const by = (k) => {
+    setSort((t) => (t.key === k ? { key: k, dir: -t.dir } : { key: k, dir: k === 'ran' ? 1 : -1 }));
+    setPageNo(0);
+  };
+  const rows = useMemo(() => {
+    const w = q.trim();
+    const L = data.filter((r) => (!pref || r.pre === pref) && (!w || String(r.hkj[0]).includes(w)));
+    // 値の無い行は、どちら向きに並べても最後
+    return L.map((r, i) => ({ r, i, v: num(r[sort.key]) })).sort((a, b) => (a.v == null) - (b.v == null) || (a.v - b.v) * sort.dir || a.i - b.i).map((x) => x.r);
+  }, [data, pref, q, sort]);
+  const pages = Math.max(1, Math.ceil(rows.length / PER));
+  const now = Math.min(pageNo, pages - 1);
+  const view = rows.slice(now * PER, now * PER + PER);
+  const maxMain = rows.reduce((mx, r) => Math.max(mx, num(r[main]) || 0), 0);
+  const go = (n) => {
+    setPageNo(n);
+    document.getElementById('ranking')?.scrollIntoView();
+  };
 
   const title1 = `${tDis}の病院ランキング${ssg1.definition.time_min1}〜${ssg1.definition.time_max1}【入院数、手術件数】`;
   const description1 = `全国都道府県の${tDis}の病院ランキングです。治療実績（入院患者数、症例数）・手術件数・在院日数の推移を比較。${ssg1.definition.time_max1}年の1位は${ssg1.definition.rank123_pre[0]}で${ssg1.definition.rank123_val[0]}件、2位は${ssg1.definition.rank123_pre[1]}で${ssg1.definition.rank123_val[1]}件、3位は${ssg1.definition.rank123_pre[2]}で${ssg1.definition.rank123_val[2]}件でした。`;
-
-  /////////////////column filter
-  function SelectColumnFilter({ column: { filterValue, setFilter, preFilteredRows, id } }) {
-    return (
-      <select
-        value={filterValue}
-        onChange={(e) => {
-          setFilter(e.target.value || undefined);
-        }}
-      >
-        <option value=''>全国</option>
-        {options1.map((option, i) => {
-          var aa1 = option;
-          return (
-            <option key={i} value={aa1}>
-              {aa1}
-            </option>
-          );
-        })}
-      </select>
-    );
-  }
 
   const rep1 = {
     dpc: '病気名一覧',
@@ -287,53 +171,10 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
   rep1[ssg1.definition.did] = tDis;
   rep1[dhsh] = tDis;
 
-  ///////////////////////////////////////////////////
-  const check_length = selectedFlatRows.length;
-  useEffect(() => {
-    if (ydata) {
-      var did_list2 = [];
-      var dis_list2 = [];
-      selectedFlatRows.forEach((v, i) => {
-        if (i > 10) {
-          return;
-        }
-        did_list2.push(v.original.hkj[1]);
-        dis_list2.push(v.original.hkj[0]);
-      });
-      setDid(did_list2);
-      setDnm(dis_list2);
-    }
-  }, [check_length]);
-
-  useEffect(() => {
-    if (ydata && did_list1 != undefined) {
-      var child1 = [];
-      time_list2.forEach((v0, i0) => {
-        var child2 = {};
-        child2['year'] = v0;
-        did_list1.forEach((v1, i1) => {
-          var th_categories = ydata[v0][0].table.data.find((s0) => s0.hkj[1] == did_list1[i1]);
-          var th_categories_base = ydata[time_list2[time_list2.length - 1]][0].table.data.find(
-            (s0) => s0.hkj[1] == did_list1[i1],
-          );
-          if (th_categories && th_categories_base != undefined) {
-            if (th_categories[graph.value] != '') {
-              child2[th_categories_base.hkj[0]] = Number(th_categories[graph.value]);
-            }
-          }
-        });
-        child1.push(child2);
-      });
-      setChartData(child1);
-    }
-  }, [check_length, graph, did_list1]);
-  //////////////////
-
-  ///////////////////////////////////////////////////
-  // 都道府県の絞り込み（表の見出しから、表の上のバーへ移した）
-  const prefColumn = headerGroups.flatMap((hg) => hg.headers).find((c) => c.id === 'prefecture');
+  // 都道府県の絞り込み（下の「都道府県でしぼる」や都道府県の表からも使う）
   const filterByPref = (name) => {
-    if (prefColumn) prefColumn.setFilter(name || undefined);
+    setPref(name || '');
+    setPageNo(0);
     const el = document.getElementById('ranking');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -354,9 +195,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
     .filter((v) => !v.p.includes(`/dpc/${ssg1.definition.did}`))
     .slice(0, 6)
     .map((v) => ({ href: v.p, label: v.t }));
-  const prefFilterValue = prefColumn ? prefColumn.filterValue : undefined;
-  // 件数の棒の基準（いま表に出ている範囲の最大値）
-  const maxKll = rows ? rows.reduce((m, r) => Math.max(m, Number(r.original.kll) || 0), 0) : 0;
+  const prefFilterValue = pref;
 
   return (
     <Box>
@@ -404,142 +243,148 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
         </Box>
       )}
 
-      <Box className='st-card st-duo' id='hospitals'>
-        <div className='st-duo-chart' id='chart'>
-          <Suiig
-            ssg1={ssg1}
-            graphList={graphList}
-            graph={graph}
-            setGraph={setGraph}
-            dis_list1={dis_list1}
-            chartData={chartData}
-          />
-          <p className='st-note'>表の左端のチェックで、グラフに出す病院を選べます。</p>
+      <Box className='st-card' id='hospitals'>
+        <div id='chart'>
+          <h2 className='st-h2'>{ssg1.definition.dis}の治療実績・手術件数・在院日数の推移グラフ</h2>
+          <div className='st-filterbar'>
+            <label>
+              表示する値{' '}
+              <select value={m.value} onChange={(e) => setMetric(e.target.value)}>
+                {metrics.map((x) => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className='st-note'>下の表の左端のチェックで病院を選べます（{MAX}つまで）</span>
+          </div>
+          {full ? (
+            <TrendChart data={chartData} series={picked.map((id) => ({ key: id, name: nameOf(id) }))} unit={m.unit} reversed={!!m.rev} height={360} />
+          ) : (
+            <GcsWait data={full} height={360} />
+          )}
         </div>
-      <Box className='st-duo-table' id='ranking'>
-        <Typography variant='h2' component='h2'>
-          {ssg1.definition.dis}の病院ランキング {year}
-        </Typography>
-        <div className='st-filterbar'>
-          <Box sx={{ width: 170 }}>
-            <Select
-              placeholder={'年度を選択する'}
-              filterOption={false}
-              options={yearList}
-              onChange={(e) => {
-                setYear(e.value);
-              }}
-              isSearchable={false}
-              aria-label='年度'
-            />
-          </Box>
-          <label>
-            都道府県
-            {prefColumn ? prefColumn.render('Filter') : null}
-          </label>
-          <GlobalFilter
-            preGlobalFilteredRows={preGlobalFilteredRows}
-            globalFilter={state.globalFilter}
-            setGlobalFilter={setGlobalFilter}
-          />
-          <span>左端のチェックでグラフに追加</span>
-        </div>
-        <Box sx={{ overflowX: 'auto' }} className={classes.retable}>
-          <table
-            {...getTableProps()}
-            className={[classes.table1, classes.dpc1].join(' ')}
-          >
-            <thead>
-              {headerGroups.map((headerGroup, index1) => {
-                const { key: hgKey, ...hgProps } = headerGroup.getHeaderGroupProps();
-                return (
-                <tr key={'s' + index1} {...hgProps}>
-                  {headerGroup.headers.map((column, index12) => {
-                    const { key: _k1, ...sortProps } = column.getHeaderProps(column.getSortByToggleProps());
-                    const { key: _k2, ...colProps } = column.getHeaderProps();
-                    return (
-                    <th
-                      key={'t' + index12}
-                      {...sortProps}
-                      {...colProps}
-                    >
-                      {column.render('Header')}
-                      <span className='st-sort'>
-                        {column.isSorted && !column.disableSortBy ? (column.isSortedDesc ? '▼' : '▲') : ''}
-                      </span>
-                    </th>
-                    );
-                  })}
+
+        <div id='ranking' className='hp-sec'>
+          <h2 className='st-h2'>
+            {ssg1.definition.dis}の病院ランキング {year}
+          </h2>
+          <div className='st-filterbar'>
+            <label>
+              年度{' '}
+              <select value={year} onChange={(e) => { setYear(e.target.value); setPageNo(0); }}>
+                {[...years].reverse().map((y) => (
+                  <option key={y} value={y}>
+                    {y}年度
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              都道府県{' '}
+              <select value={pref} onChange={(e) => { setPref(e.target.value); setPageNo(0); }}>
+                <option value=''>全国</option>
+                {options1.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className='grow'>
+              病院名 <input type='search' aria-label='病院名で絞り込む' value={q} placeholder='病院名で絞り込む' onChange={(e) => { setQ(e.target.value); setPageNo(0); }} />
+            </label>
+            <span>{rows.length.toLocaleString('ja-JP')}病院</span>
+          </div>
+          <div className='st-scroll hp-scroll'>
+            <table className='st-full hp-table'>
+              <thead>
+                <tr className='grp'>
+                  <th colSpan={3}></th>
+                  <th colSpan={countList.length + 1}>治療実績（件数）</th>
+                  <th colSpan={stayCols.length}>在院日数（日）</th>
                 </tr>
-                );
-              })}
-            </thead>
-            <tbody {...getTableBodyProps()} className={classes.tb}>
-              {page.map((row, index2) => {
-                prepareRow(row);
-                const { key: rKey, ...rowProps } = row.getRowProps();
-                return (
-                  <tr key={'u' + index2} {...rowProps}>
-                    {row.cells.map((cell, index3) => {
-                      const { key: cKey, ...cellProps } = cell.getCellProps();
-                      return (
-                        <td
-                          key={'v' + index3}
-                          {...cellProps}
-                        >
-                          {index3 == 3 ? (
-                            <>
-                              {dis_list1 && dis_list1.indexOf(cell.value[0]) >= 0 && row.isSelected && (
-                                <i className='st-dot' style={{ background: seriesColor(dis_list1.indexOf(cell.value[0])) }} />
-                              )}
-                              <Link prefetch={false} href={'/hospital/' + cell.value[1]}>
-                                {cell.value[0]}
-                              </Link>
-                            </>
-                          ) : cell.column.id == 'kll' && maxKll > 0 ? (
-                            <span className='st-bar'>
-                              {cell.render('Cell')}
-                              <i style={{ width: `${Math.max(2, (Number(cell.value) / maxKll) * 100)}%` }} />
-                            </span>
-                          ) : index3 == 1 && Number(cell.value) <= 3 ? (
-                            <span className={'st-rank r' + cell.value}>{cell.render('Cell')}</span>
-                          ) : (
-                            cell.render('Cell')
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {/* Pagination */}
-          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2, mb: 2, flexWrap: 'wrap' }}>
-            <Button variant='outlined' size='small' onClick={() => gotoPage(0)} disabled={!canPreviousPage}>
-              {'<<'}
-            </Button>
-            <Button variant='outlined' size='small' onClick={() => previousPage()} disabled={!canPreviousPage}>
-              {'<'}
-            </Button>
-            <Typography variant='body2' sx={{ mx: 1, color: '#333' }}>
-              {pageIndex + 1} / {pageOptions.length} ページ
-            </Typography>
-            <Button variant='outlined' size='small' onClick={() => nextPage()} disabled={!canNextPage}>
-              {'>'}
-            </Button>
-            <Button variant='outlined' size='small' onClick={() => gotoPage(pageCount - 1)} disabled={!canNextPage}>
-              {'>>'}
-            </Button>
-          </Box>
-        </Box>
-        <Typography variant='caption' component='p' sx={{ color: tokens.sub }}>
-          *各病院で件数が10件未満のものは集計されていません。
-        </Typography>
-        <Typography variant='caption' component='p' sx={{ color: tokens.sub }}>
-          *各病院のDPC病床におけるデータのみの集計で、全体を反映していません。
-        </Typography>
-      </Box>
+                <tr>
+                  <th aria-label='グラフに表示'></th>
+                  <SortTh k='ran' t='順位' sort={sort} by={by} />
+                  <th className='name'>病院名</th>
+                  {countList.map((c, i) => (
+                    <React.Fragment key={c.accessor}>
+                      <SortTh k={c.accessor} t={c.Header} sort={sort} by={by} />
+                      {i === 0 && <th className='spark'>推移</th>}
+                    </React.Fragment>
+                  ))}
+                  {stayCols.map((c) => (
+                    <SortTh key={c.accessor} k={c.accessor} t={c.Header} sort={sort} by={by} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {view.map((r, i) => {
+                  const id = r.hkj[1];
+                  const on = picked.indexOf(id);
+                  const bar = (v) =>
+                    num(v) != null && maxMain > 0 ? (
+                      <span className='st-bar'>
+                        {show(v)}
+                        <i style={{ width: `${Math.max(2, (num(v) / maxMain) * 100)}%` }} />
+                      </span>
+                    ) : (
+                      show(v)
+                    );
+                  const spark = (
+                    <td className='spark'>
+                      {full && hist[id] && <RowTrend values={years.map((y) => (hist[id].by[y] ? num(hist[id].by[y][main]) : null))} years={years} name={`${r.hkj[0]}の治療実績（${mainLabel}）`} />}
+                    </td>
+                  );
+                  return (
+                    <tr key={`${id}-${i}`}>
+                      <td>
+                        <input type='checkbox' checked={on >= 0} onChange={() => toggle(id)} aria-label={`${r.hkj[0]}をグラフに表示`} />
+                      </td>
+                      <td>
+                        <span className={'st-rank' + (Number(r.ran) <= 3 ? ' r' + r.ran : '')}>{r.ran}</span>
+                      </td>
+                      <td className='name'>
+                        {on >= 0 && <i className='st-dot' style={{ background: seriesColor(on) }} />}
+                        <Link prefetch={false} href={'/hospital/' + id}>
+                          {r.hkj[0]}
+                        </Link>
+                        <small>{r.pre}</small>
+                      </td>
+                      {countList.map((c, i) => (
+                        <React.Fragment key={c.accessor}>
+                          <td>{i === 0 ? bar(r[c.accessor]) : show(r[c.accessor])}</td>
+                          {i === 0 && spark}
+                        </React.Fragment>
+                      ))}
+                      {stayCols.map((c) => (
+                        <td key={c.accessor}>{show(r[c.accessor])}</td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className='hp-pager'>
+            <button type='button' disabled={now === 0} onClick={() => go(0)} aria-label='最初のページ'>«</button>
+            <button type='button' disabled={now === 0} onClick={() => go(now - 1)}>‹ 前へ</button>
+            <span>
+              {now + 1} / {pages} ページ
+            </span>
+            <button type='button' disabled={now >= pages - 1} onClick={() => go(now + 1)}>次へ ›</button>
+            <button type='button' disabled={now >= pages - 1} onClick={() => go(pages - 1)} aria-label='最後のページ'>»</button>
+          </div>
+          <p className='st-note'>
+            最初は{useKes ? '「手術あり」' : '治療実績（合計）'}の多い順です。{hasKes && '「手術あり」は、手術の種類ごとの件数を足した値です。'}見出しを押すと並べ替えられます。「順位」は治療実績（合計）の全国順位です。
+            「推移」は{mainLabel}の件数の{years.length > 1 ? `${years[0]}〜${years[years.length - 1]}年度` : '年度ごと'}の動きで、線の高さは行ごとの最小〜最大です。{TONE_NOTE}
+            {full === null && '年度ごとのデータを読み込めなかったため、最新年度だけを出しています。'}
+          </p>
+          <p className='st-note'>*各病院で件数が10件未満のものは集計されていません。</p>
+          <p className='st-note'>*各病院のDPC病床におけるデータのみの集計で、全体を反映していません。</p>
+        </div>
       </Box>
 
       {insight && insight.pref.rows.length > 0 && (
@@ -600,11 +445,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                           <button
                             type='button'
                             className='st-linkbtn'
-                            onClick={() => {
-                              if (prefColumn) prefColumn.setFilter(p.pre);
-                              const el = document.getElementById('ranking');
-                              if (el) el.scrollIntoView({ behavior: 'smooth' });
-                            }}
+                            onClick={() => filterByPref(p.pre)}
                           >
                             {p.pre}
                           </button>
@@ -695,99 +536,23 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
 
 export default App;
 
-// eslint-disable-next-line react/display-name
-const Suiig = memo((props) => {
-  ////////////
-  const CustomTooltip2 = (prps2) => {
-    const payload = prps2.payload;
-    const label = prps2.label;
+function RowTrend({ values, years, name }) {
+  const tone = trendTone(values);
+  if (!tone) return null;
+  return <Spark values={values} years={years} name={name} unit='件' color={tone.color} w={60} />;
+}
 
-    if (prps2.active && payload && payload.length) {
-      return (
-        <>
-          <div>
-            <Box
-              sx={{
-                backgroundColor: 'white',
-                opacity: '0.9',
-                padding: '5px 10px 5px 10px',
-              }}
-            >
-              <Typography style={{ fontSize: '14px', color: 'dimgrey' }}>
-                {label} {props.ssg1.definition.dis}
-              </Typography>
-              <table className={classes.tiptable} style={{ fontSize: '14px' }}>
-                <thead>
-                  <tr>
-                    <th>病気名</th>
-                    <th>{props.graph.label}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payload.map((v, i) => {
-                    return (
-                      <React.Fragment key={'t' + i}>
-                        <tr>
-                          <td>
-                            <Surface width={10} height={10}>
-                              <Symbols
-                                cx={5}
-                                cy={5}
-                                type='circle'
-                                size={50}
-                                fill={payload[i].color}
-                              />
-                            </Surface>
-                            {payload[i].dataKey}
-                          </td>
-                          <td style={{ color: payload[i].color }}>
-                            {payload[i].value}
-                            {props.graph.unit}
-                          </td>
-                        </tr>
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Box>
-          </div>
-        </>
-      );
-    }
-
-    return null;
-  };
-  /////////////
-
+/** 並べ替えのできる見出し */
+function SortTh({ k, t, sort, by }) {
   return (
-    <Box>
-      <Typography variant='h2' component='h2'>
-        {props.ssg1.definition.dis}の治療実績・手術件数・在院日数の推移グラフ
-      </Typography>
-      <Box sx={{ maxWidth: '400px' }} paddingBottom={2}>
-        <Select
-          defaultValue={props.graphList[1]}
-          filterOption={false}
-          options={props.graphList}
-          onChange={(e) => {
-            props.setGraph(e);
-          }}
-          isSearchable={false}
-          id='selectbox3'
-          instanceId='selectbox3'
-        />
-      </Box>
-      <TrendChart
-        data={props.chartData}
-        series={props.dis_list1.map((n) => ({ key: n, name: String(n).replace(/\s+/g, ' ').trim() }))}
-        unit={props.graph.unit}
-        reversed={!!props.graph.rev}
-        height={360}
-      />
-    </Box>
+    <th aria-sort={sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
+      <button type='button' className={sort.key === k ? 'on' : undefined} title={`${t}で並べ替える`} onClick={() => by(k)}>
+        {t}
+        <span className='st-sort'>{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
   );
-});
+}
 
 // eslint-disable-next-line react/display-name
 const Kihon = memo((props) => {

@@ -66,7 +66,13 @@ export default function HospitalCategory({ ssg2, full }) {
   // 病気ごとの年度別の行
   const hist = useMemo(() => {
     const o = {};
-    years.forEach((y) => byYear[y].categories.forEach((r) => ((o[r.did] ||= { name: r.dis, by: {} }).by[y] = r)));
+    years.forEach((y) =>
+      byYear[y].categories.forEach((r) => {
+        const h = (o[r.did] ||= { by: {} });
+        h.by[y] = r;
+        h.name = r.dis; // 名前は新しい年度のものを使う
+      }),
+    );
     return o;
   }, [byYear, years]);
   const chartData = useMemo(

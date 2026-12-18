@@ -1,7 +1,7 @@
 'use client';
 // 地域のトップページの読みものと図。文の中の言葉と、図の見出し・県名・国名が、そのランキングやページへのリンクになっている。
 // 中身は data-pipeline/top/build.py が作る（components/top/*.json）。
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 const Go = ({ h, children, className }) => <Link href={h} prefetch={false} className={className}>{children}</Link>;
@@ -135,10 +135,72 @@ export function PrefStories({ data }) {
 }
 
 // ------------------------------------------------------------ 市区町村
+// 都道府県ごとの市区町村（[コード, 名前, [[項目の番号, 順位, 値]]]）。最初の都道府県はページに入っていて、ほかは押したときに読む
+const cityCache = new Map();
+const loadCities = (k) => {
+  if (!cityCache.has(k)) {
+    cityCache.set(k, fetch(`/top/city/${k}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))));
+    cityCache.get(k).catch(() => cityCache.delete(k));
+  }
+  return cityCache.get(k);
+};
+
+function CityBest({ data }) {
+  const { prefs, pool, first } = data;
+  const [pref, setPref] = useState(prefs.findIndex((p) => p.k === first));
+  const [got, setGot] = useState({ [first]: data.cs }); // 読み終えた都道府県。失敗は null
+  const [sel, setSel] = useState({}); // 都道府県ごとに選んでいる市区町村
+  const p = prefs[pref];
+  const cs = got[p.k];
+  useEffect(() => {
+    if (got[p.k] !== undefined) return;
+    let live = true;
+    loadCities(p.k).then((L) => live && setGot((g) => ({ ...g, [p.k]: L })), () => live && setGot((g) => ({ ...g, [p.k]: null })));
+    return () => { live = false; };
+  }, [p.k, got]);
+  const me = cs && cs[sel[p.k] ?? p.d];
+  return (
+    <section className='st-card' id='no1'>
+      <h2 className='st-h2'>市区町村を押すと、全国上位の項目がわかる</h2>
+      <div className='tp-no1'>
+        <div className='tp-map' role='group' aria-label='都道府県を選ぶ'>
+          {prefs.map((q, i) => {
+            const [c, r, w = 1] = TILE[q.k];
+            return <button key={q.k} type='button' aria-pressed={i === pref} aria-label={q.n} style={{ gridColumn: `${c} / span ${w}`, gridRow: r }} onClick={() => setPref(i)}>{q.s}</button>;
+          })}
+        </div>
+        <div>
+          <p className='tp-cs-h'>{p.n}の市区町村{cs ? `（${cs.length}）` : ''}</p>
+          {cs ? (
+            <div className='tp-cs tp-cs-city' role='group' aria-label={`${p.n}の市区町村を選ぶ`}>
+              {cs.map((c, i) => <button key={c[0]} type='button' aria-pressed={c === me} onClick={() => setSel((s) => ({ ...s, [p.k]: i }))}>{c[1]}</button>)}
+            </div>
+          ) : (
+            <p className='sp-wait tp-cs-city'>{cs === null ? 'データを読み込めませんでした。時間をおいて開き直してください。' : '読み込み中…'}</p>
+          )}
+          {me && (
+            <>
+              <h3 className='tp-pref'><Go h={`/city/cinfo/${me[0]}`}>{p.n} {me[1]}</Go></h3>
+              <ul className='tp-best'>
+                {me[2].map(([n, r, t]) => (
+                  <li key={n}><span className={r === 1 ? 'on' : undefined}>{r}位</span><Go h={pool[n].h}>{pool[n].n}</Go><small>{t}</small></li>
+                ))}
+              </ul>
+              <p className='st-note'><Go h={`/city/cinfo/${me[0]}`}>{me[1]}の順位をすべて見る →</Go></p>
+            </>
+          )}
+        </div>
+      </div>
+      <p className='st-note'>順位は、すべての市区町村（政令指定都市は市と区の両方）の中で、値の大きいほうから数えています。</p>
+    </section>
+  );
+}
+
 export function CityStories({ data }) {
   return (
     <>
-      <Jump items={[...data.themes.map((t) => [t.id, t.tab]), ['cats', 'カテゴリー']]} />
+      <Jump items={[['no1', '市区町村の全国上位'], ...data.themes.map((t) => [t.id, t.tab]), ['cats', 'カテゴリー']]} />
+      <CityBest data={data} />
       {data.themes.map((t) => (
         <Theme key={t.id} t={t}>
           <div className='tp-rows'>
@@ -156,7 +218,7 @@ export function CityStories({ data }) {
           </div>
         </Theme>
       ))}
-      <p className='st-note'>この読みものは、人口1万人以上の市区町村（政令指定都市は市と区の両方）どうしで比べています。すべての市区町村の順位は、リンク先のランキングで見られます。</p>
+      <p className='st-note'>テーマごとの読みものは、人口1万人以上の市区町村（政令指定都市は市と区の両方）どうしで比べています。すべての市区町村の順位は、リンク先のランキングで見られます。</p>
     </>
   );
 }

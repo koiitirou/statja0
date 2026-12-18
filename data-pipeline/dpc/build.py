@@ -984,6 +984,16 @@ class Build:
             out.append({'params': {'hospital': r['fid'], 'hsn': r['X3'], 'hs2': [r['X3'], r['fid']], 'short_name': r['short_name'], 'td_sq': r['td_sq'],
                                    'bll': tc['bll'][i], 'dpb': tc['dpb'][i], 'apn': tc['apn'][i], 'amn': tc['amn'][i], 'e1n': tc['e1n'][i], 'e2n': tc['e2n'][i], 'rfn': tc['rfn'][i]}})
         dump(out, os.path.join(self.out, 'link', 'hospital_ssg_list.json'))
+        # 病院一覧の表に出す、入院患者数（月あたり）の年度ごとの推移。ページには入れず、ブラウザで読む
+        trend = {}
+        for r in base:
+            v = []
+            for y in self.years:
+                t = self.info[y]['ambulance']
+                i = t['byfid'].get(r['fid'])
+                v.append(num(t['apn'][i]) if i is not None else None)
+            trend[r['fid']] = v
+        dump({'years': [str(y) for y in self.years], 'apn': trend}, os.path.join(self.out, 'hospital3', 'list_apn.json'))
 
     def run(self):
         say = lambda s: print(s, flush=True)

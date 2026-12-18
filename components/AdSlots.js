@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 
 const CLIENT = 'ca-pub-7235402962103532';
 const SLOT = '4587709045';
-const GAP = 1200; // 広告どうしの最小の間隔（px）
+const GAP = 900; // 広告どうしの最小の間隔（px）
+const MAX = 5; // 1ページに置く数の上限
 
 /** 本文の並び（カードや段落が縦に並ぶ要素）を見つける。目次つきの2列などは、一番高い列の中へ降りる */
 function column(el) {
@@ -32,18 +33,19 @@ function gaps(col) {
   return last ? [...all, [top(last) + last.offsetHeight, null]] : [];
 }
 
-/** 最大3か所：最初の1画面より下、中ほど、本文の最後 */
+/** 最大 MAX か所：最初の1画面より下、本文の最後、その間をほぼ同じ間隔で */
 function pick(list, screen) {
   const ok = list.filter(([y]) => y >= Math.max(700, screen));
   if (!ok.length) return [];
   const end = ok[ok.length - 1];
   const first = ok[0];
   if (end[0] - first[0] < GAP) return [end];
-  const mid = (first[0] + end[0]) / 2;
-  const m = ok
-    .filter(([y]) => y - first[0] >= GAP && end[0] - y >= GAP)
-    .sort((a, b) => Math.abs(a[0] - mid) - Math.abs(b[0] - mid))[0];
-  return [first, m, end].filter(Boolean);
+  const step = Math.max(GAP, (end[0] - first[0]) / (MAX - 1));
+  const out = [first];
+  for (const c of ok.slice(1, -1)) {
+    if (out.length < MAX - 1 && c[0] - out[out.length - 1][0] >= step && end[0] - c[0] >= GAP) out.push(c);
+  }
+  return [...out, end];
 }
 
 /** 本文の広告。画面に重なる広告は使わず、読み込みは近づいてから行う */

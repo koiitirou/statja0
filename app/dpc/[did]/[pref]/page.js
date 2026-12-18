@@ -14,6 +14,12 @@ export async function generateStaticParams() {
   return [];
 }
 
+// 題に使う病気の名前：検索で使われている呼び名があれば「呼び名（正式な名前）」
+const labelOf = (did, dis) => {
+  const n = (prefList.names || {})[did];
+  return n && n !== dis ? `${n}（${dis}）` : dis;
+};
+
 const slugToSq = Object.fromEntries(Object.entries(prefList.prefs).map(([sq, v]) => [v.slug, sq]));
 
 async function load(did, pref) {
@@ -37,7 +43,7 @@ export async function generateMetadata({ params }) {
   const d = await load(did, pref);
   if (!d) return { title: 'DPC' };
   const { insight } = d;
-  const title = `${insight.ken}の${insight.dis}の病院ランキング【治療実績・在院日数】`;
+  const title = `${insight.ken}の${labelOf(did, insight.dis)}の病院ランキング【治療実績・在院日数】`;
   const description = plainText(`${insight.lead[0]}${insight.lead[2] || ''}`);
   return {
     title,
@@ -76,7 +82,7 @@ export default async function DpcPrefPage({ params }) {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Dataset',
-    name: `${insight.ken}の${insight.dis}の病院ランキング`,
+    name: `${insight.ken}の${labelOf(did, insight.dis)}の病院ランキング`,
     description: `${plainText(insight.lead.join(''))}厚生労働省のDPCオープンデータをもとに集計しています。`,
     url: `https://statja.com/dpc/${did}/${pref}`,
     spatialCoverage: insight.ken,
@@ -91,6 +97,7 @@ export default async function DpcPrefPage({ params }) {
       <DpcPrefClient
         breadcrumbItems={breadcrumbItems}
         did={did}
+        label={labelOf(did, insight.dis)}
         insight={{ ...insight, byYear: undefined }}
         columns={ssg1.table.columns}
         nidName={ssg1.definition.nid_name}

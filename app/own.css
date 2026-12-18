@@ -410,6 +410,15 @@ main input[type='checkbox'] {
   height: 15px;
 }
 
+/* 画面の幅が 1500〜1700px のPC：本文を少し狭めて、左右に広告（Google の自動のサイドレール、幅160px）の入る余白を作る。
+   1700px より広い画面は、本文が最大1300pxなので余白はもともとある */
+@media (min-width: 1500px) and (max-width: 1700px) {
+  main {
+    padding-left: 202px !important;
+    padding-right: 202px !important;
+  }
+}
+
 /* カード（ホーム・DPC詳細・病院詳細で使う） */
 .st-page {
   max-width: 1300px;

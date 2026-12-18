@@ -981,23 +981,12 @@ table.st-full tbody tr:nth-child(even) {
 .hp-nics {
   margin-bottom: 10px;
 }
+/* 表は枠の中で縦に送らない（長くてもページごと送る）。横だけ、はみ出したときに送る */
 .st-scroll.hp-scroll {
-  max-height: 640px;
+  max-height: none;
   padding: 0;
-}
-.hp-scroll table.hp-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: #fff;
-}
-.hp-scroll table.hp-table thead tr:nth-child(2) th {
-  top: 30px;
-}
-.hp-scroll table.hp-table thead tr.grp th {
-  height: 30px;
-  padding-top: 6px;
-  padding-bottom: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 table.hp-table th.l,
 table.hp-table td.l,

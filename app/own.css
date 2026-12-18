@@ -1077,7 +1077,51 @@ table.hp-basic td b.key {
 }
 table.hp-basic td.spark,
 table.hp-basic th.spark {
-  width: 96px;
+  width: 112px;
+}
+table.st-full td.spark {
+  white-space: nowrap;
+}
+.st-tone {
+  display: inline-block;
+  width: 16px;
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+}
+table.hp-list tr.hit td {
+  background: #fdeef0;
+  box-shadow: inset 0 2px 0 #ee7989, inset 0 -2px 0 #ee7989;
+}
+.hp-h2b {
+  margin-top: 16px;
+}
+.hp-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+  font-size: 13.5px;
+  color: #374151;
+}
+.hp-pager button {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid #3451d1;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: #3451d1;
+  cursor: pointer;
+}
+.hp-pager button:disabled {
+  border-color: #e0e3ea;
+  color: #b6bcc8;
+  cursor: default;
 }
 @media (max-width: 600px) {
   table.hp-basic th,

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import TrendChart, { seriesColor } from '@/components/data/function/trend_chart';
 import { Spark } from '@/components/kaigo/charts';
 import { GcsWait } from '@/components/data/gcs';
+import { trendTone, ToneMark, TONE_NOTE } from '@/components/data/function/trend_tone';
 
 const num = (v) => {
   const s = String(v ?? '').replace(/,/g, '').trim();
@@ -190,9 +191,7 @@ export default function HospitalCategory({ ssg2, full }) {
                     <td>{show(r.kes)}</td>
                     <td>{show(r.kon)}</td>
                     <td className='spark'>
-                      {full && hist[r.did] && (
-                        <Spark values={years.map((y) => (hist[r.did].by[y] ? num(hist[r.did].by[y].kll) : null))} years={years} name={`${r.dis}の治療実績（合計）`} unit='件' />
-                      )}
+                      {full && hist[r.did] && <Trend values={years.map((y) => (hist[r.did].by[y] ? num(hist[r.did].by[y].kll) : null))} years={years} name={`${r.dis}の治療実績（合計）`} />}
                     </td>
                     <td>{show(r.zll)}</td>
                     <td>{show(r.zes)}</td>
@@ -205,10 +204,22 @@ export default function HospitalCategory({ ssg2, full }) {
         </div>
         <p className='st-note'>
           見出しを押すと並べ替えられます。「推移」は治療実績（合計）の{years.length > 1 ? `${years[0]}〜${years[years.length - 1]}年度` : '年度ごと'}の動きで、線の高さは行ごとの最小〜最大です。
+          {TONE_NOTE}
           {full === null && '年度ごとのデータを読み込めなかったため、最新年度だけを出しています。'}
         </p>
       </div>
     </div>
+  );
+}
+
+function Trend({ values, years, name }) {
+  const tone = trendTone(values);
+  if (!tone) return null;
+  return (
+    <>
+      <Spark values={values} years={years} name={name} unit='件' color={tone.color} />
+      <ToneMark tone={tone} />
+    </>
   );
 }
 

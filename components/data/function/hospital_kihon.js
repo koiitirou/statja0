@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import TrendChart from '@/components/data/function/trend_chart';
 import { Spark } from '@/components/kaigo/charts';
 import { GcsWait } from '@/components/data/gcs';
+import { trendTone, ToneMark, TONE_NOTE } from '@/components/data/function/trend_tone';
 
 const num = (v) => {
   const s = String(v ?? '').replace(/,/g, '').trim();
@@ -27,6 +28,17 @@ const GROUPS = [
   ['readmission', '再入院の状況', '/bed/readmission/', '再入院の状況: ', [['r01', '再入院', '%'], ['r02', '同一疾患での4週間以内の再入院', '%', 1], ['r03', '同一疾患での4週間を超えての再入院', '%', 1], ['r04', '異なる疾患での4週間以内の再入院', '%', 1], ['r05', '異なる疾患での4週間を超えての再入院', '%', 1]]],
 ];
 const ITEMS = GROUPS.flatMap(([g, , , head, L]) => L.map(([k, n, u]) => ({ g, k, u, label: head + n.replace('　', ' ') })));
+
+function Trend({ values, years, name, unit }) {
+  const tone = trendTone(values);
+  if (!tone) return null;
+  return (
+    <>
+      <Spark values={values} years={years} name={name} unit={unit} color={tone.color} />
+      <ToneMark tone={tone} />
+    </>
+  );
+}
 
 export default function HospitalKihon({ ssg2, hospital1, full }) {
   const latest = ssg2.def.time_basic[ssg2.def.time_basic.length - 1];
@@ -129,7 +141,7 @@ export default function HospitalKihon({ ssg2, hospital1, full }) {
                         </b>
                       )}
                     </td>
-                    <td className='spark'>{full && <Spark values={years.map((y) => at(y, g, k))} years={years} name={head + n.replace('　', ' ')} unit={u} />}</td>
+                    <td className='spark'>{full && <Trend values={years.map((y) => at(y, g, k))} years={years} name={head + n.replace('　', ' ')} unit={u} />}</td>
                   </tr>
                 );
               })}
@@ -138,6 +150,7 @@ export default function HospitalKihon({ ssg2, hospital1, full }) {
         </table>
         <p className='st-note'>
           見出しを押すと、その項目の病院ランキングが開きます。「推移」の線の高さは行ごとの最小〜最大です。
+          {TONE_NOTE}
           {full === null && '年度ごとのデータを読み込めなかったため、最新年度だけを出しています。'}
         </p>
       </div>

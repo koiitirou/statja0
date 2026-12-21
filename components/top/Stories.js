@@ -139,7 +139,9 @@ export function PrefStories({ data }) {
 const cityCache = new Map();
 const loadCities = (k) => {
   if (!cityCache.has(k)) {
-    cityCache.set(k, fetch(`/top/city/${k}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))));
+    cityCache.set(k, fetch(`/top/city/${k}.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((L) => (Array.isArray(L) ? L : Promise.reject(new Error('shape')))));
     cityCache.get(k).catch(() => cityCache.delete(k));
   }
   return cityCache.get(k);
@@ -158,7 +160,7 @@ function CityBest({ data }) {
     loadCities(p.k).then((L) => live && setGot((g) => ({ ...g, [p.k]: L })), () => live && setGot((g) => ({ ...g, [p.k]: null })));
     return () => { live = false; };
   }, [p.k, got]);
-  const me = cs && cs[sel[p.k] ?? p.d];
+  const me = cs && (cs[sel[p.k] ?? p.d] || cs[0]);
   return (
     <section className='st-card' id='no1'>
       <h2 className='st-h2'>市区町村を押すと、全国上位の項目がわかる</h2>
@@ -182,7 +184,7 @@ function CityBest({ data }) {
             <>
               <h3 className='tp-pref'><Go h={`/city/cinfo/${me[0]}`}>{p.n} {me[1]}</Go></h3>
               <ul className='tp-best'>
-                {me[2].map(([n, r, t]) => (
+                {me[2].filter(([n]) => pool[n]).map(([n, r, t]) => (
                   <li key={n}><span className={r === 1 ? 'on' : undefined}>{r}位</span><Go h={pool[n].h}>{pool[n].n}</Go><small>{t}</small></li>
                 ))}
               </ul>

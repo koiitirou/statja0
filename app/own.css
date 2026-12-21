@@ -3342,3 +3342,50 @@ p.tp-cs-city {
     display: none;
   }
 }
+
+/* 処方薬トップの成分ランキング */
+.nt-scroll {
+  overflow-x: auto;
+}
+table.nt-table td,
+table.nt-table th {
+  text-align: right;
+  white-space: nowrap;
+}
+table.nt-table .name {
+  text-align: left;
+  white-space: normal;
+  min-width: 9em;
+}
+table.nt-table td.name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #5b6474;
+}
+table.nt-table td small {
+  margin-left: 2px;
+  font-size: 12px;
+  color: #5b6474;
+}
+table.nt-table td.name small {
+  margin-left: 0;
+}
+table.nt-table td.main {
+  min-width: 7.5em;
+}
+.dr-pick {
+  margin-top: 6px;
+  font-size: 13px;
+}
+@media (max-width: 699px) {
+  table.nt-table .st-vbar .track {
+    display: none;
+  }
+  table.nt-table .st-vbar b {
+    min-width: 0;
+  }
+  table.nt-table td.main {
+    min-width: 0;
+  }
+}

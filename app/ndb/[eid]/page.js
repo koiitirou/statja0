@@ -42,18 +42,22 @@ export default async function NdbEidPage({ params }) {
   if (!ssg1 || !ssg2) notFound();
 
   const graphList = [
-    { value: 'rnk', label: '順位', unit: '位', rev: true },
+    { value: 'rnk', label: '順位(処方数)', unit: '位', rev: true },
     { value: 'sum', label: `処方数`, unit: `${ssg1.def.unt}`, rev: false },
     { value: 'dpf', label: '前年比(処方数)', unit: '%', rev: false },
     { value: 'dp2', label: '薬価', unit: '円', rev: false },
     { value: 'sls', label: '売上', unit: '円', rev: false },
+    { value: 'srk', label: '順位(売上)', unit: '位', rev: true },
+    { value: 'sdf', label: '前年比(売上)', unit: '%', rev: false },
   ];
 
   const graphList2 = [
-    { value: 'rnk', label: '順位', unit: '位', rev: true },
+    { value: 'rnk', label: '順位(処方数)', unit: '位', rev: true },
     { value: 'sum', label: `処方数`, unit: '', rev: false },
     { value: 'dpf', label: '前年比(処方数)', unit: '%', rev: false },
     { value: 'sls', label: '売上', unit: '円', rev: false },
+    { value: 'srk', label: '順位(売上)', unit: '位', rev: true },
+    { value: 'sdf', label: '前年比(売上)', unit: '%', rev: false },
     { value: 'gum', label: '後発率', unit: '%', rev: false },
   ];
 

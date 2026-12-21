@@ -74,7 +74,20 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
   // 年ごとの値：{ ID: { 年: 行 } }
   const byId = useMemo(() => {
     const o = {};
-    if (full) years.forEach((y) => full.tab[y] && full.tab[y].data.forEach((r) => ((o[r.dnm[1]] ||= {})[y] = r)));
+    if (!full) return o;
+    // 売上の順位（srk）と売上の前年比（sdf）はデータに無いので、ここで計算する
+    years.forEach((y, i) => {
+      const d = full.tab[y] && full.tab[y].data;
+      if (!d) return;
+      const rank = new Map(d.filter((r) => num(r.sls) != null).sort((a, b) => num(b.sls) - num(a.sls)).map((r, k) => [r.dnm[1], k + 1]));
+      d.forEach((r) => {
+        const id = r.dnm[1];
+        const prev = i > 0 && o[id] && o[id][years[i - 1]];
+        const p = prev ? num(prev.sls) : null;
+        const s = num(r.sls);
+        (o[id] ||= {})[y] = { ...r, srk: rank.get(id) ?? null, sdf: p > 0 && s != null ? Number(((s / p - 1) * 100).toFixed(2)) : null };
+      });
+    });
     return o;
   }, [full]);
 
@@ -110,6 +123,7 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
   );
   const series = picked.map((id) => ({ key: id, name: names.get(id) || id }));
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-8)));
+  const pickTop = (key) => setPicked([...data].sort((a, b) => (num(b[key]) ?? -Infinity) - (num(a[key]) ?? -Infinity)).slice(0, 3).map((r) => r.dnm[1]));
   const by = (key) => setSort((s) => ({ key, dir: s.key === key ? -s.dir : UP.includes(key) ? 1 : -1 }));
   const step = (d) => {
     const y = years[years.indexOf(year) + d];
@@ -176,7 +190,14 @@ export default function DrugRank({ eid, initial, kind, kbnName, graphList, suppl
       ) : (
         <p className='st-note dr-wait'>{full === null ? '推移のデータを読み込めませんでした。' : 'グラフのデータを読み込んでいます…'}</p>
       )}
-      <p className='st-note'>下の表のチェックで、グラフに出す薬を選べます（8つまで）。表の見出しを押すと並べ替わります。</p>
+      <div className='st-filterbar dr-pick'>
+        <span>グラフに出す薬</span>
+        <span className='st-chips'>
+          <button type='button' onClick={() => pickTop('sum')}>処方数の上位3つ</button>
+          <button type='button' onClick={() => pickTop('sls')}>売上の上位3つ</button>
+        </span>
+      </div>
+      <p className='st-note'>下の表のチェックでも、グラフに出す薬を選べます（8つまで）。表の見出しを押すと並べ替わります。</p>
 
       <h2 className='st-h2 dr-sec'>
         【{what}】{def.enm}の処方数・売上ランキング {year}年度（{kbnName}）

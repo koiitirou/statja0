@@ -2856,6 +2856,37 @@ th:not(.n) > .sp-sort {
   color: #fff;
   font-weight: 700;
 }
+/* 世界：地図から国を選ぶ */
+.tp-wmap {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 1000 / 434;
+  margin-bottom: 10px;
+}
+.tp-wmap.wait {
+  border-radius: 8px;
+  background: #f1f4fb;
+}
+.tp-wmap path {
+  fill: #cfd9f6;
+  stroke: #fff;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  outline: none;
+}
+.tp-wmap path.off {
+  fill: #e9ecf2;
+  cursor: default;
+}
+.tp-wmap path:not(.off):hover,
+.tp-wmap path:focus-visible {
+  fill: #7f95e6;
+}
+.tp-wmap path.on {
+  fill: #c22f3d;
+}
 /* 世界：国を選ぶ（五十音の行 → 国） */
 .tp-kana {
   margin-bottom: 10px;

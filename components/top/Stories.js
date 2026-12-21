@@ -1,7 +1,7 @@
 'use client';
 // 地域のトップページの読みものと図。文の中の言葉と、図の見出し・県名・国名が、そのランキングやページへのリンクになっている。
 // 中身は data-pipeline/top/build.py が作る（components/top/*.json）。
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
 const Go = ({ h, children, className }) => <Link href={h} prefetch={false} className={className}>{children}</Link>;
@@ -139,7 +139,9 @@ export function PrefStories({ data }) {
 const cityCache = new Map();
 const loadCities = (k) => {
   if (!cityCache.has(k)) {
-    cityCache.set(k, fetch(`/top/city/${k}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))));
+    cityCache.set(k, fetch(`/top/city/${k}.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((L) => (Array.isArray(L) ? L : Promise.reject(new Error('shape')))));
     cityCache.get(k).catch(() => cityCache.delete(k));
   }
   return cityCache.get(k);
@@ -158,7 +160,7 @@ function CityBest({ data }) {
     loadCities(p.k).then((L) => live && setGot((g) => ({ ...g, [p.k]: L })), () => live && setGot((g) => ({ ...g, [p.k]: null })));
     return () => { live = false; };
   }, [p.k, got]);
-  const me = cs && cs[sel[p.k] ?? p.d];
+  const me = cs && (cs[sel[p.k] ?? p.d] || cs[0]);
   return (
     <section className='st-card' id='no1'>
       <h2 className='st-h2'>市区町村を押すと、全国上位の項目がわかる</h2>
@@ -182,7 +184,7 @@ function CityBest({ data }) {
             <>
               <h3 className='tp-pref'><Go h={`/city/cinfo/${me[0]}`}>{p.n} {me[1]}</Go></h3>
               <ul className='tp-best'>
-                {me[2].map(([n, r, t]) => (
+                {me[2].filter(([n]) => pool[n]).map(([n, r, t]) => (
                   <li key={n}><span className={r === 1 ? 'on' : undefined}>{r}位</span><Go h={pool[n].h}>{pool[n].n}</Go><small>{t}</small></li>
                 ))}
               </ul>
@@ -226,6 +228,37 @@ export function CityStories({ data }) {
 // ------------------------------------------------------------ 世界
 const KANA = ['ア', 'カ', 'サ', 'タ', 'ナ', 'ハ', 'マ', 'ヤ', 'ラ'];
 
+// 世界地図（国の形）。欄を出すときにブラウザで読む。読めなかったら地図は出さない（名前からは選べる）
+let worldMap;
+function WorldMap({ cs, sel, pick }) {
+  const [m, setM] = useState(null);
+  useEffect(() => {
+    let live = true;
+    worldMap ||= fetch('/top/world_map.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+    worldMap.then((d) => live && d && Array.isArray(d.c) && setM(d), () => { worldMap = undefined; });
+    return () => { live = false; };
+  }, []);
+  const idx = useMemo(() => Object.fromEntries(cs.map((c, i) => [c.k, i])), [cs]);
+  if (!m) return <div className='tp-wmap wait' aria-hidden='true' />;
+  const me = cs[sel].k;
+  // 選んだ国は最後に描く（となりの国の線に隠れないように）
+  const shapes = [...m.c.filter(([k]) => k !== me), ...m.c.filter(([k]) => k === me)];
+  return (
+    <svg className='tp-wmap' viewBox={`0 0 ${m.w} ${m.h}`} role='group' aria-label='世界地図から国を選ぶ'>
+      {shapes.map(([k, d], i) =>
+        k && idx[k] != null ? (
+          <path key={k} d={d} className={k === me ? 'on' : undefined} role='button' tabIndex={0} aria-pressed={k === me} aria-label={cs[idx[k]].n}
+            onClick={() => pick(idx[k])} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(idx[k]); } }}>
+            <title>{cs[idx[k]].n}</title>
+          </path>
+        ) : (
+          <path key={'x' + i} d={d} className='off' />
+        ),
+      )}
+    </svg>
+  );
+}
+
 export function WorldStories({ data }) {
   const { cs, pool, show, themes } = data;
   const [sel, setSel] = useState(Math.max(0, cs.findIndex((c) => c.k === 'JP')));
@@ -239,6 +272,7 @@ export function WorldStories({ data }) {
         <h2 className='st-h2'>国を押すと、世界上位の項目がわかる</h2>
         <div className='tp-no1'>
           <div>
+            <WorldMap cs={cs} sel={sel} pick={setSel} />
             <div className='st-chips tp-kana' role='group' aria-label='国の名前の行'>
               <button type='button' className={tab === '' ? 'on' : undefined} aria-pressed={tab === ''} onClick={() => setTab('')}>主な国</button>
               {KANA.filter((a) => cs.some((c) => c.a === a)).map((a) => (
@@ -259,7 +293,7 @@ export function WorldStories({ data }) {
             <p className='st-note'><Go h={`/country/${me.k}`}>{me.n}の順位をすべて見る →</Go></p>
           </div>
         </div>
-        <p className='st-note'>順位は、値の大きいほうから数えています。選んだ国は、下の図でも赤い点で出ます。</p>
+        <p className='st-note'>順位は、値の大きいほうから数えています。選んだ国は、下の図でも赤い点で出ます。地図で押しにくい小さな国や地域は、名前から選べます。</p>
       </section>
       {themes.map((t) => (
         <Theme key={t.id} t={t}>

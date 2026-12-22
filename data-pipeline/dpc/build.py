@@ -474,6 +474,11 @@ class Build:
         out['byfid'] = defaultdict(list)
         for i, f in enumerate(out['fid']):
             out['byfid'][f].append(i)
+        if not self.compat:
+            # 年度の途中で移転・統合した病院は、移転の前と後の2行がある → 病床数などは新しいほう（通番が「-」の行）を使う
+            for f, idx in out['byfid'].items():
+                if f is not None and len(idx) > 1:
+                    out['byfid'][f] = [next((i for i in idx if out['X2'][i] == '-'), idx[-1])]
         return out
 
     # --- 病気ごとのランキング ---
@@ -500,6 +505,35 @@ class Build:
             label = {'00': '合計', '99': '手術なし', '97': 'その他手術', 'xx': '手術なし'}.get(sur, f'手術({sur}) {sun}')
             out.append(one(label, rs))
         out.append(one('合計', rows))
+        return out
+
+    @staticmethod
+    def merge_same_fid(rows):
+        """同じ年度に同じ病院（fid）が2行以上あるとき1行にまとめる。
+        厚労省の表は、年度の途中で移転・統合した病院を、移転の前と後の2行に分けて載せている（告示番号は同じ）。
+        件数は足し、在院日数は件数で重みをつけた平均にする。名前は新しいほう（通番が「-」の行）。"""
+        groups = defaultdict(list)
+        for r in rows:
+            groups[r['fid']].append(r)
+        if len(groups) == len(rows):
+            return rows
+        out = []
+        for g in groups.values():
+            if len(g) == 1:
+                out.append(g[0])
+                continue
+            base = dict(next((r for r in g if r['X2'] is None), g[0]))
+            k, z = {}, {}
+            for c in dict.fromkeys(c for r in g for c in list(r['k']) + list(r['z'])):
+                ks = [r['k'].get(c) for r in g if r['k'].get(c) is not None]
+                if ks:
+                    k[c] = sum(ks)
+                kz = [(r['k'][c], r['z'][c]) for r in g if r['k'].get(c) is not None and r['z'].get(c) is not None]
+                n = sum(a for a, _ in kz)
+                if kz and n:
+                    z[c] = sum(a * b for a, b in kz) / n
+            base['k'], base['z'] = k, z
+            out.append(base)
         return out
 
     def run_disease(self):
@@ -549,6 +583,8 @@ class Build:
                     rows.append({'X1': code(f0['row'][0]), 'X2': x2, 'X3': x3, 'V1': v1, 'fid': f0['fid'], 'k': dict(r['k']), 'z': dict(r['z']), 'short': short})
                 if not rows:
                     continue
+                if not self.compat:
+                    rows = self.merge_same_fid(rows)
                 rows = [rows[i] for i in order_desc([r['k']['all'] for r in rows])]
                 rk = min_rank_desc([r['k']['all'] for r in rows])
                 by_pre = defaultdict(list)
@@ -692,7 +728,7 @@ class Build:
         L = self.last
         fac2_idx = {f['fid']: i for i, f in enumerate(self.fac2)}
         raw_rows = self.fac_rows(L)       # R の facility1（整理前の表）
-        out, seen = [], set()
+        out, seen, at = [], set(), {}
         for (v1, x2, x3), f0 in zip(self.c[L]['hosp'], self.hmatch[L]):
             x1 = code(f0['row'][0]) if f0 else None
             fid = f0['fid'] if f0 else None
@@ -708,7 +744,15 @@ class Build:
             else:
                 short = code(self.fac2[i]['row'][3])
             td = self.td_by_short.get(short, {})
-            out.append({'X1': x1, 'X3': x3, 'fid': fid, 'kokuji': x1, 'short_name': short, 'td_sq': td.get('td_sq')})
+            o = {'X1': x1, 'X3': x3, 'fid': fid, 'kokuji': x1, 'short_name': short, 'td_sq': td.get('td_sq')}
+            if not self.compat:           # 移転・統合で2行ある病院は1つにする。名前は新しいほう（通番が無い行）
+                j = at.get(fid)
+                if j is not None:
+                    if x2 is None:
+                        out[j] = o
+                    continue
+                at[fid] = len(out)
+            out.append(o)
         a = [i for i, r in enumerate(out) if r['td_sq'] is not None]
         b = [i for i, r in enumerate(out) if r['td_sq'] is None]
         return [out[i] for i in sorted(a, key=lambda i: out[i]['td_sq']) + b]
@@ -886,6 +930,10 @@ class Build:
         by = {}
         for o in out:
             by.setdefault(o['fid'], o)
+        if not self.compat:               # 移転・統合で2行ある病院は、名前などは新しいほうの行（make_facility_list が選んだ行）。
+            for f, idx in fl['byfid'].items():    # 年度ごとの告示番号は、前の年度へたどれる行（最初の行）のまま
+                if f is not None and len(idx) == 1 and out[idx[0]] is not by.get(f):
+                    by[f] = {**out[idx[0]], **{str(y): by[f][str(y)] for y in ys}}
         return by
 
     def run_hospital(self):

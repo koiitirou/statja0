@@ -259,6 +259,23 @@ function WorldMap({ cs, sel, pick }) {
   );
 }
 
+// 選んだ国の説明文。日本（はじめの表示）はデータに入っている文、ほかの国は図と同じ数字から組み立てる
+const worldTheme = (t, c, sel) => {
+  if (c.k === 'JP') return t;
+  const have = t.rows.filter((r) => r.r[sel]);
+  const none = t.rows.filter((r) => !r.r[sel]);
+  const p = [];
+  if (!have.length) p.push({ t: `${c.n}は、このテーマのデータがありません。` });
+  else {
+    const [a, ...rest] = have;
+    p.push({ t: `${c.n}の` }, { t: a.n, h: a.h }, { t: `は${a.t[sel]}で、${a.all}の国・地域のうち${a.r[sel]}位。` });
+    if (a.r[sel] !== 1) p.push({ t: '1位は' }, { t: a.top[0], h: a.top[1] }, { t: `（${a.top[2]}）です。` });
+    rest.forEach((r, i) => p.push({ t: r.n, h: r.h }, { t: `は${r.r[sel]}位（${r.t[sel]}）${i < rest.length - 1 ? '、' : 'です。'}` }));
+    if (none.length) p.push({ t: `${none.map((r) => r.n).join('・')}はデータがありません。` });
+  }
+  return { ...t, q: t.id === 'earth' ? `${c.n}は広い？ 森は多い？` : `${c.n}の${t.tab}は世界で何位？`, p };
+};
+
 export function WorldStories({ data }) {
   const { cs, pool, show, themes } = data;
   const [sel, setSel] = useState(Math.max(0, cs.findIndex((c) => c.k === 'JP')));
@@ -293,10 +310,10 @@ export function WorldStories({ data }) {
             <p className='st-note'><Go h={`/country/${me.k}`}>{me.n}の順位をすべて見る →</Go></p>
           </div>
         </div>
-        <p className='st-note'>順位は、値の大きいほうから数えています。選んだ国は、下の図でも赤い点で出ます。地図で押しにくい小さな国や地域は、名前から選べます。</p>
+        <p className='st-note'>順位は、値の大きいほうから数えています。選んだ国は、下の説明と図にも出ます。地図で押しにくい小さな国や地域は、名前から選べます。</p>
       </section>
       {themes.map((t) => (
-        <Theme key={t.id} t={t}>
+        <Theme key={t.id} t={worldTheme(t, me, sel)}>
           <div className='tp-rows'>
             {t.rows.map((r) => (
               <div key={r.h} className='tp-row'>

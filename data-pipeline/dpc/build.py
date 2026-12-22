@@ -223,6 +223,22 @@ def order_asc(keys):
     return sorted(a, key=lambda i: keys[i]) + b
 
 
+def wavg(pairs):
+    """重みつき平均。pairs は (重み, 値)。どちらかが無い組は除く。重みの合計が 0 なら None。"""
+    ps = [(w, v) for w, v in pairs if w is not None and v is not None]
+    n = math.fsum(w for w, _ in ps)
+    return math.fsum(w * v for w, v in ps) / n if ps and n else None
+
+
+def dup_groups(fids):
+    """同じ病院（fid）が2行以上あるものだけ {fid: [行番号…]}"""
+    g = defaultdict(list)
+    for i, f in enumerate(fids):
+        if f is not None:
+            g[f].append(i)
+    return {f: idx for f, idx in g.items() if len(idx) > 1}
+
+
 def dump(obj, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
@@ -429,6 +445,7 @@ class Build:
 
     def make_info(self, y):
         info = {e['mdc']: self.info_table(y, e) for e in EE}
+        merged = {} if self.compat else self.merge_info(y, info)
         n = len(info['ambulance']['X1'])
         apn = [None] * n
         for tb, a, b in APN_FROM:
@@ -444,7 +461,52 @@ class Build:
             t['byfid'] = {}
             for i, f in enumerate(t['fid']):
                 t['byfid'].setdefault(f, i)
+            t['byfid'].update(merged)
         return info
+
+    def merge_info(self, y, info):
+        """年度の途中で移転・統合した病院（同じ fid が2行）を、その年度の1病院としてまとめた行を表の末尾に足す。
+        月あたりの数は「件数の合計 ÷ 月数の合計」、割合は患者数（月あたりの患者数 × 月数）で重みをつけた平均。
+        返り値は {fid: 足した行の番号}。"""
+        base = info['ambulance']
+        dups = dup_groups(base['fid'])
+        if not dups:
+            return {}
+        if any(t['fid'] != base['fid'] for t in info.values()):
+            print(f'注意: {y}年度は救急車などの表の並びがそろっていないので、移転・統合した病院をまとめていません')
+            return {}
+        fl = self.fac_list[y]
+        months = {(a, b): num(m) for a, b, m in zip(fl['X1'], fl['X2'], fl['months'])}
+        merged = {}
+        for f, idx in dups.items():
+            m = [months.get((base['X1'][i], base['X2'][i])) for i in idx]
+            if any(x is None or x <= 0 for x in m):
+                m = [1.0] * len(idx)
+            pat = []                          # 行ごとの患者数（月あたりの患者数 × 月数）
+            for i, mm in zip(idx, m):
+                v = None
+                for tb, a, b in APN_FROM:
+                    ra, rb = info[tb]['raw'][a][i], info[tb]['raw'][b][i]
+                    if ra is not None and rb:
+                        v = ra / rb * mm
+                        break
+                pat.append(v)
+            w = pat if all(x is not None for x in pat) else m
+            permonth = {a for _, a, _ in APN_FROM}
+            for e in EE:
+                t = info[e['mdc']]
+                for c in e['cols']:
+                    v = [t['raw'][c][i] for i in idx]
+                    t['raw'][c].append(wavg(list(zip(m if c in permonth else w, v))))
+                t['X1'].append(base['X1'][idx[0]])
+                t['X2'].append('-')
+                t['fid'].append(f)
+            merged[f] = len(base['fid']) - 1
+        for e in EE:
+            t = info[e['mdc']]
+            for c, mul, ns in zip(e['cols'], e['multi'], e['nsmall']):
+                t[c] = fmt_vec([rnd(v * mul, ns) if v is not None else None for v in t['raw'][c]], ns)
+        return merged
 
     # --- 施設概要表（年度ごと・病院ページと病床ランキング用） ---
     def make_facility_list(self, y):
@@ -474,6 +536,16 @@ class Build:
         out['byfid'] = defaultdict(list)
         for i, f in enumerate(out['fid']):
             out['byfid'][f].append(i)
+        if not self.compat:
+            # 年度の途中で移転・統合した病院は、移転の前と後の2行がある → 病床数などは新しいほう（通番が「-」の行）を使う
+            out['months'] = list(out['tst'])      # 行ごとの提出月数（まとめる前）。救急車などの表をまとめるときの重み
+            for f, idx in out['byfid'].items():
+                if f is not None and len(idx) > 1:
+                    keep = next((i for i in idx if out['X2'][i] == '-'), idx[-1])
+                    ms = [num(out['months'][i]) for i in idx]
+                    if all(m is not None for m in ms):
+                        out['tst'][keep] = math.fsum(ms)      # 提出月数は前と後の合計
+                    out['byfid'][f] = [keep]
         return out
 
     # --- 病気ごとのランキング ---
@@ -500,6 +572,35 @@ class Build:
             label = {'00': '合計', '99': '手術なし', '97': 'その他手術', 'xx': '手術なし'}.get(sur, f'手術({sur}) {sun}')
             out.append(one(label, rs))
         out.append(one('合計', rows))
+        return out
+
+    @staticmethod
+    def merge_same_fid(rows):
+        """同じ年度に同じ病院（fid）が2行以上あるとき1行にまとめる。
+        厚労省の表は、年度の途中で移転・統合した病院を、移転の前と後の2行に分けて載せている（告示番号は同じ）。
+        件数は足し、在院日数は件数で重みをつけた平均にする。名前は新しいほう（通番が「-」の行）。"""
+        groups = defaultdict(list)
+        for r in rows:
+            groups[r['fid']].append(r)
+        if len(groups) == len(rows):
+            return rows
+        out = []
+        for g in groups.values():
+            if len(g) == 1:
+                out.append(g[0])
+                continue
+            base = dict(next((r for r in g if r['X2'] is None), g[0]))
+            k, z = {}, {}
+            for c in dict.fromkeys(c for r in g for c in list(r['k']) + list(r['z'])):
+                ks = [r['k'].get(c) for r in g if r['k'].get(c) is not None]
+                if ks:
+                    k[c] = sum(ks)
+                kz = [(r['k'][c], r['z'][c]) for r in g if r['k'].get(c) is not None and r['z'].get(c) is not None]
+                n = sum(a for a, _ in kz)
+                if kz and n:
+                    z[c] = sum(a * b for a, b in kz) / n
+            base['k'], base['z'] = k, z
+            out.append(base)
         return out
 
     def run_disease(self):
@@ -549,6 +650,8 @@ class Build:
                     rows.append({'X1': code(f0['row'][0]), 'X2': x2, 'X3': x3, 'V1': v1, 'fid': f0['fid'], 'k': dict(r['k']), 'z': dict(r['z']), 'short': short})
                 if not rows:
                     continue
+                if not self.compat:
+                    rows = self.merge_same_fid(rows)
                 rows = [rows[i] for i in order_desc([r['k']['all'] for r in rows])]
                 rk = min_rank_desc([r['k']['all'] for r in rows])
                 by_pre = defaultdict(list)
@@ -692,7 +795,7 @@ class Build:
         L = self.last
         fac2_idx = {f['fid']: i for i, f in enumerate(self.fac2)}
         raw_rows = self.fac_rows(L)       # R の facility1（整理前の表）
-        out, seen = [], set()
+        out, seen, at = [], set(), {}
         for (v1, x2, x3), f0 in zip(self.c[L]['hosp'], self.hmatch[L]):
             x1 = code(f0['row'][0]) if f0 else None
             fid = f0['fid'] if f0 else None
@@ -708,7 +811,15 @@ class Build:
             else:
                 short = code(self.fac2[i]['row'][3])
             td = self.td_by_short.get(short, {})
-            out.append({'X1': x1, 'X3': x3, 'fid': fid, 'kokuji': x1, 'short_name': short, 'td_sq': td.get('td_sq')})
+            o = {'X1': x1, 'X3': x3, 'fid': fid, 'kokuji': x1, 'short_name': short, 'td_sq': td.get('td_sq')}
+            if not self.compat:           # 移転・統合で2行ある病院は1つにする。名前は新しいほう（通番が無い行）
+                j = at.get(fid)
+                if j is not None:
+                    if x2 is None:
+                        out[j] = o
+                    continue
+                at[fid] = len(out)
+            out.append(o)
         a = [i for i, r in enumerate(out) if r['td_sq'] is not None]
         b = [i for i, r in enumerate(out) if r['td_sq'] is None]
         return [out[i] for i in sorted(a, key=lambda i: out[i]['td_sq']) + b]
@@ -727,7 +838,26 @@ class Build:
                     i += 1
             return out
         cnt, pro = pairs('mdc_patient'), pairs('mdc_proportion')
-        t = {'fid': [self.fid_for(y, a, b) for a, b, _, _ in cnt]}
+        fids = [self.fid_for(y, a, b) for a, b, _, _ in cnt]
+        dups = {} if self.compat else dup_groups(fids)
+        if dups:                           # 移転・統合で2行ある病院: 患者数は足し、構成比率は患者数で重みをつけた平均
+            same = len(pro) == len(cnt)
+            drop = set()
+            for f, idx in dups.items():
+                k = idx[-1]
+                tot = [[sum1(cnt[i][s]) for i in idx] for s in (2, 3)]
+                if same:
+                    pro[k] = (pro[k][0], pro[k][1]) + tuple(
+                        [wavg([(tot[s - 2][n], pro[i][s][j] if j < len(pro[i][s]) else None) for n, i in enumerate(idx)]) for j in range(18)] for s in (2, 3))
+                cnt[k] = (cnt[k][0], cnt[k][1]) + tuple(
+                    [sum1([cnt[i][s][j] if j < len(cnt[i][s]) else None for i in idx]) for j in range(18)] for s in (2, 3))
+                drop |= set(idx[:-1])
+            keep = [i for i in range(len(cnt)) if i not in drop]
+            cnt = [cnt[i] for i in keep]
+            fids = [fids[i] for i in keep]
+            if same:
+                pro = [pro[i] for i in keep]
+        t = {'fid': fids}
         tot = []
         for j in range(18):
             m = f'{j + 1:02d}'
@@ -766,6 +896,7 @@ class Build:
             if base is None:
                 base = data
                 t['fid'] = [self.fid_for(y, code(r[0]), code(r[1])) for r in data]
+                dups = {} if self.compat else dup_groups(t['fid'])
             elif len(data) != len(base):
                 continue
             for j in range(19):
@@ -775,10 +906,17 @@ class Build:
                     continue
                 for d, i in zip(dd, cols[:6]):
                     v = [num(r[i]) if i < len(r) else None for r in data]
+                    if d == 'num':         # 移転・統合で2行ある病院: 件数は足し、ほかは件数で重みをつけた平均（末尾に足す）
+                        numv = v
+                        v = v + [sum1([v[k] for k in g]) for g in dups.values()]
+                    else:
+                        v = v + [wavg([(numv[k], v[k]) for k in g]) for g in dups.values()]
                     t[f'{d}{j:02d}'] = v if d == 'num' else fmt_vec([rnd(x, 2) for x in v], 2)
         t['byfid'] = {}
         for i, f in enumerate(t['fid']):
             t['byfid'].setdefault(f, i)
+        for n, f in enumerate(dups):
+            t['byfid'][f] = len(t['fid']) + n
         return t
 
     # --- ランキング（rank） ---
@@ -886,6 +1024,10 @@ class Build:
         by = {}
         for o in out:
             by.setdefault(o['fid'], o)
+        if not self.compat:               # 移転・統合で2行ある病院は、名前などは新しいほうの行（make_facility_list が選んだ行）。
+            for f, idx in fl['byfid'].items():    # 年度ごとの告示番号は、前の年度へたどれる行（最初の行）のまま
+                if f is not None and len(idx) == 1 and out[idx[0]] is not by.get(f):
+                    by[f] = {**out[idx[0]], **{str(y): by[f][str(y)] for y in ys}}
         return by
 
     def run_hospital(self):

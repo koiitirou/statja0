@@ -614,6 +614,7 @@ class Build:
             blocks[y] = d
         cats = {y: self.category(y) for y in self.years}
         cat_last = cats[L]
+        idx_trend = {}
         mdc_name = {}
         for r in cat_last:
             if r[4] is not None and r[5] is not None:
@@ -728,12 +729,14 @@ class Build:
             if not time_list or last is None:
                 continue
             dump(table_list, os.path.join(self.out, 'retable', f'{did}_all.json'))
+            idx_trend[did] = {y: t[0]['summary'][-1] for y, t in table_list.items()}
             ssg = {'table': last['table'], 'summary': last['summary'], 'definition': dict(last['definition'])}
             ssg['definition'].update({'time_list1': [{'value': y} for y in time_list], 'time_min1': time_list[0], 'time_max1': time_list[-1]})
             dump(ssg, os.path.join(self.out, 'retable', f'{did}_ssg.json'))
             self.done_did.append(did)
         self.hosp_acc = hosp_acc
         self.cat_last = cat_last
+        self.idx_trend = idx_trend
 
     # --- 一覧（link） ---
     def run_link(self):
@@ -768,6 +771,18 @@ class Build:
         key = [x['params']['kes'] if isinstance(x['params']['kes'], (int, float)) else 0 for x in one]
         order = sorted(range(len(one)), key=lambda i: key[i])[::-1]       # R の rev(order(x))
         dump([one[i] for i in order], os.path.join(self.out, 'link', 'dpc_ssg_list2.json'))
+        if not self.compat:
+            # 病気名一覧（/dpc）の「推移」用：全国の件数と在院日数を年度ごとに。ページには入れず、ブラウザで読む
+            ys = [str(y) for y in self.years]
+            dids = [x['params']['did'] for x in one]
+
+            def series(key, conv):
+                return {d: [conv(self.idx_trend[d][y][key]) if y in self.idx_trend.get(d, {}) else None for y in ys] for d in dids}
+            dump({'years': [int(y) for y in ys],
+                  'kll': series('件数', lambda v: v),
+                  'zll': series('在院日数', lambda v: None if v is None else float(v))},
+                 os.path.join(self.out, 'retable', 'list_kll.json'))
+            dump({'year': int(ys[-1]), 'years': [int(y) for y in ys]}, os.path.join(self.out, 'link', 'dpc_index.json'))
         if not self.icd:
             print('注意: seed/icd.json が空です（病名の言い換え一覧 icd が空欄になります）')
         new = [d for d in self.done_did if d not in self.icd]

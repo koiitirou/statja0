@@ -8,7 +8,8 @@
 | `/hospital/<病院>` | `hospital3/<fid>_ssg.json` `hospital3/<fid>_int.json` |
 | `/bed/<項目>`（病床数・救急車・紹介・転帰・再入院・入院経路・退院先） | `rank/<項目>_.json` `rank/<年度>_<項目>_.json` |
 | `/patient/<MDC>` `/zaiin/<MDC>`（MDC別の患者数・在院日数） | `rank/patient_m01.json` `rank/zaiin_m00.json` など |
-| 一覧・検索・URL の一覧 | リポジトリ `public/comp/data/link/` の 5 ファイル |
+| 一覧・検索・URL の一覧 | リポジトリ `public/comp/data/link/` の 6 ファイル（`dpc_index.json` は最新年度と年度の並び） |
+| 病気名一覧（/dpc）の「推移」 | `gs://statapi1/retable/list_kll.json`（全国の件数と在院日数を年度ごとに。ブラウザで読む） |
 
 もとは Mac の R スクリプト（[dpc2.R](dpc2.R)。参考として置いてある）で作っていた。ここの Python は、その処理をこの PC で動くように移したもの。
 

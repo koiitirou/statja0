@@ -35,7 +35,7 @@ REF_YEAR = 2021          # 病院の番号（fid＝URL）の元にする年度�
 
 TD_LT = ["全国", "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県", "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県", "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県", "鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県", "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"]
 TD_ET = ["Zenkoku", "Hokkaido", "Aomori", "Iwate", "Miyagi", "Akita", "Yamagata", "Fukushima", "Ibaraki", "Tochigi", "Gunma", "Saitama", "Chiba", "Tokyo", "Kanagawa", "Niigata", "Toyama", "Ishikawa", "Fukui", "Yamanashi", "Nagano", "Gifu", "Shizuoka", "Aichi", "Mie", "Shiga", "Kyoto", "Osaka", "Hyogo", "Nara", "Wakayama", "Tottori", "Shimane", "Okayama", "Hiroshima", "Yamaguchi", "Tokushima", "Kagawa", "Ehime", "Kochi", "Fukuoka", "Saga", "Nagasaki", "Kumamoto", "Oita", "Miyazaki", "Kagoshima", "Okinawa"]
-NIC_A = ['神経系', '眼科', '耳鼻科', '呼吸器科', '循環器系', '消化器系', '整形外科', '皮膚科', '乳腺系', '内分泌代謝', '泌尿器系', '産婦人科', '血液・免疫', '新生児', '小児科', '外傷・中毒', '精神科', 'その他']   # 病気一覧用
+NIC_A = ['神経系', '眼科', '耳鼻科', '呼吸器科', '循環器系', '消化器系', '整形外科', '皮膚科', '乳腺系', '内分泌代謝', '泌尿器系', '産婦人科', '血液・免疫', '新生児', '小児科', '外傷・中毒', '精神科', 'その他']   # 病気一覧用（R の呼び方。--compat のときだけ使う）
 NIC_B = ['神経系', '眼科', '耳鼻科', '呼吸器系', '循環器系', '消化器系', '整形外科', '皮膚科', '乳腺系', '内分泌系', '泌尿器系', '産婦人科', '血液系', '新生児', '小児科', '外傷など', '精神科', 'その他']       # 病院ページ・MDC一覧用
 HEADER = {'ll': '合計', '01': '手術(01)', '02': '手術(02)', '03': '手術(03)', '04': '手術(04)', '05': '手術(05)', '06': '手術(06)', '07': '手術(07)', '97': 'その他手術', 'on': '手術なし'}
 KZ = ['non', 'yes', 'all', 'd97', 'd01', 'd02', 'd03', 'd04', 'd05', 'd06']
@@ -740,7 +740,8 @@ class Build:
 
     # --- 一覧（link） ---
     def run_link(self):
-        nicA = {f'c{i + 1:02d}': n for i, n in enumerate(NIC_A)}
+        # 病気一覧の診断分類の名前は、病院ページ・MDC一覧と同じ呼び方にそろえる（R は別の呼び方だった）
+        nicA = {f'c{i + 1:02d}': n for i, n in enumerate(NIC_A if self.compat else NIC_B)}
         cat = [r for r in self.cat_last if re.match(r'^[0-9]', r[0] or '')]
         by_did = defaultdict(list)
         for r in cat:

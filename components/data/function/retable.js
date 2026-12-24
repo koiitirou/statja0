@@ -16,6 +16,7 @@ import Pr2_map from '@/components/data/function/pr2_map';
 import { GcsWait, useGcs } from '@/components/data/gcs';
 import { Spark } from '@/components/kaigo/charts';
 import { trendTone, TONE_NOTE } from '@/components/data/function/trend_tone';
+import { prefAgg } from '@/components/data/function/dpc_insight';
 import { tokens } from '@/theme';
 
 const num = (v) => {
@@ -49,6 +50,12 @@ o1.forEach((s) => {
   });
 });
 
+// 都道府県別の表の小さな推移グラフ
+function PrefSpark({ values, years, name }) {
+  const tone = values ? trendTone(values) : null;
+  return tone ? <Spark values={values} years={years} name={name} unit='件' color={tone.color} w={60} /> : null;
+}
+
 //////////////////////////
 ////////////////App ()
 const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArray, icdis, insight, same = [] }) => {
@@ -74,6 +81,34 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
   const [mapMode, setMapMode] = useState('per');
   const [year, setYear] = useState(String(ssg1.definition.tim));
   const full = useGcs(`retable/${did1}_all.json`);
+  // 都道府県別の表：地図の年度バーと同じ年度にする。最新年度はページに入っている分、ほかの年度はブラウザで読んだ分から作る
+  const [mapYear, setMapYear] = useState(insight ? String(insight.year) : '');
+  const prefView = useMemo(() => {
+    if (!insight) return null;
+    const m = mapFull && mapFull.map;
+    const ys = m ? m.def.tml.map(String) : [];
+    const sqOf = {};
+    insight.pref.rows.forEach((p) => (sqOf[p.pre] = p));
+    if (m) Object.values(m.ref).forEach((r) => (sqOf[r.short_name] = sqOf[r.short_name] || { sq: r.td_sq, slug: r.td_et.toLowerCase(), page: false }));
+    const at = (src, y) => Object.fromEntries(((src.tab[y] || {}).data || []).map((d) => [d.p[1], d.v[0]]));
+    const series = (src) => {
+      const byY = ys.map((y) => at(src, y));
+      return (sq) => byY.map((o) => (o[sq] == null ? null : o[sq]));
+    };
+    let rows = insight.pref.rows;
+    let shown = String(insight.year);
+    if (mapYear !== shown && m && full && full[mapYear]) {
+      const per = at(m, mapYear);
+      rows = [...prefAgg(full[mapYear][0].table.data).values()]
+        .map((p) => {
+          const b = sqOf[p.pre] || {};
+          return { ...p, sq: b.sq, slug: b.slug, page: !!b.page, per: b.sq && per[b.sq] != null ? per[b.sq] : null };
+        })
+        .sort((x, y) => y.total - x.total);
+      shown = mapYear;
+    }
+    return { rows, year: shown, years: ys, per: m ? series(m) : null, raw: mapFull && mapFull.mapRaw ? series(mapFull.mapRaw) : null };
+  }, [insight, mapFull, full, mapYear]);
   const summary = (full && full[year] && full[year][0]) || ssg1;
   const years = useMemo(() => (full ? Object.keys(full).sort() : time_list2.map(String)), [full, time_list2]);
   const cols = summary.table.columns;
@@ -407,6 +442,8 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                 {mapFull && mapFull.map ? (
                   <Pr2_map
                     key={mapMode}
+                    year={mapYear}
+                    onYear={setMapYear}
                     ssg1={mapMode === 'raw' ? mapFull.mapRaw : mapFull.map}
                     isfetch={true}
                     marks={mapFull.map.def.tml.map((y) => ({ value: Number(y) }))}
@@ -421,6 +458,10 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                 </p>
               </Box>
             )}
+            <h3 className='st-h3 st-pref-year'>
+              都道府県別の表 <b>{prefView.year}年度</b>
+              {insight.hasMap && <small>地図の年度を動かすと、この表も同じ年度に変わります。</small>}
+            </h3>
             <Box sx={{ overflowX: 'auto' }}>
               <table className='st-mini st-pref'>
                 <thead>
@@ -428,13 +469,15 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                     <th>都道府県</th>
                     <th>掲載病院数</th>
                     <th>治療実績の合計（件）</th>
+                    {prefView.raw && <th className='spark'>推移</th>}
                     {insight.pref.hasPer && <th>人口10万人あたり（件）</th>}
+                    {insight.pref.hasPer && prefView.per && <th className='spark'>推移</th>}
                     <th className='name'>最も多い病院</th>
                     <th>件数</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {insight.pref.rows.map((p) => (
+                  {prefView.rows.map((p) => (
                     <tr key={p.pre}>
                       <td>
                         {p.page ? (
@@ -453,7 +496,17 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                       </td>
                       <td>{fmtNum(p.hospitals)}</td>
                       <td>{fmtNum(p.total)}</td>
+                      {prefView.raw && (
+                        <td className='spark'>
+                          <PrefSpark values={p.sq ? prefView.raw(p.sq) : null} years={prefView.years} name={`${p.pre}の治療実績の合計`} />
+                        </td>
+                      )}
                       {insight.pref.hasPer && <td>{p.per == null ? '－' : p.per.toFixed(1)}</td>}
+                      {insight.pref.hasPer && prefView.per && (
+                        <td className='spark'>
+                          <PrefSpark values={p.sq ? prefView.per(p.sq) : null} years={prefView.years} name={`${p.pre}の人口10万人あたり`} />
+                        </td>
+                      )}
                       <td className='name'>
                         <Link prefetch={false} href={'/hospital/' + p.topId}>
                           {p.topName}
@@ -470,6 +523,7 @@ const App = ({ ssg1, did1, graphList, time_list2, yearList, columns, dhsh, tArra
                 ? '都道府県名を押すと、その都道府県の病院ランキングのページを開きます。'
                 : '都道府県名を押すと、上の病院ランキングをその都道府県で絞り込みます。'}
               合計は掲載病院（年10件以上）の分で、全国合計とは一致しません。
+              {prefView.years.length > 1 && `「推移」は${prefView.years[0]}〜${prefView.years[prefView.years.length - 1]}年度の動きで、線の高さは行ごとの最小〜最大です。${TONE_NOTE}`}
             </p>
           </Box>
         </Box>

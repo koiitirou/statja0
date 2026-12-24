@@ -25,8 +25,10 @@ const geoUrl = '/comp/uniq/map.json';
 const MapChart = (props) => {
   const marks = props.marks;
   const ssg1 = props.ssg1;
-  const [value, setValue] = useState(useMemo(() => ssg1.def.tmx));
-  const [data, setData] = useState(useMemo(() => ssg1.tab[ssg1.def.tmx].data));
+  // year（任意）：最初に開く年度。onYear（任意）：年度を動かしたときに親へ知らせる（下の表を同じ年度にするため）
+  const first = props.year && ssg1.tab[props.year] ? props.year : ssg1.def.tmx;
+  const [value, setValue] = useState(useMemo(() => first));
+  const [data, setData] = useState(useMemo(() => ssg1.tab[first].data));
   const [gid, setGid] = useState(data[0].p[1]);
   const [isMounted, setIsMounted] = useState(false);
 
@@ -39,6 +41,10 @@ const MapChart = (props) => {
       setData(ssg1.tab[value].data);
     }
   }, [ssg1, value]);
+  const onYear = props.onYear;
+  useEffect(() => {
+    if (onYear) onYear(String(value));
+  }, [onYear, value]);
 
   // Build tooltip content as JSX
   const tooltipContent = useMemo(() => {

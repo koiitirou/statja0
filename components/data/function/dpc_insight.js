@@ -177,7 +177,7 @@ function rankingMoves(years, rowsOf, scope, H = hospLink) {
 }
 
 // 都道府県別の集計
-function prefAgg(rows) {
+export function prefAgg(rows) {
   const map = new Map();
   rows.forEach((r) => {
     const n = num(r.kll) || 0;

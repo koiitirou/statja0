@@ -1,250 +1,190 @@
 'use client';
-import regeneratorRuntime from 'regenerator-runtime';
-import { Box, Grid, Typography } from '@mui/material';
-import { Layout } from '@/components/layout';
-import React from 'react';
-import Search_dpc from '@/components/data/function/search_dpc';
-import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
-import array44 from '@/public/comp/data/link/dpc_alternative_path.json';
-import classes from '@/components/d3css/retable.module.css';
+// DPCの病気名の一覧（治療実績の多い順）。表の「推移」は全国の治療実績の年度ごとの動きで、ページには入れずブラウザで GCS から読む。
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useTable, useSortBy, useFilters, useGlobalFilter, useAsyncDebounce } from 'react-table';
-import { useMemo, useState, useEffect } from 'react';
-import { matchSorter } from 'match-sorter';
-import PopularClient from '@/components/data/function/popularClient.js';
-import index_data from '@/components/prefecture/index_data.json';
+import { Box } from '@mui/material';
+import { Layout } from '@/components/layout';
 import Breadcrumb from '@/components/Breadcrumb';
+import Search_dpc from '@/components/data/function/search_dpc';
+import PopularClient from '@/components/data/function/popularClient.js';
+import array4 from '@/public/comp/data/link/dpc_ssg_list2.json';
+import index from '@/public/comp/data/link/dpc_index.json';
+import { Spark } from '@/components/kaigo/charts';
+import { LeadBox } from '@/components/ui';
+import { useGcs } from '@/components/data/gcs';
+import { trendTone, TONE_NOTE } from '@/components/data/function/trend_tone';
 
-///////////////都道府県
-var options2 = [];
-const o1 = Object.entries(index_data);
-o1.forEach((s) => {
-  s[1].forEach((t) => {
-    options2.push(t.short_name);
-  });
-});
-
-// Build data from DPC list（治療実績の合計が多い順）
-var rr1 = array4.map((s) => s.params).sort((a, b) => Number(b.kll) - Number(a.kll));
-// 診断分類の選択肢（データに出てくる順）
-var options1 = Array.from(new Set(array4.map((s) => s.params.nic).filter(Boolean)));
-
-////////////////////////////////
-function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) {
-  const count = preGlobalFilteredRows.length;
-  const [value, setValue] = useState(globalFilter);
-  const onChange = useAsyncDebounce((value) => {
-    setGlobalFilter(value || undefined);
-  }, 200);
-
-  return (
-    <span className={classes.filter}>
-      検索:{' '}
-      <input
-        value={value || ''}
-        onChange={(e) => {
-          setValue(e.target.value);
-          onChange(e.target.value);
-        }}
-        placeholder={`${count} 件...`}
-        className={classes.filter}
-      />
-    </span>
-  );
-}
-function fuzzyTextFilterFn(rows, id, filterValue) {
-  return matchSorter(rows, filterValue, { keys: [(row) => row.values[id]] });
-}
-
-fuzzyTextFilterFn.autoRemove = (val) => !val;
-
-const data1 = rr1;
-
-const columns1 = [
-  { Header: '診断分類', accessor: 'nic' },
-  { Header: '病気名', accessor: 'di2' },
-  {
-    Header: '治療実績(件数)',
-    columns: [
-      { Header: '合計', accessor: 'kll' },
-      { Header: '手術あり', accessor: 'kes' },
-      { Header: '手術なし', accessor: 'kon' },
-    ],
-  },
-  {
-    Header: '在院日数(日)',
-    columns: [
-      { Header: '合計', accessor: 'zll' },
-      { Header: '手術あり', accessor: 'zes' },
-      { Header: '手術なし', accessor: 'zon' },
-    ],
-  },
+const num = (v) => {
+  const s = String(v ?? '').replace(/,/g, '').trim();
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+};
+const int = (v) => (v == null ? '' : v.toLocaleString('ja-JP'));
+const day = (v) => (v == null ? '' : v.toFixed(1));
+const KEYS = ['kll', 'kes', 'kon', 'zll', 'zes', 'zon'];
+// 治療実績（合計）の多い順に並べ、その並びを順位にする
+const ROWS = array4
+  .map((s) => {
+    const p = s.params;
+    const r = { did: p.did, dis: p.dis, nic: p.nic || '' };
+    KEYS.forEach((k) => (r[k] = num(p[k])));
+    return r;
+  })
+  .sort((a, b) => (b.kll || 0) - (a.kll || 0))
+  .map((r, i) => ({ ...r, rank: i + 1 }));
+const MAX = ROWS[0].kll || 1;
+const TOTAL = ROWS.reduce((s, r) => s + (r.kll || 0), 0);
+const NICS = Array.from(new Set(array4.map((s) => s.params.nic).filter(Boolean)));
+const YEAR = index.year;
+const COLS = [
+  ['kll', '合計'],
+  ['kes', '手術あり'],
+  ['kon', '手術なし'],
+  ['zll', '合計'],
+  ['zes', '手術あり'],
+  ['zon', '手術なし'],
 ];
 
-////////////////App ()
-const DpcIndexClient = () => {
-  const title1 = '病気名一覧｜DPC治療実績ランキング';
-  const data = useMemo(() => data1);
+// 要点（ページに入っている最新年度の一覧から作る）
+const link = (r) => `<<${r.dis}|/dpc/${r.did}>>`;
+const pct = (v) => `${((v / TOTAL) * 100).toFixed(1)}%`;
+const LEAD = (() => {
+  const t = ROWS.slice(0, 3);
+  const byNic = NICS.map((n) => ({ n, v: ROWS.filter((r) => r.nic === n).reduce((s, r) => s + (r.kll || 0), 0) })).sort((a, b) => b.v - a.v).slice(0, 3);
+  const withBoth = ROWS.filter((r) => r.kes != null && r.kon != null);
+  const ope = withBoth.reduce((s, r) => s + r.kes, 0);
+  const all = withBoth.reduce((s, r) => s + r.kes + r.kon, 0);
+  const BIG = 10000;
+  const long = ROWS.filter((r) => r.kll >= BIG && r.zll != null).sort((a, b) => b.zll - a.zll).slice(0, 3);
+  return [
+    `${YEAR}年度のDPCデータに載っている病気は**${ROWS.length}種類**、治療実績（退院患者数）は合わせて**${int(TOTAL)}件**です。`,
+    `治療実績が多いのは、1位が${link(t[0])}の**${int(t[0].kll)}件**、2位が${link(t[1])}の**${int(t[1].kll)}件**、3位が${link(t[2])}の**${int(t[2].kll)}件**です。`,
+    `診断分類ごとに合計すると、${byNic.map((x) => `${x.n}が**${int(x.v)}件**（${pct(x.v)}）`).join('、')}の順に多くなっています。`,
+    all > 0 ? `手術の有無が分かれている病気では、手術ありが**${int(ope)}件**（${((ope / all) * 100).toFixed(1)}%）です。` : '',
+    long.length === 3 ? `治療実績が${int(BIG)}件以上の病気のうち、在院日数が長いのは${long.map((r) => `${link(r)}（${day(r.zll)}日）`).join('、')}です。` : '',
+  ].filter(Boolean);
+})();
 
-  var columns = useMemo(() => columns1);
-  columns[0].Filter = SelectColumnFilter;
-  columns[0].filter = 'includes';
-  columns[0].disableSortBy = true;
-  var init1 = [];
-
-  const filterTypes = useMemo(
-    () => ({
-      fuzzyText: fuzzyTextFilterFn,
-      text: (rows, id, filterValue) => {
-        return rows.filter((row) => {
-          const rowValue = row.values[id];
-          return rowValue !== undefined
-            ? String(rowValue).toLowerCase().startsWith(String(filterValue).toLowerCase())
-            : true;
-        });
-      },
-    }),
-    [],
-  );
-  const {
-    getTableProps,
-    getTableBodyProps,
-    headerGroups,
-    rows,
-    prepareRow,
-    preGlobalFilteredRows,
-    visibleColumns,
-    setGlobalFilter,
-    state,
-  } = useTable(
-    {
-      columns,
-      data,
-      initialState: init1,
-      filterTypes,
-    },
-    useFilters,
-    useGlobalFilter,
-    useSortBy,
-  );
-
-  /////////////////column filter
-  function SelectColumnFilter({ column: { filterValue, setFilter, preFilteredRows, id } }) {
-    return (
-      <select
-        value={filterValue}
-        onChange={(e) => {
-          setFilter(e.target.value || undefined);
-        }}
-      >
-        <option value=''>すべて</option>
-        {options1.map((option, i) => {
-          var aa1 = option;
-          return (
-            <option key={i} value={aa1}>
-              {aa1}
-            </option>
-          );
-        })}
-      </select>
-    );
-  }
+export default function DpcIndexClient() {
+  const trend = useGcs('retable/list_kll.json');
+  const [nic, setNic] = useState('');
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState({ key: 'kll', dir: -1 });
+  const by = (k) => setSort((s) => (s.key === k ? { key: k, dir: -s.dir } : { key: k, dir: -1 }));
+  const rows = useMemo(() => {
+    const w = q.trim();
+    const L = ROWS.filter((r) => (!nic || r.nic === nic) && (!w || r.dis.includes(w)));
+    if (sort.key === 'kll' && sort.dir < 0) return L;
+    return [...L].sort((a, b) => (a[sort.key] == null) - (b[sort.key] == null) || (a[sort.key] - b[sort.key]) * sort.dir || a.rank - b.rank);
+  }, [nic, q, sort]);
+  const years = trend ? trend.years : [];
 
   return (
-    <Layout>
-    <Box sx={{ p: 1, maxWidth: '1300px', width: 'auto', margin: 'auto' }}>
-      <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: 'DPC病名一覧' }]} />
-      <Search_dpc />
-      <Typography variant='h2'>よく見られている病院</Typography>
-      <PopularClient path='hospital' />
-      <Typography variant='h2'>よく見られている疾患名・病気</Typography>
-      <PopularClient path='dpc' />
-      <Typography variant='h1'>
-        DPC病気名一覧【治療実績ランキング】
-      </Typography>
-      <Typography variant='body1'>
-        　DPC病気名一覧を治療実績の多い順にランキング形式で表示しています。各病気名は年度ごとの治療実績、手術件数、在院日数が確認できます。
-      </Typography>
-      <Box className={classes.retable}>
-        <Box sx={{ overflowX: 'auto' }}>
-          <table
-            {...getTableProps()}
-            className={classes.table3}
-          >
-            <thead>
-              {headerGroups.map((headerGroup, index1) => {
-                const { key: hgKey, ...hgProps } = headerGroup.getHeaderGroupProps();
-                return (
-                <tr key={'s' + index1} {...hgProps}>
-                  {headerGroup.headers.map((column, index12) => {
-                    const { key: _k1, ...sortProps } = column.getHeaderProps(column.getSortByToggleProps());
-                    const { key: _k2, ...colProps } = column.getHeaderProps();
-                    return (
-                    <th
-                      key={'t' + index12}
-                      {...sortProps}
-                      {...colProps}
-                    >
-                      {column.render('Header')}
-                      <span>
-                        {column.isSorted && !column.disableSortBy
-                          ? column.isSortedDesc
-                            ? ' 🔽'
-                            : ' 🔼'
-                          : ''}
-                      </span>
-                      <div>{column.Header == '診断分類' ? column.render('Filter') : null}</div>
-                    </th>
-                    );
-                  })}
+    <Layout bare>
+      <Box className='st-page'>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: 'DPC病名一覧' }]} />
+        <Search_dpc />
+        <h1 className='st-h1'>DPC病気名一覧【治療実績ランキング】</h1>
+        <LeadBox title={`${YEAR}年度の要点`} lines={LEAD} />
+        <Box className='st-card' id='ranking'>
+          <h2 className='st-h2'>病気名の一覧（治療実績の多い順） {YEAR}年度</h2>
+          <div className='st-chips hp-nics' role='group' aria-label='診断分類'>
+            <button type='button' className={nic === '' ? 'on' : undefined} aria-pressed={nic === ''} onClick={() => setNic('')}>
+              すべて
+            </button>
+            {NICS.map((n) => (
+              <button key={n} type='button' className={nic === n ? 'on' : undefined} aria-pressed={nic === n} onClick={() => setNic(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className='st-filterbar'>
+            <label className='grow'>
+              病気名 <input type='search' value={q} placeholder='例：肺炎' onChange={(e) => setQ(e.target.value)} />
+            </label>
+            <span>{rows.length.toLocaleString('ja-JP')}件</span>
+          </div>
+          <Box sx={{ overflowX: 'auto' }}>
+            <table className='st-full hp-table hp-list'>
+              <thead>
+                <tr className='grp'>
+                  <th colSpan={2}></th>
+                  <th colSpan={4}>治療実績（件数）</th>
+                  <th colSpan={3}>在院日数（日）</th>
                 </tr>
-                );
-              })}
-              <tr>
-                <th
-                  colSpan={visibleColumns.length}
-                  style={{
-                    textAlign: 'left',
-                  }}
-                >
-                  <GlobalFilter
-                    preGlobalFilteredRows={preGlobalFilteredRows}
-                    globalFilter={state.globalFilter}
-                    setGlobalFilter={setGlobalFilter}
-                  />
-                </th>
-              </tr>
-            </thead>
-            <tbody {...getTableBodyProps()} className={classes.tb}>
-              {rows.map((row, index2) => {
-                prepareRow(row);
-                const { key: rKey, ...rowProps } = row.getRowProps();
-                return (
-                  <tr key={'u' + index2} {...rowProps}>
-                    {row.cells.map((cell, index3) => {
-                      const { key: cKey, ...cellProps } = cell.getCellProps();
-                      return (
-                        <td key={'v' + index3} {...cellProps}>
-                          {index3 != 1 ? (
-                            cell.render('Cell')
-                          ) : (
-                            <Link prefetch={false} href={'/dpc/' + cell.value[1]}>
-                              {cell.value[0]}
-                            </Link>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                <tr>
+                  <th>順位</th>
+                  <th className='name'>病気名</th>
+                  {COLS.map(([k, t]) => (
+                    <SortTh key={k} k={k} t={t} sort={sort} by={by} spark={k === 'kll'} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const s = trend && trend.kll[r.did];
+                  const tone = s ? trendTone(s) : null;
+                  return (
+                    <tr key={r.did}>
+                      <td>
+                        <span className={'st-rank' + (r.rank <= 3 ? ' r' + r.rank : '')}>{r.rank}</span>
+                      </td>
+                      <td className='name'>
+                        <Link prefetch={false} href={'/dpc/' + r.did}>
+                          {r.dis}
+                        </Link>
+                        <small>{r.nic}</small>
+                      </td>
+                      <td>
+                        <span className='st-bar'>
+                          {int(r.kll)}
+                          <i style={{ width: `${Math.max(2, ((r.kll || 0) / MAX) * 100)}%` }} />
+                        </span>
+                      </td>
+                      <td className='spark'>{tone && <Spark values={s} years={years} name={`${r.dis}の治療実績（全国）`} unit='件' color={tone.color} w={60} />}</td>
+                      <td>{int(r.kes)}</td>
+                      <td>{int(r.kon)}</td>
+                      <td>{day(r.zll)}</td>
+                      <td>{day(r.zes)}</td>
+                      <td>{day(r.zon)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Box>
+          <p className='st-note'>
+            順位は全国の治療実績（合計）の多い順です。見出しを押すと並べ替えられます。「推移」は全国の治療実績（合計）の{years.length > 1 ? `${years[0]}〜${years[years.length - 1]}年度` : '年度ごと'}の動きで、線の高さは行ごとの最小〜最大です。
+            {TONE_NOTE}
+            診断群分類の見直しで、年度によって病気の区切りが変わっていることがあります。
+            {trend === null && '推移のデータを読み込めませんでした。時間をおいて開き直してください。'}
+          </p>
+        </Box>
+        <div className='st-lead'>
+          <p>DPC病気名一覧を治療実績の多い順にランキング形式で表示しています。各病気名のページでは、年度ごとの治療実績、手術件数、在院日数と、病院ごとのランキングが確認できます。</p>
+        </div>
+        <Box className='st-card'>
+          <h2 className='st-h2'>よく見られている疾患名・病気</h2>
+          <PopularClient path='dpc' />
+          <h2 className='st-h2 hp-h2b'>よく見られている病院</h2>
+          <PopularClient path='hospital' />
         </Box>
       </Box>
-    </Box>
     </Layout>
   );
-};
+}
 
-export default DpcIndexClient;
+function SortTh({ k, t, sort, by, spark }) {
+  return (
+    <>
+      <th aria-sort={sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
+        <button type='button' className={sort.key === k ? 'on' : undefined} title={`${t}で並べ替える`} onClick={() => by(k)}>
+          {t}
+          <span className='st-sort'>{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span>
+        </button>
+      </th>
+      {spark && <th className='spark'>推移</th>}
+    </>
+  );
+}

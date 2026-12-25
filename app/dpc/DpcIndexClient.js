@@ -35,7 +35,8 @@ const ROWS = array4
   .map((r, i) => ({ ...r, rank: i + 1 }));
 const MAX = ROWS[0].kll || 1;
 const TOTAL = ROWS.reduce((s, r) => s + (r.kll || 0), 0);
-const NICS = Array.from(new Set(array4.map((s) => s.params.nic).filter(Boolean)));
+// 診断分類のボタンは、MDC の番号の順に並べる
+const NICS = Array.from(new Map(array4.map((s) => s.params).filter((p) => p.nic).sort((a, b) => String(a.nid).localeCompare(String(b.nid))).map((p) => [p.nic, 1])).keys());
 const YEAR = index.year;
 const COLS = [
   ['kll', '合計'],

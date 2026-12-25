@@ -31,7 +31,8 @@ export async function generateMetadata({ params }) {
   // （広く：出荷調整、絞られている：限定出荷、止まっている：供給停止）を入れ、中身はブラウザで最新を出す
   const SUPPLY_WORDS = '出荷調整・限定出荷・供給停止';
   const description1 = `${base.slice(0, 230)}出荷状況（${SUPPLY_WORDS}）とその推移も毎日更新しています。`;
-  const title = `${con_name}の出荷状況（${SUPPLY_WORDS}）と処方数・売上・薬価の推移`;
+  // 題名の主役は処方数・売上・薬価。出荷状況は後ろに添える（検索結果や共有カードで後ろが切れても主題が残る）
+  const title = `${con_name}の処方数・売上・薬価の推移と出荷状況（${SUPPLY_WORDS}）`;
   return {
     title,
     description: description1,

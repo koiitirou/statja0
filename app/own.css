@@ -3420,3 +3420,27 @@ table.nt-table td.main {
     min-width: 0;
   }
 }
+
+/* 病気ページ：都道府県別の表の見出し（地図の年度と同じ年度を出す） */
+.st-pref-year {
+  margin: 14px 0 6px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #111827;
+}
+.st-pref-year b {
+  margin-left: 4px;
+  color: #3451d1;
+}
+.st-pref-year small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #6b7280;
+}
+table.st-pref td.spark,
+table.st-pref th.spark {
+  padding-left: 2px;
+  text-align: left;
+}

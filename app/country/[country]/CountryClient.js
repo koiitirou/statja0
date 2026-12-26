@@ -1,72 +1,51 @@
 'use client';
 import { Layout } from '@/components/layout';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import Windowed from '@/components/data/function/world_windowed';
-import Retable from '@/components/data/function/world_retable_country';
+import CountryStats, { countryStatRows } from '@/components/data/function/country_stats';
 import Link from 'next/link';
-import { KpiRow, LeadBox, Tag } from '@/components/ui';
+import { KpiRow, LeadBox, Tag, NextLinks } from '@/components/ui';
 import { countryInsight } from '@/components/data/function/world_insight';
 import Breadcrumb from '@/components/Breadcrumb';
+import CsvButtons from '@/components/CsvButtons';
+import { loadGcs } from '@/components/data/gcs';
 
-export default function CountryClient({
-  country,
-  columns,
-  data,
-  cls1,
-  options1,
-  title,
-  description,
-}) {
-  // sortType functions must be set in client component (can't serialize functions across server/client boundary)
-  function NumberSort1(rowA, rowB, id, desc) {
-    let a = Number(rowA.values[id]);
-    let b = Number(rowB.values[id]);
-    if (a > b) return 1;
-    if (a < b) return -1;
-    return 0;
-  }
-  function NumberSort2(rowA, rowB, id, desc) {
-    let a = Number(rowA.values[id][0]);
-    let b = Number(rowB.values[id][0]);
-    if (a > b) return 1;
-    if (a < b) return -1;
-    return 0;
-  }
-  columns[2].sortType = NumberSort1;
-  columns[3].sortType = NumberSort2;
-
+export default function CountryClient({ country, data, name, title }) {
   // 要点（ページ作成時の主な統計100件から作る）
-  const insight = countryInsight(data, cls1[country].jpn);
+  const insight = countryInsight(data, name);
 
   return (
     <Layout bare>
       <Box className='st-page'>
-        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '世界ランキング', href: '/world' }, { name: cls1[country].jpn }]} />
-        <Windowed />
-        <Typography variant='h1'>{title}</Typography>
+        <Breadcrumb items={[{ name: 'トップ', href: '/' }, { name: '世界ランキング', href: '/world' }, { name }]} />
+        <Box className='st-card st-searchtop'>
+          <Windowed />
+        </Box>
+        <h1 className='st-h1'>
+          <img src={`/img/wlogo2/${country}.png`} width={30} height={20} alt='' className='ct-flag' />
+          {title}
+        </h1>
         <Box>
           <Tag>世界の統計</Tag>
           <Tag tone='grey'>国別</Tag>
         </Box>
-        <LeadBox title={`${cls1[country].jpn}の要点`} lines={insight.lead} id='lead' />
+        <LeadBox title={`${name}の要点`} lines={insight.lead} id='lead' />
         <KpiRow items={insight.kpi} />
-        <Typography variant='body1' sx={{ fontSize: '0.92rem' }}>
-          {description}【英語版は
+        <CsvButtons items={[{ label: '統計の一覧（全部）', filename: `${name}_統計ランキング.csv`, rows: () => loadGcs(`rn3/${country}_ja.json`).then((j) => countryStatRows(j.data)) }]} />
+        <p className='st-note st-pagenote'>
+          {name}の<a href='#chart'>推移グラフ</a>と<a href='#ranking'>統計データランキング</a>（値・世界での順位）をまとめました。【英語版は
           <Link prefetch={false} href={'https://www.statrend.net/world/country/' + country}>
             こちら
           </Link>
           】
-        </Typography>
-        <Box className='st-card'>
-          <Typography variant='h2'>{cls1[country].jpn}の統計データランキング</Typography>
-          <Retable
-            columns={columns}
-            data0={data}
-            cls1={cls1}
-            options1={options1}
-            country={country}
-          />
-        </Box>
+        </p>
+        <CountryStats country={country} name={name} initial={data} />
+        <NextLinks
+          groups={[
+            { title: `${name}の人口`, links: [{ href: `/pyramid/${country}`, label: `${name}の人口ピラミッド` }] },
+            { title: '世界ランキング', links: [{ href: '/world', label: '各統計の世界ランキング' }] },
+          ]}
+        />
       </Box>
     </Layout>
   );

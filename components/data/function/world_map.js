@@ -1,275 +1,129 @@
-import { Box, Typography, Chip, Slider } from '@mui/material';
+'use client';
+// 世界ランキングの個別ページの世界地図（国ごとの値を色の濃さで示す）。
+// 色の区切りは最新年の国を5つに等分した値で、年を切り替えても同じ区切りのまま比べられる。
+// 拡大は右下のボタンで（マウスのホイールはページのスクロールに使う）。
+import { useMemo, useState } from 'react';
+import Slider from '@mui/material/Slider';
 import { ComposableMap, ZoomableGroup, Geographies, Geography } from 'react-simple-maps';
 import features1 from '@/components/wor/w110m_iso2.json';
-//import features1 from './features.json';
-import { scaleQuantize } from 'd3-scale';
-import { geoCentroid } from 'd3-geo';
-import mss from '@/components/d3css/map.module.css';
-const color1 = [
-  '#F7FBFF',
-  '#DEEBF7',
-  '#C6DBEF',
-  '#9ECAE1',
-  '#6BAED6',
-  '#4292C6',
-  '#2171B5',
-  '#08519C',
-  '#08306B',
-];
-import { useMemo, useState, useEffect } from 'react';
-const color2 = ['black', 'black', 'black', 'black', 'black', 'white', 'white', 'white', 'white'];
+import { Tip, useTip } from '@/components/kaigo/Tip';
 
-const Map1 = ({ ssg1, marks, cls1, isLoaded }) => {
-  const [value, setValue] = useState(() => ssg1.def.tmx);
-  const [data, setData] = useState(() => ssg1.tab[ssg1.def.tmx].data);
-  const [gid, setGid] = useState(data[0].i);
-  const [html1, setHtml1] = useState();
-  const [content, setContent] = useState('');
-  const [isClicked, setIsClicked] = useState(false);
+const COLORS = ['#e6ecfc', '#b9c8f6', '#7f98ea', '#3f5fd3', '#1f3690'];
+const NONE = '#eceff4';
+const HOME = { coordinates: [0, 20], zoom: 1 };
+const ok = (v) => v !== '' && v != null && Number.isFinite(Number(v));
+const UNITS = [[1e12, '兆'], [1e8, '億'], [1e4, '万']];
+// 凡例の区切りは短く（1.2億、3,400、0.56）
+export const shortNum = (n) => {
+  const a = Math.abs(n);
+  const u = UNITS.find(([v]) => a >= v);
+  if (u) return `${Number((n / u[0]).toPrecision(3)).toLocaleString('ja-JP')}${u[1]}`;
+  return Number(n.toPrecision(3)).toLocaleString('ja-JP', { maximumFractionDigits: 4 });
+};
 
-  useEffect(() => {
-    if (isLoaded) {
-      setData(ssg1.tab[value].data);
-    }
-  }, [ssg1, value, isLoaded]);
+/** src: 全年度（読み込み前は最新年だけ）のデータ、cls1: 国コード→国名、full: 全年度を読み込み済みか */
+export default function WorldMap({ src, cls1, full }) {
+  const def = src.def;
+  const years = (Array.isArray(def.tml) ? def.tml : [def.tml]).map(Number);
+  const [year, setYear] = useState(Number(def.tmx));
+  const [view, setView] = useState(HOME);
+  const { box, tip, setTip, onPointerLeave } = useTip();
+  const tab = src.tab[year] || src.tab[def.tmx];
+  const byId = useMemo(() => new Map(tab.data.map((r) => [r.i, r])), [tab]);
 
-  useEffect(() => {
-    if (isLoaded) {
-      var cur2 = ssg1.tab[value].data.find((s) => s.i == gid);
-      var html2 = () => {
-        return (
-          <div>
-            <Typography content='h6'>
-              {cur2 ? cls1[cur2.i].jpn : ''} {value}
-            </Typography>
+  // 最新年の値を小さい順に並べ、5つに等分する区切り
+  const cuts = useMemo(() => {
+    const vs = src.tab[def.tmx].data.filter((r) => ok(r.v[0])).map((r) => Number(r.v[0])).sort((a, b) => a - b);
+    if (vs.length < 5) return [];
+    return [...new Set([1, 2, 3, 4].map((k) => vs[Math.floor((vs.length * k) / 5)]))];
+  }, [src, def.tmx]);
+  const colors = cuts.length === 4 ? COLORS : COLORS.slice(COLORS.length - cuts.length - 1);
+  const fill = (r) => (r && ok(r.v[0]) ? colors[cuts.filter((c) => Number(r.v[0]) >= c).length] : NONE);
 
-            <Box sx={{ fontSize: { xs: '12px', sm: '14px' } }}>
-              <table className={mss.table}>
-                <tbody>
-                  <tr>
-                    <th>分類</th>
-                    <th>値</th>
-                  </tr>
-
-                  <tr>
-                    <td>{ssg1.def.idj}</td>
-                    <td>
-                      {cur2
-                        ? Number(cur2.v[0]).toLocaleString(undefined, {
-                            maximumFractionDigits: 2,
-                          })
-                        : ''}
-                      {ssg1.def.ut1}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>順位</td>
-                    <td>{cur2 ? cur2.r : ''}</td>
-                  </tr>
-                  <tr>
-                    <td>前年比</td>
-                    <td>
-                      {ssg1.def.tmn != value && (
-                        <span
-                          className={
-                            cur2
-                              ? cur2.d < 0
-                                ? mss.mi1
-                                : (cur2.d == 0) | (cur2.d == 'NaN')
-                                ? mss.ne1
-                                : mss.pl1
-                              : ''
-                          }
-                        >
-                          {cur2 ? ((cur2.d < 0) | (cur2.d == 'NaN') ? '' : '+') : ''}
-                          {cur2
-                            ? cur2.d == 'NaN'
-                              ? ''
-                              : cur2.d == 'Inf'
-                              ? 'Inf%'
-                              : `${Number(cur2.d).toFixed(2)}%`
-                            : ''}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </Box>
-          </div>
-        );
-      };
-      setHtml1(html2);
-      setContent(html2);
-    }
-  }, [value, gid, ssg1, cls1, isLoaded]);
-
-  const minmax1 = [ssg1.def.vmn, ssg1.def.vmx];
-  const colorScale1 = scaleQuantize().domain(minmax1).range(color1);
-  const colorScale2 = scaleQuantize().domain(minmax1).range(color2);
-
-  const handleChange = (event, value1) => {
-    if (typeof value1 === 'number' && ssg1.tab[value1]) {
-      setValue(value1);
-    }
+  const step = (d) => {
+    const y = years[years.indexOf(year) + d];
+    if (full && y && src.tab[y]) setYear(y);
   };
+  const zoom = (k) => setView((v) => ({ ...v, zoom: Math.max(1, Math.min(8, v.zoom * k)) }));
+  const show = (e, id) => setTip({ id, x: e.clientX, y: e.clientY });
+  const cur = tip && byId.get(tip.id);
+  const d = cur && ok(cur.d) ? Number(cur.d) : null;
+
   return (
     <>
-      <Typography variant='h2'>
-        {ssg1.def.idj}の地図ヒートマップ {value}
-      </Typography>
-      <Box
-      // maxWidth='600px'
-      >
-        <Box maxWidth='600px'>
-          <Typography display='inline' gutterBottom sx={{ paddingLeft: '10px' }}>
-            年度: <span style={{ fontWeight: 'bold' }}>{value} </span>
-          </Typography>
-          <Chip
-            label='－'
-            size='small'
-            variant='outlined'
-            onClick={() => {
-              const ind1 = marks.findIndex((ss) => ss.value == value);
-              marks[ind1 - 1] ? setValue(marks[ind1 - 1].value) : null;
-              setContent(html1);
-            }}
-          />{' '}
-          <Chip
-            label='＋'
-            size='small'
-            variant='outlined'
-            onClick={() => {
-              const ind1 = marks.findIndex((ss) => ss.value == value);
-              marks[ind1 + 1] ? setValue(marks[ind1 + 1].value) : null;
-              setContent(html1);
-            }}
-          />
-          <Box margin='auto' padding='0px 50px'>
-            <Slider
-              value={Number(value)}
-              aria-label='non-linear-slider'
-              defaultValue={Number(value)}
-              min={Number(ssg1.def.tmn)}
-              max={Number(ssg1.def.tmx)}
-              //valueLabelFormat={valueLabelFormat}
-              //getAriaValueText={valuetext}
-              step={null}
-              valueLabelDisplay='auto'
-              marks={marks}
-              onChange={handleChange}
-            />
-          </Box>
-          <Box
-            sx={{ fontSize: { xs: '12px', sm: '14px' } }}
-            className={[mss.legend, mss.legendHorizontal, mss.legendScale].join(' ')}
-            // className='legend legend-horizontal legend-scale'
-          >
-            <span className={mss.legendValue}>
-              {Number(minmax1[0]).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-            </span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#f7fbff' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#deebf7' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#c6dbef' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#9ecae1' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#6baed6' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#4292c6' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#2171b5' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#08519c' }}></span>
-            <span className={mss.legendBox} style={{ backgroundColor: '#08306b' }}></span>
-            <span className={mss.legendValue}>
-              {Number(minmax1[1]).toLocaleString(undefined, { maximumFractionDigits: 2 })}{' '}
-              {ssg1.def.unit2}
-            </span>
-          </Box>
-        </Box>
-        <ComposableMap
-          height={400}
-          data-tip=''
-          projection='geoMercator'
-          projectionConfig={{
-            // rotate: [-10.0, -53.0, 0],
-            center: [0, 20],
-            scale: 130,
-          }}
-          // projection='geoEqualEarth'
-        >
-          <ZoomableGroup
-            // center={center}
-            // onMove={(x, y, k, dragging) => {
-            // }}
-            zoom={1}
-            // onMoveEnd={handlePanChange}
-            translateExtent={[
-              [0, 0],
-              [800, 400],
-            ]}
-          >
+      <h2 className='st-h2'>
+        {def.idj}の世界地図 {year}年
+      </h2>
+      <div className='st-filterbar st-yearbar'>
+        <span>
+          <b>{year}</b>年
+        </span>
+        <span className='st-chips'>
+          <button type='button' onClick={() => step(-1)} aria-label='前の年'>－</button>
+          <button type='button' onClick={() => step(1)} aria-label='次の年'>＋</button>
+        </span>
+        <div className='dr-slide'>
+          <Slider size='small' value={year} aria-label='表示する年' min={years[0]} max={years[years.length - 1]} step={null} valueLabelDisplay='auto' marks={years.map((value) => ({ value }))} disabled={!full} onChange={(e, v) => full && src.tab[v] && setYear(v)} />
+        </div>
+      </div>
+      <div className='wm-box' ref={box} onPointerLeave={onPointerLeave}>
+        <ComposableMap height={400} projection='geoMercator' projectionConfig={{ center: [0, 20], scale: 130 }}>
+          <ZoomableGroup center={view.coordinates} zoom={view.zoom} maxZoom={8} translateExtent={[[0, 0], [800, 400]]} filterZoomEvent={(e) => e && e.type !== 'wheel' && e.type !== 'dblclick'} onMoveEnd={(p) => setView(p)}>
             <Geographies geography={features1}>
               {({ geographies }) =>
-                geographies.map((geo, i1) => {
-                  const centroid = geoCentroid(geo);
-                  const cur = data.find((s) => s.i === geo.id);
-
-                  return (
-                    <g key={'g' + i1}>
-                      <Geography
-                        key={geo.rsmKey}
-                        geography={geo}
-                        stroke='#909090'
-                        fill={cur ? colorScale1(cur.v[0]) : 'lightgrey'}
-                        onMouseEnter={() => {
-                          if (!isClicked) {
-                            setGid(geo.id);
-                            setContent(html1);
-                          }
-                        }}
-                        onClick={() => {
-                          setGid(geo.id);
-                          setContent(html1);
-                          if (!isClicked) {
-                            setIsClicked(true);
-                          } else {
-                            setIsClicked(false);
-                          }
-                        }}
-                        style={{
-                          default: {
-                            /* fill: '#D6D6DA', */
-                            outline: 'none',
-                          },
-                          hover: {
-                            fill: '#F58462',
-                            outline: 'none',
-                          },
-                          pressed: {
-                            fill: '#F58462',
-                            outline: 'none',
-                          },
-                        }}
-                      />
-                    </g>
-                  );
-                })
+                geographies.map((geo) => (
+                  <Geography
+                    key={geo.rsmKey}
+                    geography={geo}
+                    stroke='#fff'
+                    strokeWidth={0.4}
+                    fill={tip && tip.id === geo.id ? '#f47230' : fill(byId.get(geo.id))}
+                    onPointerMove={(e) => e.pointerType === 'mouse' && show(e, geo.id)}
+                    onClick={(e) => show(e, geo.id)}
+                    style={{ default: { outline: 'none' }, hover: { outline: 'none' }, pressed: { outline: 'none' } }}
+                  />
+                ))
               }
             </Geographies>
           </ZoomableGroup>
         </ComposableMap>
-
-        <Box
-          className={mss.squaireToolbox}
-          sx={{
-            display: {
-              xs: 'block',
-              //  sm: 'none'
-            },
-          }}
-        >
-          {content}
-        </Box>
-      </Box>
+        <div className='wm-zoom st-chips'>
+          <button type='button' onClick={() => zoom(1.6)} aria-label='地図を大きくする'>＋</button>
+          <button type='button' onClick={() => zoom(1 / 1.6)} aria-label='地図を小さくする'>－</button>
+          <button type='button' onClick={() => setView(HOME)}>戻す</button>
+        </div>
+      </div>
+      {tip && (
+        <Tip
+          at={tip}
+          title={`${cls1[tip.id] ? cls1[tip.id].jpn : tip.id}　${year}年`}
+          rows={
+            cur && ok(cur.v[0])
+              ? [
+                  { name: def.idj, value: `${Number(cur.v[0]).toLocaleString('ja-JP', { maximumFractionDigits: 2 })}${def.utm || ''}`, color: fill(cur) },
+                  { name: '順位', value: `${cur.r}位` },
+                  ...(d != null && year !== years[0] ? [{ name: '前年比', value: `${d > 0 ? '+' : ''}${d.toFixed(2)}%` }] : []),
+                ]
+              : [{ name: def.idj, value: 'データなし' }]
+          }
+        />
+      )}
+      <ul className='st-legend wm-legend'>
+        {colors.map((c, i) => (
+          <li key={c}>
+            <i style={{ background: c }} />
+            {i === 0 ? `${shortNum(cuts[0])}未満` : i === colors.length - 1 ? `${shortNum(cuts[i - 1])}以上` : `${shortNum(cuts[i - 1])}〜`}
+          </li>
+        ))}
+        <li>
+          <i style={{ background: NONE }} />
+          データなし
+        </li>
+      </ul>
+      <p className='st-note'>
+        色の区切りは、{def.tmx}年の国を値の小さい順に5つに等分したものです{def.utm ? `（単位：${def.utm}）` : ''}。年を切り替えても区切りは変わりません。国に触れると、その年の値・順位・前年比が出ます。
+        {full === null && '過去の年のデータを読み込めませんでした。時間をおいて開き直してください。'}
+      </p>
     </>
   );
-};
-
-export default Map1;
+}

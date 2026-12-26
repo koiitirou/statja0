@@ -1,43 +1,15 @@
 'use client';
 import { Layout } from '@/components/layout';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import Windowed from '@/components/data/function/world_windowed';
-import Retable from '@/components/data/function/world_retable';
+import WorldRank, { worldRankRows } from '@/components/data/function/world_rank';
 import Link from 'next/link';
-import theme from '@/theme';
 import Breadcrumb from '@/components/Breadcrumb';
 import { KpiRow, Tag, LeadBox } from '@/components/ui';
+import CsvButtons from '@/components/CsvButtons';
+import { loadGcs } from '@/components/data/gcs';
 
-export default function WorldCategoryClient({
-  did1,
-  ssg1,
-  marks,
-  columns,
-  graphList,
-  time_list2,
-  cls1,
-  title1,
-  description1,
-}) {
-  // sortType functions must be set in client component (can't serialize functions across server/client boundary)
-  function numberSort(rowA, rowB, id, desc) {
-    let a = Number(rowA.values[id][0]);
-    let b = Number(rowB.values[id][0]);
-    if (a > b) return 1;
-    if (a < b) return -1;
-    return 0;
-  }
-  function stringSort(rowA, rowB, id, desc) {
-    let a = String(rowA.values[id][0]);
-    let b = String(rowB.values[id][0]);
-    if (a > b) return 1;
-    if (a < b) return -1;
-    return 0;
-  }
-  columns[1].sortType = stringSort;
-  columns[2].sortType = numberSort;
-  columns[3].sortType = numberSort;
-
+export default function WorldCategoryClient({ did1, ssg1, cls1, title1 }) {
   const fmt = (v) => Number(v).toLocaleString();
   const unit1 = ssg1.def.utm;
   const lead = [
@@ -57,6 +29,7 @@ export default function WorldCategoryClient({
         <h1 className='st-h1'>{title1}</h1>
         <Box>
           <Tag>世界</Tag>
+          {ssg1.def.tpj && <Tag tone='grey'>{ssg1.def.tpj}</Tag>}
           {unit1 && <Tag tone='grey'>単位：{unit1}</Tag>}
           <Tag tone='grey'>
             {ssg1.def.tmn}〜{ssg1.def.tmx}年
@@ -64,14 +37,19 @@ export default function WorldCategoryClient({
         </Box>
         <LeadBox id='point' title={`${ssg1.def.tmx}年の要点`} lines={lead} />
         <KpiRow items={kpiItems} />
+        <CsvButtons
+          items={[
+            { label: '順位表（全年）', filename: `${ssg1.def.idj}_世界ランキング_${ssg1.def.tmn}-${ssg1.def.tmx}.csv`, rows: () => loadGcs(`wo2/${did1}_int.json`).then((j) => worldRankRows(j, cls1)) },
+          ]}
+        />
         <p className='st-note st-pagenote'>
-          【英語版は
+          <a href='#map'>世界地図</a>、<a href='#chart'>国別の推移グラフ</a>、<a href='#ranking'>順位表</a>があります。出典は世界銀行のデータです。【英語版は
           <Link prefetch={false} href={'https://www.statrend.net/world/category/' + did1}>
             こちら
           </Link>
           】
         </p>
-        <Retable did1={did1} ssg1={ssg1} marks={marks} columns={columns} graphList={graphList} time_list2={time_list2} cls1={cls1} />
+        <WorldRank did1={did1} ssg1={ssg1} cls1={cls1} />
       </Box>
     </Layout>
   );

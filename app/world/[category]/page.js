@@ -45,23 +45,6 @@ export default async function WorldCategoryPage({ params }) {
   if (!res.ok) notFound();
   const ssg1 = await res.json();
 
-  const tml = Array.isArray(ssg1.def.tml) ? ssg1.def.tml : [ssg1.def.tml];
-  const marks = [];
-  for (let i = 0; i < tml.length; i++) {
-    var thisYear = {};
-    thisYear['value'] = tml[i];
-    marks.push(thisYear);
-  }
-  // Pass raw columns without sortType (functions can't cross server/client boundary)
-  const columns = ssg1.tab[ssg1.def.tmx].columns_ja;
-
-  const graphList = [
-    { value: 'r', label: '順位', unit: '位', rev: true },
-    { value: 'v', label: `${ssg1.def.tlj}`, unit: `${ssg1.def.utm}`, rev: false },
-    { value: 'd', label: '前年比', unit: '%', rev: false },
-  ];
-  const time_list2 = Array.isArray(ssg1.def.tml) ? ssg1.def.tml : [ssg1.def.tml];
-
   const title1 = `${ssg1.def.idj}の世界ランキング${ssg1.def.tmn}〜${ssg1.def.tmx}年【国別順位】`;
   const unit1 = ssg1.def.utm;
   const description1 = ` ${ssg1.def.tmx}年の1位は${ssg1.def.rre[0]}で${Number(
@@ -88,13 +71,8 @@ export default async function WorldCategoryPage({ params }) {
       <WorldCategoryClient
         did1={category}
         ssg1={ssg1}
-        marks={marks}
-        columns={columns}
-        graphList={graphList}
-        time_list2={time_list2}
         cls1={cls1}
         title1={title1}
-        description1={description1}
       />
     </>
   );

@@ -72,11 +72,24 @@ export default async function PyramidPage({ params }) {
   const res2 = await res1.json();
   if (!Array.isArray(res2) || !res2.length) notFound();
 
-  const breadcrumbItems = [
-    { name: 'トップ', href: '/' },
-    { name: '世界ランキング', href: '/world' },
-    { name: `${con_name}の人口ピラミッド` },
-  ];
+  // パンくず：世界は国のページ、都道府県は全国、市区町村は都道府県（区は市も）をたどれるようにする
+  const p = res3.params;
+  const pyr = (x, label) => ({ name: `${label}の人口ピラミッド`, href: `/pyramid/${x.params.iso2}` });
+  const breadcrumbItems = [{ name: 'トップ', href: '/' }];
+  if (p.cl == 'wo') {
+    breadcrumbItems.push({ name: '世界ランキング', href: '/world' });
+    if (wor_path.country[iso2]) breadcrumbItems.push({ name: p.jpni, href: `/country/${iso2}` });
+  } else if (p.cl == 'jp') {
+    breadcrumbItems.push({ name: '都道府県ランキング', href: '/prefecture' });
+    if (iso2 != '0') breadcrumbItems.push(pyr(pop_path11[0], '全国'));
+  } else {
+    breadcrumbItems.push({ name: '市区町村ランキング', href: '/city' });
+    const pref = pop_path11.find((v) => v.params.jpni == p.jpni);
+    if (pref) breadcrumbItems.push(pyr(pref, p.jpni));
+    const city = p.kata.includes(' ') && pop_path12.find((v) => v.params.jpni == p.jpni && v.params.kata == p.kata.split(' ')[0]);
+    if (city) breadcrumbItems.push(pyr(city, city.params.kata));
+  }
+  breadcrumbItems.push({ name: `${p.cl == 'sh' ? p.kata : con_name}の人口ピラミッド` });
 
   // 要点の文章と年の範囲だけページに入れる。各年の人口（推移）はブラウザで GCS から読む
   return (

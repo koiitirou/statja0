@@ -2,7 +2,7 @@
 import { Layout } from '@/components/layout';
 import { Box } from '@mui/material';
 import Link from 'next/link';
-import Search_country from '@/components/data/function/search_country';
+import PyramidSearch from '@/components/data/function/pyramid_search';
 import PopPyramid, { pyramidAgeRows, pyramidYearRows } from '@/components/data/function/pop_pyramid';
 import { KpiRow, LeadBox, Tag, NextLinks } from '@/components/ui';
 import { GcsWait, useGcs, loadGcs } from '@/components/data/gcs';
@@ -21,9 +21,7 @@ export default function PyramidClient({ iso2, span, insight, res3, con_name, bre
     <Layout bare>
       <Box className='st-page'>
         <Breadcrumb items={breadcrumbItems} />
-        <Box className='st-card st-searchtop'>
-          <Search_country res3={res3} />
-        </Box>
+        <PyramidSearch res3={res3} />
         <h1 className='st-h1'>
           {con_name}の人口ピラミッド【{span[0]}〜{span[1]}年】
         </h1>

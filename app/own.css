@@ -3964,3 +3964,29 @@ table.pp-table tr.sum td {
     padding-right: 4px;
   }
 }
+
+/* 人口ピラミッドを調べる（components/data/function/pyramid_search.js） */
+.st-card.ps-box {
+  margin-bottom: 14px;
+}
+.ps-box h2.st-h2 {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+.ps-rows {
+  margin-bottom: 10px;
+}
+.ps-rows button {
+  min-width: 38px;
+  padding: 4px 8px;
+}
+.ps-list {
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.ps-list a {
+  color: #23389c;
+}
+

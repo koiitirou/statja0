@@ -3444,3 +3444,101 @@ table.st-pref th.spark {
   padding-left: 2px;
   text-align: left;
 }
+
+/* 医科診療行為（/medical）：ツリーマップの階層・一覧 */
+.md-crumb {
+  margin: 10px 0 12px;
+}
+.md-crumb .st-chips {
+  align-items: center;
+}
+.md-crumb i {
+  font-style: normal;
+  color: #9aa3b2;
+}
+.md-crumb > a {
+  margin-left: auto;
+  font-weight: 600;
+  color: #23389c;
+  text-decoration: none;
+}
+.md-year {
+  margin: 12px 0 0;
+}
+.md-year b {
+  color: #111827;
+}
+.md-btn {
+  display: inline-flex;
+  margin: 6px 4px 6px 0;
+  vertical-align: middle;
+}
+.md-tm-info {
+  min-height: 96px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid #e4e8ef;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: #5b6474;
+}
+.md-list-note {
+  margin: 0 0 10px;
+}
+.md-jump {
+  margin-bottom: 4px;
+}
+.md-sec {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 6px;
+  padding-top: 12px;
+  border-top: 1px solid #eef0f5;
+  font-size: 1rem;
+  font-weight: 700;
+  scroll-margin-top: 70px;
+}
+.md-sec a {
+  color: #23389c;
+  text-decoration: none;
+}
+.md-sec small {
+  font-size: 12px;
+  font-weight: 400;
+  color: #5b6474;
+}
+.md-subs {
+  display: grid;
+  gap: 2px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.md-subs a {
+  text-decoration: none;
+}
+.md-subs small {
+  color: #5b6474;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 700px) {
+  .md-subs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 1100px) {
+  .md-subs {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+/* 医科診療行為の順位表：スマホでは点数を売上の下に置く（一般名・後発の段は無い） */
+@media (max-width: 699px) {
+  table.dr-table.med .trend {
+    grid-area: 2 / 2 / auto / span 2;
+    justify-self: start;
+  }
+}
+

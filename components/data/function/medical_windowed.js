@@ -127,40 +127,43 @@ const App = () => {
       </Box>
 
       {pathname == '/medical' && (
-        <>
-          <Typography variant='h2' sx={{ mt: 2 }}>
-            区分・分類から選ぶ
-          </Typography>
-          <Typography variant='body1' sx={{ mb: 1 }}>
-            区分（太字）ごとに算定回数ランキングと推移グラフ、その下の分類ごとにも個別ページがあります。
-          </Typography>
+        <div className='st-card' id='list'>
+          <h2 className='st-h2'>区分・分類から選ぶ</h2>
+          <p className='st-note md-list-note'>
+            区分（太字）ごとに算定回数ランキングと推移グラフがあり、その下の分類ごとにも順位表のページがあります。
+          </p>
+          {cats.length > 0 && (
+            <div className='st-chips md-jump'>
+              {cats.map((c, i) => (
+                <a key={c.cat} href={`#sec${i}`}>
+                  {c.sec}
+                </a>
+              ))}
+            </div>
+          )}
           {cats.map((c, i) => {
             const subs = subsBySec[c.sec] || [];
             return (
               <Fragment key={'cat' + i}>
-                <Typography variant='h3' id={`sec${i}`} sx={{ mt: 1.5 }}>
+                <h3 className='md-sec' id={`sec${i}`}>
                   <Link prefetch={false} href={`/medical/category/${c.cat}`}>
                     {c.sec}
                   </Link>
-                  <Typography component='span' variant='caption' color='dimgrey'>
-                    {'　'}（{subs.length}分類）
-                  </Typography>
-                </Typography>
-                <Grid container rowSpacing={0.25} columns={12} columnSpacing={4}>
-                  {subs.map((s, j) => (
-                    <Grid size={{ xs: 12, md: 6 }} key={'sub' + j}>
-                      <Typography variant='body2'>
-                        <Link prefetch={false} href={`/medical/sub/${s.sub}`}>
-                          {s.sub} {s.bnm}
-                        </Link>
-                      </Typography>
-                    </Grid>
+                  <small>{subs.length}分類</small>
+                </h3>
+                <ul className='md-subs'>
+                  {subs.map((s) => (
+                    <li key={s.sub}>
+                      <Link prefetch={false} href={`/medical/sub/${s.sub}`}>
+                        <small>{s.sub}</small> {s.bnm}
+                      </Link>
+                    </li>
                   ))}
-                </Grid>
+                </ul>
               </Fragment>
             );
           })}
-        </>
+        </div>
       )}
     </>
   );

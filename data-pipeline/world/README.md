@@ -43,6 +43,7 @@ python data-pipeline/world/update.py
 |---|---|
 | `download.py` | 世界銀行 API から指標を取得する（4 件同時、1 件ごとに 0.3 秒あける。更新日が同じデータベースは飛ばす） |
 | `build.py` | 指標ごとの JSON（`wo2/`）、国ごとの一覧（`rn3/` `rn3_100/` `rn4/`）、一覧（`components/`）を作る |
+| `country_trend.py` | 国ごとの推移（`rn5/` `rn5_100/`）を、作った `wo2/` と `rn3/` から作る（`build.py` のあとに実行） |
 | `fetch_live.py` | 公開中の JSON を控えとして取得する（比較用） |
 | `compare.py` | 作った JSON と公開中の JSON を比べる |
 | `update.py` | 上を順に実行する |
@@ -54,6 +55,7 @@ python data-pipeline/world/update.py
 | `raw/` | 取得したデータ（`<指標>.json.gz`）と取得の記録（`index.json`） |
 | `out/wo2/` | `<指標>_int.json`（全年）、`<指標>_ssg.json`（最新年だけ。ページ作成時に読む） |
 | `out/rn3/` `out/rn3_100/` | 国ごとの統計一覧（全部／先頭 100 件。`/country/<国>` が読む） |
+| `out/rn5/` `out/rn5_100/` | 国ごとの推移（全部の統計／先頭 100 件。値のある年の値と順位。`/country/<国>` の表の「推移」が読む） |
 | `out/rn4/` | 国ごとの統計一覧（分類つきの旧形式。英語版サイトが読む） |
 | `out/carried.json` | 公開中のものを引き継いだ指標の一覧 |
 | `out/components/` | `wor_path.json` `world_ranking_ja.json` `world_ranking_en.json`（リポジトリの `components/wor/` に置く） |
@@ -88,7 +90,7 @@ python data-pipeline/world/update.py
 
    ```bash
    gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -r -Z "C:/Folder/statja-data/world/out/wo2" gs://statapi1/
-   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -r -Z "C:/Folder/statja-data/world/out/rn3" "C:/Folder/statja-data/world/out/rn3_100" "C:/Folder/statja-data/world/out/rn4" gs://statapi1/
+   gsutil -m -q -h "Cache-Control:public, max-age=3600" cp -r -Z "C:/Folder/statja-data/world/out/rn3" "C:/Folder/statja-data/world/out/rn3_100" "C:/Folder/statja-data/world/out/rn4" "C:/Folder/statja-data/world/out/rn5" "C:/Folder/statja-data/world/out/rn5_100" gs://statapi1/
    ```
 
 4. `out/components/` の 3 ファイルをリポジトリの `components/wor/` に上書きしてコミットする（一覧ページの年の範囲が変わる）。

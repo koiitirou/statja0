@@ -3542,3 +3542,100 @@ table.st-pref th.spark {
   }
 }
 
+/* 世界ランキングの入口の一覧（components/data/function/world_rank_list.js） */
+table.wr-table td.t small {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: #e9ecf2;
+  font-size: 11px;
+  color: #4b5563;
+  white-space: nowrap;
+}
+table.wr-table td.c .n {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+table.wr-table td.c img {
+  flex: none;
+  border: 1px solid #e4e8ef;
+}
+table.wr-table td.c b {
+  display: block;
+  font-weight: 600;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+table.wr-table td.c a {
+  text-decoration: none;
+}
+@media (min-width: 700px) {
+  table.wr-table td,
+  table.wr-table th {
+    text-align: left;
+    white-space: normal;
+    vertical-align: top;
+  }
+  table.wr-table td.t {
+    width: 30%;
+    min-width: 15em;
+  }
+  table.wr-table td.c {
+    width: 16%;
+    min-width: 8.5em;
+  }
+  table.wr-table td.c .st-rank {
+    display: none;
+  }
+  table.wr-table td.c b {
+    padding-left: 23px;
+  }
+  table.wr-table .y {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+/* スマホは1つの統計を、名前の下に1〜4位を2つずつ並べる */
+@media (max-width: 699px) {
+  .dr-table.wr-table tr {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+    gap: 6px 10px;
+    padding: 10px 2px;
+  }
+  .dr-table.wr-table thead {
+    position: static;
+  }
+  .dr-table.wr-table thead tr {
+    grid-template-columns: repeat(5, auto) 1fr;
+  }
+  table.dr-table.wr-table th.t {
+    display: none;
+  }
+  table.dr-table.wr-table td.t {
+    grid-column: 1 / -1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  table.dr-table.wr-table td.c {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 0 6px;
+    font-size: 13px;
+  }
+  table.dr-table.wr-table td.c b {
+    grid-column: 2;
+  }
+  table.dr-table.wr-table td.y {
+    grid-column: 1 / -1;
+    text-align: right;
+    color: #5b6474;
+  }
+  table.dr-table.wr-table td.y::after {
+    content: '年';
+  }
+}
+

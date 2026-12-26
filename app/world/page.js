@@ -3,9 +3,7 @@ import wor_path from '@/components/wor/wor_path.json';
 import top from '@/components/top/world.json';
 import WorldIndexClient from './WorldIndexClient';
 
-const columns = wor1.columns;
 const data = wor1.data;
-const cls1 = wor_path.country;
 
 var options1 = [];
 wor_path.topic.forEach((v) => {
@@ -29,9 +27,7 @@ export const metadata = {
 export default function WorldPage() {
   return (
     <WorldIndexClient
-      columns={columns}
       data={data}
-      cls1={cls1}
       options1={options1}
       top={top}
     />

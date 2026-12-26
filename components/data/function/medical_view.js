@@ -17,7 +17,8 @@ import {
   LabelList,
   CartesianGrid,
 } from 'recharts';
-import { Box, Typography, Chip } from '@mui/material';
+import { Box, Typography } from '@mui/material';
+import TrendChart from '@/components/data/function/trend_chart';
 import Slider from '@mui/material/Slider';
 import { useState, useEffect, useRef } from 'react';
 import { geoCentroid } from 'd3-geo';
@@ -117,6 +118,32 @@ const okuFormatter = (tick) => {
   if (tick >= 1e4) return Number(tick.toPrecision(3)) / 1e4 + '万';
   return tick;
 };
+
+// 押しボタン（ほかのページの絞り込みボタンと同じ見た目）
+const Btn = ({ label, onClick }) => (
+  <span className='st-chips md-btn'>
+    <button type='button' onClick={onClick}>
+      {label}
+    </button>
+  </span>
+);
+
+// 年度の切り替え（－／＋とスライダー）。ほかのページの順位表と同じ形
+const YearBar = ({ year, marks, minYear, maxYear, onChange, step, children }) => (
+  <div className='st-filterbar st-yearbar md-year'>
+    {children}
+    <span>
+      <b>{year}</b>年度
+    </span>
+    <span className='st-chips'>
+      <button type='button' onClick={() => step(-1)} aria-label='前の年度'>－</button>
+      <button type='button' onClick={() => step(1)} aria-label='次の年度'>＋</button>
+    </span>
+    <div className='dr-slide'>
+      <Slider size='small' value={Number(year)} aria-label='表示年度' min={minYear} max={maxYear} step={null} valueLabelDisplay='auto' marks={marks} onChange={onChange} />
+    </div>
+  </div>
+);
 
 const MedicalView = (props) => {
   const { mid, con_name, res2 } = props;
@@ -236,7 +263,7 @@ const Pr2Section = ({ mid, con_name, ref0 }) => {
       <Typography variant='h2' component='h2'>
         {con_name}の二次医療圏別の算定回数（{data ? data.yrs : '2024'}年度）
       </Typography>
-      {!open && <Chip label='二次医療圏別を表示' variant='outlined' onClick={load} sx={{ my: 1 }} />}
+      {!open && <Btn label='二次医療圏別を表示' onClick={load} />}
       {open && loading && <Typography variant='body2'>読み込み中…</Typography>}
       {open && data && data.areas.length === 0 && (
         <Typography variant='body2'>二次医療圏別データはありません。</Typography>
@@ -269,12 +296,12 @@ const Pr2Section = ({ mid, con_name, ref0 }) => {
               ))}
             </Box>
             {pref !== 'all' && (
-              <Chip label='クリア' size='small' variant='outlined' onClick={() => setPref('all')} />
+              <Btn label='クリア' onClick={() => setPref('all')} />
             )}
           </Box>
 
           <Pr2Map data={data} prefName={prefName} selectedPref={pref === 'all' ? null : pref} />
-          <Chip label='CSVダウンロード' variant='outlined' size='small' onClick={dl} sx={{ mb: 1 }} />
+          <Btn label='CSVダウンロード' onClick={dl} />
           <Box sx={{ overflowX: 'auto', maxHeight: 480, overflowY: 'auto' }}>
             <Box component='table' sx={EXTRA_TABLE_SX}>
               <thead>
@@ -435,9 +462,9 @@ const Pr2Map = ({ data, prefName, selectedPref }) => {
           <span className='legend-value'>{tnum(mx)} </span>
         </div>
         <Box sx={{ ml: 'auto' }}>
-          <Chip label='＋' size='small' variant='outlined' onClick={() => zoomBy(1.5)} />{' '}
-          <Chip label='－' size='small' variant='outlined' onClick={() => zoomBy(1 / 1.5)} />{' '}
-          <Chip label='リセット' size='small' variant='outlined' onClick={reset} />
+          <Btn label='＋' onClick={() => zoomBy(1.5)} />{' '}
+          <Btn label='－' onClick={() => zoomBy(1 / 1.5)} />{' '}
+          <Btn label='リセット' onClick={reset} />
         </Box>
       </Box>
       <Box
@@ -690,31 +717,13 @@ const InfoTable = ({ mid, con_name, df0, dat, marks, minYear, maxYear, curYear }
         </tbody>
       </Box>
 
-      {/* 年次スライダー（点数・算定回数・売上を年度で切替） */}
-      <Box maxWidth='600px'>
-        <Box margin='auto' padding='0px 50px'>
-          <Typography display='inline' gutterBottom>
-            表示年度: <span style={{ fontWeight: 'bold' }}>{year}</span>年度
-          </Typography>
-          <Chip label='－' size='small' variant='outlined' onClick={() => step(-1)} />{' '}
-          <Chip label='＋' size='small' variant='outlined' onClick={() => step(1)} />
-          <Slider
-            value={Number(year)}
-            aria-label='year-slider'
-            min={minYear}
-            max={maxYear}
-            step={null}
-            valueLabelDisplay='auto'
-            marks={marks}
-            onChange={handleChange}
-          />
-        </Box>
-      </Box>
+      {/* 年度の切り替え（点数・算定回数・売上） */}
+      <YearBar year={year} marks={marks} minYear={minYear} maxYear={maxYear} onChange={handleChange} step={step} />
 
       {/* 患者数の読み込み（別データ・2024年度単年・対象は一部） */}
       <Box sx={{ mt: 1 }}>
         {!ptOpen && (
-          <Chip label='患者数を読み込む' variant='outlined' onClick={loadPt} sx={{ my: 1 }} />
+          <Btn label='患者数を読み込む' onClick={loadPt} />
         )}
         {ptOpen && ptLoading && <Typography variant='body2'>患者数を読み込み中…</Typography>}
         {ptOpen && pt && !hasPt && (
@@ -730,28 +739,14 @@ const InfoTable = ({ mid, con_name, df0, dat, marks, minYear, maxYear, curYear }
 /* ---- 総算定回数の年次推移 ---- */
 const TrendLine = ({ con_name, dat }) => {
   const chartData = dat
-    .map((d) => ({ year: Number(d.yrs), 算定回数: d.val.pp }))
+    .map((d) => ({ year: Number(d.yrs), v: d.val.pp }))
     .sort((a, b) => a.year - b.year);
   return (
     <Box>
       <Typography variant='h2' component='h2'>
         {con_name}の算定回数 {chartData[0].year}〜{chartData[chartData.length - 1].year}年度
       </Typography>
-      <ResponsiveContainer height={400}>
-        <LineChart width={600} height={400} data={chartData} margin={{ top: 5, right: 5, left: -50, bottom: 5 }}>
-          <Line type='monotone' dataKey='算定回数' stroke='#8884d8' dot={{ r: 1.5, fill: '#8884d8' }} />
-          <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-          <YAxis
-            domain={['auto', 'auto']}
-            tickMargin={0}
-            tick={{ fontSize: 12, dx: 43, dy: -7, width: 0 }}
-            orientation='left'
-            tickFormatter={yAxisFormatter}
-          />
-          <Tooltip formatter={(value) => new Intl.NumberFormat('en').format(value) + '回'} />
-          <Legend />
-        </LineChart>
-      </ResponsiveContainer>
+      <TrendChart data={chartData} series={[{ key: 'v', name: '算定回数', color: '#257de0' }]} unit='回' height={320} />
     </Box>
   );
 };
@@ -760,7 +755,7 @@ const TrendLine = ({ con_name, dat }) => {
 const SalesChart = ({ con_name, dat }) => {
   const chartData = dat
     .filter((d) => d.tn != null && d.val && d.val.pp != null)
-    .map((d) => ({ year: Number(d.yrs), 売上: d.val.pp * d.tn * 10 }))
+    .map((d) => ({ year: Number(d.yrs), v: d.val.pp * d.tn * 10 }))
     .sort((a, b) => a.year - b.year);
   if (chartData.length === 0) return null;
   return (
@@ -768,24 +763,8 @@ const SalesChart = ({ con_name, dat }) => {
       <Typography variant='h2' component='h2'>
         {con_name}の売上（試算）の推移 {chartData[0].year}〜{chartData[chartData.length - 1].year}年度
       </Typography>
-      <Typography variant='caption' color='dimgrey'>
-        売上＝算定回数 × 点数 × 10円（1点＝10円）の試算値
-      </Typography>
-      <ResponsiveContainer height={400}>
-        <LineChart width={600} height={400} data={chartData} margin={{ top: 5, right: 5, left: -50, bottom: 5 }}>
-          <Line type='monotone' dataKey='売上' stroke='#c0392b' dot={{ r: 1.5, fill: '#c0392b' }} />
-          <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-          <YAxis
-            domain={['auto', 'auto']}
-            tickMargin={0}
-            tick={{ fontSize: 12, dx: 43, dy: -7, width: 0 }}
-            orientation='left'
-            tickFormatter={okuFormatter}
-          />
-          <Tooltip formatter={(value) => new Intl.NumberFormat('en').format(value) + '円'} />
-          <Legend />
-        </LineChart>
-      </ResponsiveContainer>
+      <TrendChart data={chartData} series={[{ key: 'v', name: '売上（試算）', color: '#f47230' }]} unit='円' height={320} />
+      <p className='st-note'>売上は、算定回数×点数×10円（1点＝10円）で計算した試算です。</p>
     </Box>
   );
 };
@@ -794,7 +773,7 @@ const SalesChart = ({ con_name, dat }) => {
 const TenChart = ({ con_name, dat }) => {
   const chartData = dat
     .filter((d) => d.tn != null)
-    .map((d) => ({ year: Number(d.yrs), 点数: Number(d.tn) }))
+    .map((d) => ({ year: Number(d.yrs), v: Number(d.tn) }))
     .sort((a, b) => a.year - b.year);
   if (chartData.length === 0) return null;
   return (
@@ -802,15 +781,8 @@ const TenChart = ({ con_name, dat }) => {
       <Typography variant='h2' component='h2'>
         {con_name}の点数の推移 {chartData[0].year}〜{chartData[chartData.length - 1].year}年度
       </Typography>
-      <ResponsiveContainer height={300}>
-        <LineChart width={600} height={300} data={chartData} margin={{ top: 5, right: 5, left: -50, bottom: 5 }}>
-          <Line type='stepAfter' dataKey='点数' stroke='#e67e22' dot={{ r: 2, fill: '#e67e22' }} />
-          <XAxis dataKey='year' tick={{ fontSize: 12 }} />
-          <YAxis domain={['auto', 'auto']} tickMargin={0} tick={{ fontSize: 12, dx: 43, dy: -7, width: 0 }} orientation='left' />
-          <Tooltip formatter={(value) => `${Number(value).toLocaleString()}点（${Number(value) * 10}円）`} />
-          <Legend />
-        </LineChart>
-      </ResponsiveContainer>
+      <TrendChart data={chartData} series={[{ key: 'v', name: '点数', color: '#00b894' }]} unit='点' height={260} />
+      <p className='st-note'>点数は診療報酬の改定で変わります。1点は10円です。</p>
     </Box>
   );
 };
@@ -869,7 +841,7 @@ const MonthChart = ({ mid, con_name, tenByYear }) => {
         {con_name}の診療月別の算定回数（月次推移）
       </Typography>
       {!open && (
-        <Chip label='診療月別の推移を表示' variant='outlined' onClick={load} sx={{ my: 1 }} />
+        <Btn label='診療月別の推移を表示' onClick={load} />
       )}
       {open && loading && <Typography variant='body2'>読み込み中…</Typography>}
       {open && data && data.length === 0 && (
@@ -887,7 +859,7 @@ const MonthChart = ({ mid, con_name, tenByYear }) => {
                 .map((b) => (
                   <ReferenceArea key={b.fy} x1={b.x1} x2={b.x2} fill='#000' fillOpacity={0.05} ifOverflow='extendDomain' />
                 ))}
-              <Line type='monotone' dataKey='算定回数' stroke='#2e7d32' dot={false} />
+              <Line type='monotone' dataKey='算定回数' stroke='#257de0' strokeWidth={1.8} dot={false} />
               <XAxis
                 dataKey='ym'
                 tick={{ fontSize: 11 }}
@@ -927,7 +899,7 @@ const MonthChart = ({ mid, con_name, tenByYear }) => {
                     .map((b) => (
                       <ReferenceArea key={b.fy} x1={b.x1} x2={b.x2} fill='#000' fillOpacity={0.05} ifOverflow='extendDomain' />
                     ))}
-                  <Line type='monotone' dataKey='売上' stroke='#c0392b' dot={false} connectNulls={false} />
+                  <Line type='monotone' dataKey='売上' stroke='#f47230' strokeWidth={1.8} dot={false} connectNulls={false} />
                   <XAxis
                     dataKey='ym'
                     tick={{ fontSize: 11 }}
@@ -1092,30 +1064,11 @@ const Pyramid = ({ con_name, df0, dat, marks, minYear, maxYear, curYear }) => {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <Box maxWidth='600px'>
-        <Box margin='auto' padding='0px 50px'>
-          <Typography gutterBottom>
-            <span>総算定回数： </span>
-            <span style={{ fontWeight: 'bold' }}>{tnum(val.pp)}</span>
-          </Typography>
-          <Typography display='inline' gutterBottom>
-            表示年度: <span style={{ fontWeight: 'bold' }}>{value}</span>年度
-          </Typography>
-          <Chip label='－' size='small' variant='outlined' onClick={() => step(-1)} />{' '}
-          <Chip label='＋' size='small' variant='outlined' onClick={() => step(1)} />
-          <Slider
-            value={Number(value)}
-            aria-label='year-slider'
-            defaultValue={Number(curYear)}
-            min={minYear}
-            max={maxYear}
-            step={null}
-            valueLabelDisplay='auto'
-            marks={marks}
-            onChange={handleChange}
-          />
-        </Box>
-      </Box>
+      <YearBar year={value} marks={marks} minYear={minYear} maxYear={maxYear} onChange={handleChange} step={step}>
+        <span>
+          総算定回数 <b>{tnum(val.pp)}</b>
+        </span>
+      </YearBar>
     </Box>
   );
 };
@@ -1229,25 +1182,8 @@ const PrefMap = ({ con_name, df0, ref0, pre, tenByYear, marks, minYear, maxYear,
           </Geographies>
         </ComposableMap>
 
-        {/* 年次スライダー（マップ下：表とマップを同時に見ながら操作できる） */}
-        <Box margin='auto' padding='0px 50px' sx={{ mt: 1 }}>
-          <Typography display='inline' gutterBottom>
-            表示年度: <span style={{ fontWeight: 'bold' }}>{mvalue}</span>年度
-          </Typography>
-          <Chip label='－' size='small' variant='outlined' onClick={() => step(-1)} />{' '}
-          <Chip label='＋' size='small' variant='outlined' onClick={() => step(1)} />
-          <Slider
-            value={Number(mvalue)}
-            aria-label='year-slider'
-            defaultValue={Number(curYear)}
-            min={minYear}
-            max={maxYear}
-            step={null}
-            valueLabelDisplay='auto'
-            marks={marks}
-            onChange={handleChange1}
-          />
-        </Box>
+        {/* 年度の切り替え（地図の下：表と地図を同時に見ながら操作できる） */}
+        <YearBar year={mvalue} marks={marks} minYear={minYear} maxYear={maxYear} onChange={handleChange1} step={step} />
 
         {/* Desktop: floating tooltip on hover */}
         <Box sx={{ display: { xs: 'none', sm: 'block' } }}>

@@ -5,7 +5,7 @@
 // 指標: 売上(試算)・算定回数（2015-2024スライダー）／患者数（2024・公表分の延べ合計のみ）。
 import React, { useState, useEffect } from 'react';
 import { Treemap, ResponsiveContainer } from 'recharts';
-import { Box, Typography, Chip } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import Slider from '@mui/material/Slider';
 import { json } from 'd3-fetch';
 import { useRouter } from 'next/navigation';
@@ -114,7 +114,7 @@ const MedicalTreemap = () => {
     }
   };
 
-  if (!root || yearIdx == null) return null;
+  if (!root || yearIdx == null) return <div className='sp-wait' style={{ minHeight: 640 }}>読み込み中…</div>;
   const years = root.years;
   const yi = metric === 'pt' ? years.length - 1 : yearIdx; // 患者数は2024固定
   const year = years[yi];
@@ -183,10 +183,10 @@ const MedicalTreemap = () => {
       <Typography sx={{ fontWeight: 'bold', fontSize: 13 }}>{hovered.name}</Typography>
       <Typography sx={{ fontSize: 12 }}>売上（試算）: {hovered.sales != null ? tnum(hovered.sales) + '円' : '—'}</Typography>
       <Typography sx={{ fontSize: 12 }}>算定回数: {tnum(hovered.cnt)}回</Typography>
-      <Typography sx={{ fontSize: 12 }}>患者数（2024・公表分）: {hovered.pt != null && hovered.pt > 0 ? tnum(hovered.pt) + '人' : '—'}</Typography>
+      <Typography sx={{ fontSize: 12 }}>患者数（公表分）: {hovered.pt != null && hovered.pt > 0 ? tnum(hovered.pt) + '人' : '—'}</Typography>
       <Typography sx={{ fontSize: 12, color: 'dimgrey' }}>
         構成比 {hovered.pct}%{hovered.n ? `・${hovered.n}診療行為` : ''}
-        {hovered.kind !== 'mid' ? '（クリックで内訳）' : '（クリックで詳細ページ）'}
+        {hovered.kind !== 'mid' ? '（押すと内訳）' : '（押すとそのページへ）'}
       </Typography>
     </div>
   ) : null;
@@ -197,60 +197,49 @@ const MedicalTreemap = () => {
     if (ni >= 0 && ni < years.length) setYearIdx(ni);
   };
 
+  const mlabel = METRICS.find((m) => m.key === metric).label;
   return (
-    <Box sx={{ my: 2 }}>
-      <Typography variant='h2' component='h2'>
-        医科診療行為のツリーマップ（{year}年度・{METRICS.find((m) => m.key === metric).label}）
-      </Typography>
-      <Typography variant='caption' color='dimgrey' display='block'>
-        面積が{METRICS.find((m) => m.key === metric).label}の大きさです。タイルをクリックすると
-        区分→分類→診療行為の順に掘り下げられます（診療行為をクリックすると詳細ページへ）。
-        売上＝算定回数×点数×10円の試算。
-        {metric === 'pt' && '患者数は2024年度・公表されている診療行為のみの延べ合計です（未公表分は含まれません）。'}
-      </Typography>
-
-      {/* 指標切替＋パンくず */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', my: 1 }}>
+    <Box>
+      <h2 className='st-h2'>
+        医科診療行為のツリーマップ（{year}年度・{mlabel}）
+      </h2>
+      {/* 指標の切り替え */}
+      <div className='st-chips' role='group' aria-label='面積にする指標'>
         {METRICS.map((m) => (
-          <Chip
-            key={m.key}
-            label={m.label}
-            size='small'
-            variant={metric === m.key ? 'filled' : 'outlined'}
-            color={metric === m.key ? 'primary' : 'default'}
-            onClick={() => setMetric(m.key)}
-          />
+          <button key={m.key} type='button' className={metric === m.key ? 'on' : undefined} aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
+            {m.label}
+          </button>
         ))}
-        <Box sx={{ mx: 1, borderLeft: '1px solid #ccc', height: 20 }} />
-        <Chip
-          label='全区分'
-          size='small'
-          variant={level.type === 'root' ? 'filled' : 'outlined'}
-          onClick={() => setLevel({ type: 'root' })}
-        />
-        {level.type !== 'root' && (
-          <>
-            <span>›</span>
-            <Chip
-              label={level.sec}
-              size='small'
-              variant={level.type === 'cat' ? 'filled' : 'outlined'}
-              onClick={() => setLevel({ type: 'cat', cat: level.cat, sec: level.sec })}
-            />
-          </>
-        )}
-        {level.type === 'sub' && (
-          <>
-            <span>›</span>
-            <Chip label={`${level.bcd} ${level.bnm}`} size='small' variant='filled' />
-          </>
-        )}
-      </Box>
+      </div>
+      {/* いま見ている階層 */}
+      <div className='st-filterbar md-crumb'>
+        <span className='st-chips'>
+          <button type='button' className={level.type === 'root' ? 'on' : undefined} onClick={() => setLevel({ type: 'root' })}>
+            全区分
+          </button>
+          {level.type !== 'root' && (
+            <>
+              <i>›</i>
+              <button type='button' className={level.type === 'cat' ? 'on' : undefined} onClick={() => setLevel({ type: 'cat', cat: level.cat, sec: level.sec })}>
+                {level.sec}
+              </button>
+            </>
+          )}
+          {level.type === 'sub' && (
+            <>
+              <i>›</i>
+              <button type='button' className='on'>
+                {level.bcd} {level.bnm}
+              </button>
+            </>
+          )}
+        </span>
+        {level.type === 'cat' && <a href={`/medical/category/${level.cat}`}>{level.sec}の順位表を見る →</a>}
+        {level.type === 'sub' && <a href={`/medical/sub/${level.bcd}`}>{level.bnm}の順位表を見る →</a>}
+      </div>
 
-      {loading && <Typography variant='body2'>読み込み中…</Typography>}
-      {!loading && tiles.length === 0 && (
-        <Typography variant='body2'>この条件で表示できるデータがありません。</Typography>
-      )}
+      {loading && <div className='sp-wait' style={{ minHeight: 480 }}>読み込み中…</div>}
+      {!loading && tiles.length === 0 && <p className='st-note'>この条件で表示できるデータがありません。</p>}
       {!loading && tiles.length > 0 && (
         <>
           <div data-tooltip-id='treemap-tooltip' onMouseLeave={() => setHoverIdx(null)}>
@@ -270,42 +259,37 @@ const MedicalTreemap = () => {
               id='treemap-tooltip'
               float={true}
               style={{
-                backgroundColor: 'rgba(255,255,255,0.96)',
-                color: '#333',
-                border: '1px solid #a8a7a5',
-                padding: '8px',
+                backgroundColor: 'rgba(255,255,255,0.97)',
+                color: '#111827',
+                border: '1px solid #d5dae3',
+                borderRadius: '10px',
+                padding: '8px 10px',
                 maxWidth: '300px',
                 zIndex: 9999,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                boxShadow: '0 6px 20px rgba(17,24,39,0.14)',
               }}
               render={() => tooltipContent}
             />
           </Box>
-          <Box sx={{ display: { xs: 'block', sm: 'none' }, minHeight: 90, border: '1px solid #eee', borderRadius: 1, p: 1, mt: 1 }}>
-            {tooltipContent || (
-              <Typography variant='caption' color='dimgrey'>タイルをタップすると内訳、ここに詳細が表示されます。</Typography>
-            )}
+          <Box className='md-tm-info' sx={{ display: { xs: 'block', sm: 'none' } }}>
+            {tooltipContent || <span>タイルをタップすると内訳に進み、ここに詳しい数字が出ます。</span>}
           </Box>
-          {dropped > 0 && (
-            <Typography variant='caption' color='dimgrey' display='block'>
-              ※値が0またはデータ未公表の{dropped}件は表示していません。
-            </Typography>
-          )}
         </>
       )}
 
-      {/* 年次スライダー（患者数は2024のみのため無効） */}
+      {/* 年度の切り替え（患者数は最新年度だけなので出さない） */}
       {metric !== 'pt' && (
-        <Box maxWidth='600px'>
-          <Box margin='auto' padding='0px 50px'>
-            <Typography display='inline' gutterBottom>
-              表示年度: <span style={{ fontWeight: 'bold' }}>{year}</span>年度
-            </Typography>{' '}
-            <Chip label='－' size='small' variant='outlined' onClick={() => step(-1)} />{' '}
-            <Chip label='＋' size='small' variant='outlined' onClick={() => step(1)} />
+        <div className='st-filterbar st-yearbar md-year'>
+          <span><b>{year}</b>年度</span>
+          <span className='st-chips'>
+            <button type='button' onClick={() => step(-1)} aria-label='前の年度'>－</button>
+            <button type='button' onClick={() => step(1)} aria-label='次の年度'>＋</button>
+          </span>
+          <div className='dr-slide'>
             <Slider
+              size='small'
               value={Number(year)}
-              aria-label='year-slider'
+              aria-label='表示年度'
               min={Number(years[0])}
               max={Number(years[years.length - 1])}
               step={null}
@@ -318,9 +302,14 @@ const MedicalTreemap = () => {
                 }
               }}
             />
-          </Box>
-        </Box>
+          </div>
+        </div>
       )}
+      <p className='st-note'>
+        面積が{mlabel}の大きさです。タイルを押すと、区分→分類→診療行為の順に内訳へ進みます（診療行為を押すとそのページへ移ります）。売上は算定回数×点数×10円（1点＝10円）で計算した試算です。
+        {metric === 'pt' && `患者数は${years[years.length - 1]}年度の、公表されている診療行為だけの延べ合計です（公表されていない分は含みません）。`}
+        {dropped > 0 && `値が0か、公表されていない${dropped}件は出していません。`}
+      </p>
     </Box>
   );
 };

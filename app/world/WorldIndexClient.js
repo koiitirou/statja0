@@ -3,26 +3,13 @@ import { Layout } from '@/components/layout';
 import { Box, Typography } from '@mui/material';
 import React from 'react';
 import Windowed from '@/components/data/function/world_windowed';
-import Retable from '@/components/data/function/world_retable_top';
+import WorldRankList from '@/components/data/function/world_rank_list';
 import Link from 'next/link';
 import PopularClient from '@/components/data/function/popularClient.js';
 import { WorldStories } from '@/components/top/Stories';
 import Breadcrumb from '@/components/Breadcrumb';
 
-export default function WorldIndexClient({ columns, data, cls1, options1, top }) {
-  // sortType functions must be set in client component (can't serialize functions across server/client boundary)
-  function stringSort(rowA, rowB, id, desc) {
-    let a = String(rowA.values[id][0]);
-    let b = String(rowB.values[id][0]);
-    if (a > b) return 1;
-    if (a < b) return -1;
-    return 0;
-  }
-  columns[1].sortType = stringSort;
-  columns[2].sortType = stringSort;
-  columns[3].sortType = stringSort;
-  columns[4].sortType = stringSort;
-
+export default function WorldIndexClient({ data, options1, top }) {
   return (
     <Layout bare>
       <Box className='st-page'>
@@ -46,8 +33,8 @@ export default function WorldIndexClient({ columns, data, cls1, options1, top })
           <PopularClient path='world' />
         </Box>
         <WorldStories data={top} />
-        <Box className='st-card st-legacy'>
-          <Retable columns={columns} data={data} cls1={cls1} options1={options1} />
+        <Box className='st-card'>
+          <WorldRankList data={data} topics={options1} />
         </Box>
       </Box>
     </Layout>

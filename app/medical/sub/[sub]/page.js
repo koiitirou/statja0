@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import { server, fetchOpts } from '@/components/config';
-import SubClient from './SubClient';
+import { server } from '@/components/config';
+import GroupClient from '../../GroupClient';
 import JsonLd from '@/components/JsonLd';
 
 export const dynamic = 'force-static';
@@ -10,36 +10,35 @@ export async function generateStaticParams() {
   return [];
 }
 
+// データが無いとき（404）だけ null。一時的な失敗は例外にして、404 のページが保存されないようにする
+async function load(sub) {
+  const res = await fetch(`${server}/medical_sub/${sub}_ssg.json`, { next: { revalidate: false } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`medical_sub/${sub}_ssg.json: HTTP ${res.status}`);
+  return res.json();
+}
+
 export async function generateMetadata({ params }) {
   const { sub } = await params;
-  try {
-    const res = await fetch(`${server}/medical_sub/${sub}_ssg.json`, fetchOpts);
-    if (!res.ok) return { title: `医科診療行為 分類 ${sub}` };
-    const ssg = await res.json();
-    const bnm = ssg.def.bnm;
-    return {
-      title: `${bnm}（${sub}）の算定回数ランキング・推移【医科診療行為】`,
-      description: `${bnm}（分類コード${sub}・${ssg.def.sec}）に含まれる医科診療行為の算定回数ランキングと推移。回数・点数・売上・前年比を比較。NDBオープンデータをもとに集計。`,
-      openGraph: {
-        title: `${bnm}（${sub}）の算定回数ランキング・推移【医科診療行為】`,
-        description: `${bnm}（${ssg.def.sec}）の医科診療行為の算定回数ランキングと推移。`,
-      },
-      alternates: { canonical: `https://statja.com/medical/sub/${sub}` },
-    };
-  } catch (e) {
-    return { title: `医科診療行為 分類 ${sub}` };
-  }
+  const ssg = await load(sub);
+  if (!ssg) return { title: `医科診療行為 分類 ${sub}` };
+  const bnm = ssg.def.bnm;
+  const title = `${bnm}（${sub}）の算定回数ランキング・推移【医科診療行為】`;
+  return {
+    title,
+    description: `${bnm}（分類コード${sub}・${ssg.def.sec}）に含まれる医科診療行為の算定回数ランキングと推移。回数・点数・売上・前年比を比較。NDBオープンデータをもとに集計。`,
+    openGraph: {
+      title,
+      description: `${bnm}（${ssg.def.sec}）の医科診療行為の算定回数ランキングと推移。`,
+    },
+    alternates: { canonical: `https://statja.com/medical/sub/${sub}` },
+  };
 }
 
 export default async function SubPage({ params }) {
   const { sub } = await params;
-  let res;
-  try {
-    const response = await fetch(`${server}/medical_sub/${sub}_ssg.json`, fetchOpts);
-    res = await response.json();
-  } catch (e) {
-    notFound();
-  }
+  const res = await load(sub);
+  if (!res) notFound();
 
   const { bnm, sec, cat } = res.def;
   const breadcrumbItems = [
@@ -61,7 +60,7 @@ export default async function SubPage({ params }) {
   return (
     <>
       <JsonLd data={datasetJsonLd} />
-      <SubClient res={res} bnm={bnm} sub={sub} breadcrumbItems={breadcrumbItems} />
+      <GroupClient res={res} name={bnm} path={`medical_sub/${res.def.sub}.json`} h1={`${bnm}（${sub}）の算定回数ランキング・推移`} tags={[sec, `分類 ${sub}`]} breadcrumbItems={breadcrumbItems} />
     </>
   );
 }

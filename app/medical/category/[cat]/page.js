@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import { server, fetchOpts } from '@/components/config';
-import CategoryClient from './CategoryClient';
+import { server } from '@/components/config';
+import GroupClient from '../../GroupClient';
 import JsonLd from '@/components/JsonLd';
 
 export const dynamic = 'force-static';
@@ -10,36 +10,35 @@ export async function generateStaticParams() {
   return [];
 }
 
+// データが無いとき（404）だけ null。一時的な失敗は例外にして、404 のページが保存されないようにする
+async function load(cat) {
+  const res = await fetch(`${server}/medical_cat/${cat}_ssg.json`, { next: { revalidate: false } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`medical_cat/${cat}_ssg.json: HTTP ${res.status}`);
+  return res.json();
+}
+
 export async function generateMetadata({ params }) {
   const { cat } = await params;
-  try {
-    const res = await fetch(`${server}/medical_cat/${cat}_ssg.json`, fetchOpts);
-    if (!res.ok) return { title: `医科診療行為カテゴリ ${cat}` };
-    const ssg = await res.json();
-    const sec = ssg.def.sec;
-    return {
-      title: `${sec}の算定回数ランキング・推移【医科診療行為】`,
-      description: `${sec}に分類される医科診療行為の算定回数ランキングと推移。回数・点数・売上（点数×10円）・前年比を比較。NDBオープンデータをもとに集計。`,
-      openGraph: {
-        title: `${sec}の算定回数ランキング・推移【医科診療行為】`,
-        description: `${sec}に分類される医科診療行為の算定回数ランキングと推移。回数・点数・売上・前年比を比較。`,
-      },
-      alternates: { canonical: `https://statja.com/medical/category/${cat}` },
-    };
-  } catch (e) {
-    return { title: `医科診療行為カテゴリ ${cat}` };
-  }
+  const ssg = await load(cat);
+  if (!ssg) return { title: `医科診療行為カテゴリ ${cat}` };
+  const sec = ssg.def.sec;
+  const title = `${sec}の算定回数ランキング・推移【医科診療行為】`;
+  return {
+    title,
+    description: `${sec}に分類される医科診療行為の算定回数ランキングと推移。回数・点数・売上（点数×10円）・前年比を比較。NDBオープンデータをもとに集計。`,
+    openGraph: {
+      title,
+      description: `${sec}に分類される医科診療行為の算定回数ランキングと推移。回数・点数・売上・前年比を比較。`,
+    },
+    alternates: { canonical: `https://statja.com/medical/category/${cat}` },
+  };
 }
 
 export default async function CategoryPage({ params }) {
   const { cat } = await params;
-  let res;
-  try {
-    const response = await fetch(`${server}/medical_cat/${cat}_ssg.json`, fetchOpts);
-    res = await response.json();
-  } catch (e) {
-    notFound();
-  }
+  const res = await load(cat);
+  if (!res) notFound();
 
   const sec = res.def.sec;
   const breadcrumbItems = [
@@ -60,7 +59,7 @@ export default async function CategoryPage({ params }) {
   return (
     <>
       <JsonLd data={datasetJsonLd} />
-      <CategoryClient res={res} sec={sec} breadcrumbItems={breadcrumbItems} />
+      <GroupClient res={res} name={sec} path={`medical_cat/${res.def.cat}.json`} h1={`${sec}の算定回数ランキング・推移`} tags={['区分']} breadcrumbItems={breadcrumbItems} />
     </>
   );
 }

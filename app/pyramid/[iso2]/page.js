@@ -2,6 +2,8 @@ import { server } from '@/components/config';
 import pop_path0 from '@/components/pop/pop_path.json';
 import pop_path11 from '@/components/pop/jpop_path1.json';
 import pop_path12 from '@/components/pop/jpop_path2.json';
+import wor_path from '@/components/wor/wor_path.json';
+import { notFound } from 'next/navigation';
 import PyramidClient from './PyramidClient';
 import { pyramidInsight } from '@/components/data/function/world_insight';
 
@@ -60,22 +62,15 @@ export async function generateMetadata({ params }) {
 export default async function PyramidPage({ params }) {
   const { iso2 } = await params;
   const res3 = pop_path.find((v) => v.params.iso2 == iso2);
-  var con_name = '';
-  if (res3) {
-    if (res3.params.cl == 'sh') {
-      con_name = res3.params.jpni + '　' + res3.params.kata;
-    } else {
-      con_name = res3.params.jpni;
-    }
-  }
+  if (!res3) notFound();
+  const con_name = res3.params.cl == 'sh' ? res3.params.jpni + '　' + res3.params.kata : res3.params.jpni;
 
-  let res2 = [];
-  try {
-    const res1 = await fetch(`${server}/yr5out/${iso2}.json`);
-    res2 = await res1.json();
-  } catch (e) {
-    res2 = [];
-  }
+  const res1 = await fetch(`${server}/yr5out/${iso2}.json`);
+  // データが無いものは 404。一時的な失敗は例外にして、404 のページを保存させない
+  if (res1.status === 404) notFound();
+  if (!res1.ok) throw new Error(`yr5out/${iso2}.json ${res1.status}`);
+  const res2 = await res1.json();
+  if (!Array.isArray(res2) || !res2.length) notFound();
 
   const breadcrumbItems = [
     { name: 'トップ', href: '/' },
@@ -84,15 +79,15 @@ export default async function PyramidPage({ params }) {
   ];
 
   // 要点の文章と年の範囲だけページに入れる。各年の人口（推移）はブラウザで GCS から読む
-  const span = res2.length ? [res2[0].yrs, res2[res2.length - 1].yrs] : null;
   return (
     <PyramidClient
       iso2={iso2}
-      span={span}
-      insight={span ? pyramidInsight(res2, con_name) : null}
-      res3={res3 || null}
+      span={[res2[0].yrs, res2[res2.length - 1].yrs]}
+      insight={pyramidInsight(res2, con_name)}
+      res3={res3}
       con_name={con_name}
       breadcrumbItems={breadcrumbItems}
+      country={res3.params.cl == 'wo' && !!wor_path.country[iso2]}
     />
   );
 }

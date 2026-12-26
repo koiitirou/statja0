@@ -3639,3 +3639,58 @@ table.wr-table td.c a {
   }
 }
 
+/* 世界ランキングの個別ページ：世界地図と順位表（components/data/function/world_map.js・world_rank.js） */
+.wm-box {
+  position: relative;
+  border: 1px solid #e4e8ef;
+  border-radius: 12px;
+  background: #f8f9fc;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.wm-box svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wm-box path {
+  cursor: pointer;
+  transition: fill 0.12s;
+}
+.wm-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  gap: 4px;
+}
+.wm-zoom button {
+  padding: 3px 10px;
+}
+.st-legend.wm-legend {
+  padding-left: 0;
+}
+table.wr-rank th button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+table.wr-rank th .st-sort {
+  margin-left: 2px;
+  color: #9aa3b2;
+}
+table.wr-rank th button.on,
+table.wr-rank th button.on .st-sort {
+  color: #3451d1;
+}
+table.wr-rank th.trend {
+  text-align: left;
+}
+img.wr-flag {
+  width: 18px;
+  height: 12px;
+  border: 1px solid #e4e8ef;
+}
+

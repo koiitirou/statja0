@@ -1,10 +1,12 @@
 'use client';
 // 国別ページ（/country/…）の推移グラフと統計の一覧表。
-// initial はページ作成時の主な統計100件。全部の統計と、統計ごとの推移はブラウザで GCS から読む。
+// initial はページ作成時の主な統計100件。全部の統計と推移はブラウザで GCS から読む。
+// 表の「推移」は国ごとのファイル（rn5_100 ＝ 先頭100件、rn5 ＝ 全部）。全部のほうは、絞り込みや「さらに表示」をしたときに読む。
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Box } from '@mui/material';
 import TrendChart from '@/components/data/function/trend_chart';
+import TrendSpark from '@/components/data/function/trend_spark';
 import { big } from '@/components/data/function/world_insight';
 import { useGcs } from '@/components/data/gcs';
 
@@ -93,7 +95,7 @@ function Trend({ country, name, code, title, setCode, keys }) {
         <p className='st-note dr-wait'>{got === null ? '推移のデータを読み込めませんでした。時間をおいて開き直してください。' : 'グラフのデータを読み込んでいます…'}</p>
       )}
       <p className='st-note'>
-        下の表の「推移」を押すと、ほかの統計のグラフに切り替わります。全部の国の順位は
+        下の表の「グラフ」を押すと、ほかの統計のグラフに切り替わります。全部の国の順位は
         <Link prefetch={false} href={`/world/${code}`}>
           {title}の世界ランキング
         </Link>
@@ -110,11 +112,25 @@ export default function CountryStats({ country, name, initial }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState(null); // null は元の並び
   const [shown, setShown] = useState(STEP);
+  const [all, setAll] = useState(false); // 全部の統計の推移を読むか
+  const head = useGcs(`rn5_100/${country}.json`);
+  const whole = useGcs(all ? `rn5/${country}.json` : null);
+  // 国ごとの推移：{ 指標: [{ y, v, r }] }
+  const trend = useMemo(() => {
+    const src = (whole && whole.s) || (head && head.s) || {};
+    const o = {};
+    Object.keys(src).forEach((k) => {
+      const [ys, vs, rs, unit] = src[k];
+      o[k] = { unit, points: ys.map((y, i) => ({ y, v: vs[i], r: rs[i] })) };
+    });
+    return o;
+  }, [head, whole]);
   const firstKey = KEYS.find(([c]) => initial.some((r) => r.r[1] === c));
   const [code, setCode] = useState(firstKey ? firstKey[0] : initial[0] && initial[0].r[1]);
   const reset = (f) => (v) => {
     f(v);
     setShown(STEP);
+    setAll(true);
   };
   const topics = useMemo(() => [...new Set(rows.map((r) => r.c))], [rows]);
   const cur = rows.find((r) => r.r[1] === code) || initial.find((r) => r.r[1] === code);
@@ -133,6 +149,7 @@ export default function CountryStats({ country, name, initial }) {
   const by = (key) => {
     setSort((s) => (s && s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'r' || key === 't' ? 1 : -1 }));
     setShown(STEP);
+    setAll(true);
   };
   const Th = ({ k, children }) => (
     <th className={k} aria-sort={sort && sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
@@ -179,8 +196,9 @@ export default function CountryStats({ country, name, initial }) {
                 <Th k='t'>統計</Th>
                 <Th k='v'>値</Th>
                 <Th k='r'>世界での順位</Th>
+                <th className='trend'>推移</th>
                 <Th k='y'>年</Th>
-                <th className='g'>推移</th>
+                <th className='g'>グラフ</th>
               </tr>
             </thead>
             <tbody>
@@ -204,10 +222,11 @@ export default function CountryStats({ country, name, initial }) {
                       <span className={`st-rank r${Number(r.r[0]) <= 3 ? Number(r.r[0]) : ''}`}>{r.r[0]}</span>
                       <i>位</i>
                     </td>
+                    <td className='trend'>{trend[r.r[1]] && <TrendSpark points={trend[r.r[1]].points} year={Number(r.y)} name={r.t} unit={trend[r.r[1]].unit} />}</td>
                     <td className='y'>{r.y}</td>
                     <td className='g'>
                       <button type='button' className='ct-go' aria-label={`${r.t}の推移をグラフで見る`} onClick={() => pick(r.r[1])}>
-                        推移
+                        グラフ
                       </button>
                     </td>
                   </tr>
@@ -218,12 +237,15 @@ export default function CountryStats({ country, name, initial }) {
         </div>
         {!view.length && <p className='st-note'>当てはまる統計がありません。</p>}
         {view.length > shown && (
-          <button type='button' className='st-more' onClick={() => setShown(shown + STEP)}>
+          <button type='button' className='st-more' onClick={() => {
+              setShown(shown + STEP);
+              setAll(true);
+            }}>
             さらに{Math.min(STEP, view.length - shown)}件を表示（残り{(view.length - shown).toLocaleString('ja-JP')}件）
           </button>
         )}
         <p className='st-note'>
-          統計ごとに、いちばん新しい年の値と世界での順位を並べています。統計名を押すと全部の国の順位、「推移」を押すと上のグラフがその統計に切り替わります。見出しを押すと並べ替わります。出典は世界銀行のデータです。
+          統計ごとに、いちばん新しい年の値と世界での順位を並べています。「推移」は年ごとの動きで、触ると年ごとの数と順位が出ます（線の高さは統計ごとに合わせています）。統計名を押すと全部の国の順位、「グラフ」を押すと上のグラフがその統計に切り替わります。見出しを押すと並べ替わります。出典は世界銀行のデータです。
         </p>
       </Box>
     </Box>

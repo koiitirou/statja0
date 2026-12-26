@@ -3719,6 +3719,16 @@ table.ct-table .g {
   text-align: right;
   white-space: nowrap;
 }
+table.ct-table td.trend {
+  width: 92px;
+  min-width: 92px;
+  height: 27px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+table.ct-table th.trend {
+  text-align: left;
+}
 table.ct-table td.c small {
   display: inline-block;
   padding: 0 7px;
@@ -3783,12 +3793,13 @@ tr.on .ct-go {
     border: 0;
   }
   table.ct-table th.c,
+  table.ct-table th.trend,
   table.ct-table th.g {
     display: none;
   }
   table.ct-table tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     gap: 3px 10px;
     align-items: center;
     padding: 10px 4px;
@@ -3804,15 +3815,33 @@ tr.on .ct-go {
     background: #f1f4fd;
   }
   table.ct-table td.c {
-    grid-column: 1 / -1;
+    grid-area: 1 / 1 / 2 / -1;
   }
   table.ct-table td.t {
-    grid-column: 1 / -1;
+    grid-area: 2 / 1 / 3 / -1;
     font-size: 14px;
     font-weight: 600;
   }
   table.ct-table td.v {
+    grid-area: 3 / 1 / 4 / 4;
     text-align: left;
+    white-space: normal;
+  }
+  #ranking table.ct-table tbody td.trend {
+    grid-area: 3 / 4;
+    width: auto;
+    min-width: 0;
+    height: 27px;
+  }
+  table.ct-table td.r {
+    grid-area: 4 / 1;
+    text-align: left;
+  }
+  table.ct-table td.y {
+    grid-area: 4 / 2;
+  }
+  table.ct-table td.g {
+    grid-area: 4 / 4;
   }
   table.ct-table td.v small {
     display: inline;

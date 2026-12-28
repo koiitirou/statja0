@@ -275,14 +275,16 @@ def cat_rows(lst, cat):
     return [{**r, 'label': yen(r['n']) + (f"（{FORM.get(r['f'], '')}）" if names.count(r['n']) > 1 else '')} for r in rows]
 
 
-def cat_images(t, cat, rows, since, was, stem, first, focus=()):
-    """2枚目から：同じ分類の薬の出荷状況。成分が多いときは分ける（合わせて4枚まで）。戻り値は [(画像の場所, 説明), …]"""
-    pages = min(-(-len(rows) // ROWS), 4 - first + 1)
+def cat_images(t, cat, rows, since, was, stem, first, pages, focus=()):
+    """2枚目から：同じ分類の薬の出荷状況を pages 枚に分ける。全部は載らないときは、変わった成分を先に並べる。戻り値は [(画像の場所, 説明), …]"""
+    cut = pages * ROWS < len(rows)
+    if cut:
+        rows = [r for r in rows if r['n'] in focus] + [r for r in rows if r['n'] not in focus]
+    order = f'のうち{pages * ROWS}成分' if cut else '（処方数の多い順）'
     out = []
     for k in range(pages):
         part = rows[k * ROWS:(k + 1) * ROWS]
-        more = max(0, len(rows) - pages * ROWS) if k == pages - 1 else 0
-        im, d = frame(f'{yen(cat)}の出荷状況', f"{jd(t[0])}時点  供給不足のある{len(rows)}成分（処方数の多い順）" + (f'  {k + 1}/{pages}' if pages > 1 else ''))
+        im, d = frame(f'{yen(cat)}の出荷状況', f"{jd(t[0])}時点  供給不足のある{len(rows)}成分{order}" + (f'  {k + 1}/{pages}' if pages > 1 else ''))
         d.text((56, 244), '供給不足（出荷調整＋供給停止）の品目数', font=font(34, True), fill=INK)
         d.text((W - 56, 248), f'{md(since)}との差', font=font(30), fill=SUB, anchor='ra')
         y = 306
@@ -299,8 +301,6 @@ def cat_images(t, cat, rows, since, was, stem, first, focus=()):
             d.rounded_rectangle((56, y + 70, W - 56, y + 90), 10, fill='#e9edf3')
             d.rounded_rectangle((56, y + 70, 56 + max(20, (W - 112) * n / m), y + 90), 10, fill=AMBER)
             y += 128
-        if more:
-            d.text((56, y + 4), f'ほか{more}成分は statja.com/supply に載せています', font=font(32), fill=SUB)
         path = f'{stem}_{first + k}.jpg'
         im.save(path, quality=90)
         alt = f"{yen(cat)}で供給不足の品目がある成分（{jd(t[0])}時点、供給不足の品目数/全品目数）：" + '、'.join(f"{r['label']} {r['b'][0]}/{r['b'][1]}" for r in part)
@@ -432,19 +432,33 @@ def make(folder, a, b, prod, stem, day):
     if any(chg.values()):
         news_image(trend[-1], trend[-2], chg, p1)
         text = news_text(trend[-1], trend[-2], chg)
-        # 分類の一覧は、変わった薬のうち処方数の多いものの分類（停止 → 出荷調整 → 改善の順に探す）
-        cat = next((r['cls'] for k in HEAD for r in chg[k] if r['cls'] and cat_rows(now['list'], r['cls'])), None)
-        focus = {r['ing'] for k in HEAD for r in chg[k] if r['cls'] == cat}
+        # 分類の一覧は、変わった薬の分類（停止 → 出荷調整 → 改善の順、その中は処方数の多い順）
+        cats, focus = [], {}
+        for k in HEAD:
+            for r in chg[k]:
+                if r['cls'] and cat_rows(now['list'], r['cls']):
+                    if r['cls'] not in cats:
+                        cats.append(r['cls'])
+                    focus.setdefault(r['cls'], set()).add(r['ing'])
     else:
         rows = [r for r in now['impact'] if r['id']]
         r = rows[day.toordinal() % len(rows)]
         f = pick_facts(folder, r, days, since)
         pick_image(trend[-1], r, f, p1)
         text = pick_text(trend[-1], r, f, Brands(b, prod).find(r['id'][:7]))
-        cat, focus = r['c'], {r['n']}
+        cats, focus = [r['c']], {r['c']: {r['n']}}
     files = [(p1, text.split('https://')[0].strip())]
-    if cat:
-        files += cat_images(trend[-1], cat, cat_rows(now['list'], cat), since, was, stem, 2, focus)
+    # 残りの3枚を分類に配る。分類が複数あれば、先の分類から1枚ずつ
+    cats = cats[:3]
+    rows = {c: cat_rows(now['list'], c) for c in cats}
+    need, give, left = {c: -(-len(rows[c]) // ROWS) for c in cats}, {c: 0 for c in cats}, 3
+    while left and any(give[c] < need[c] for c in cats):
+        for c in cats:
+            if left and give[c] < need[c]:
+                give[c] += 1
+                left -= 1
+    for c in cats:
+        files += cat_images(trend[-1], c, rows[c], since, was, stem, len(files) + 1, give[c], focus[c])
     return text, files
 
 
